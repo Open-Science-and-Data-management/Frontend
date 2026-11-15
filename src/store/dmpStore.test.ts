@@ -206,10 +206,101 @@ describe("saving the draft", () => {
 
     expect(save).toHaveBeenLastCalledWith(
       "dmp-1",
-      expect.objectContaining({ title: "Mine", description: "theirs", language: "tha" }),
+      // Their "tha" comes back in the form's format.
+      expect.objectContaining({ title: "Mine", description: "theirs", language: "th" }),
       7,
     );
     expect(useDmpStore.getState().draftRevision).toBe(8);
     expect(useDmpStore.getState().saveState).toBe("saved");
+  });
+});
+
+describe("autosave with a half-filled item", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  // The server's own rule, as it answered in the real run: a contributor
+  // needs a name before it can be stored.
+  const fakeServer = () => {
+    let revision = 0;
+    return vi
+      .spyOn(dmpsApi, "saveDraft")
+      .mockImplementation(async (_id, draft) => {
+        const i = (draft.contributor ?? []).findIndex((c) => !c.name);
+        if (i >= 0)
+          throw new ApiError({
+            status: 400,
+            code: "field_invalid",
+            param: `/draft/contributor/${i}/name`,
+            message: "String must contain at least 1 character(s)",
+          });
+        revision += 1;
+        return { draft_revision: revision, draft: {} };
+      });
+  };
+
+  const open = async () => {
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(
+      serverPlan({ draft: { title: "Plan" }, draft_revision: 0 }),
+    );
+    useDmpStore.getState().openDmp("dmp-1");
+    await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
+  };
+
+  it("saves everything else, holds the item back, and says which", async () => {
+    await open();
+    const save = fakeServer();
+    useDmpStore.getState().addContributor();
+    useDmpStore.getState().setField("description", "Typed elsewhere");
+
+    expect(await useDmpStore.getState().flushDraft()).toBe(true);
+    const sent = save.mock.lastCall![1];
+    expect(sent.description).toBe("Typed elsewhere");
+    // Left out, not sent empty: the server refuses an empty list.
+    expect("contributor" in sent).toBe(false);
+    const state = useDmpStore.getState();
+    expect(state.saveState).toBe("saved");
+    expect(state.heldBack).toEqual([
+      { label: "Contributor 1", reason: "add a name" },
+    ]);
+    // Still on screen: holding back never drops what was typed.
+    expect(state.draft.contributor).toHaveLength(1);
+  });
+
+  it("doesn't resend the held item until it's edited", async () => {
+    await open();
+    const save = fakeServer();
+    useDmpStore.getState().addContributor();
+    await useDmpStore.getState().flushDraft();
+    save.mockClear();
+
+    useDmpStore.getState().setField("description", "More typing");
+    await useDmpStore.getState().flushDraft();
+    // One request, not a refusal followed by a retry.
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the item once it's complete", async () => {
+    await open();
+    const save = fakeServer();
+    useDmpStore.getState().addContributor();
+    await useDmpStore.getState().flushDraft();
+
+    const id = useDmpStore.getState().draft.contributor![0].contributor_id!;
+    useDmpStore.getState().updateContributor(id, { name: "Somchai" });
+    await useDmpStore.getState().flushDraft();
+
+    expect(save.mock.lastCall![1].contributor?.[0].name).toBe("Somchai");
+    expect(useDmpStore.getState().heldBack).toEqual([]);
+    expect(useDmpStore.getState().saveState).toBe("saved");
+  });
+
+  it("still reports failures that aren't about one item", async () => {
+    await open();
+    vi.spyOn(dmpsApi, "saveDraft").mockRejectedValue(
+      new ApiError({ status: 500, code: "internal", message: "Server error" }),
+    );
+    useDmpStore.getState().setField("title", "Changed");
+    expect(await useDmpStore.getState().flushDraft()).toBe(false);
+    expect(useDmpStore.getState().saveState).toBe("error");
   });
 });

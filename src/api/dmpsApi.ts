@@ -1,4 +1,5 @@
 import { http } from "@/api/http";
+import { toLanguageCode } from "@/schemas/shared/language";
 import { dmpDraftSchema } from "@/schemas/dmp";
 import type { DmpDraft } from "@/types/dmp";
 import type { PlanMode } from "@/types/project";
@@ -63,10 +64,18 @@ interface List<T> {
  * does the coercion; a draft it can't fully read (an older or partial one)
  * is kept as it came rather than dropped.
  */
-export const readDraft = (raw: Record<string, unknown> | undefined): DmpDraft => {
+export const readDraft = (
+  raw: Record<string, unknown> | undefined,
+): DmpDraft => {
   if (!raw) return {};
-  const parsed = dmpDraftSchema.safeParse(raw);
-  return (parsed.success ? parsed.data : raw) as DmpDraft;
+  // Languages arrive as "eng" from the server and the AI; the form speaks
+  // LANGUAGE_CODES ("en"). Read both sides of every diff the same way.
+  const language = toLanguageCode(
+    typeof raw.language === "string" ? raw.language : undefined,
+  );
+  const input = language ? { ...raw, language } : raw;
+  const parsed = dmpDraftSchema.safeParse(input);
+  return (parsed.success ? parsed.data : input) as DmpDraft;
 };
 
 /** Error details the backend attaches to `409 draft_conflict`. */
@@ -79,14 +88,16 @@ const INCLUDE_ALL = "draft,versions,readiness";
 
 export const dmpsApi = {
   /** `GET /dmps`: a researcher's own plans, or a project's for reviewers. */
-  list: async (query: {
-    project_id?: string;
-    archived?: boolean;
-    status?: string[];
-    q?: string;
-    sort?: "updated" | "title" | "status";
-    include?: string;
-  } = {}) => {
+  list: async (
+    query: {
+      project_id?: string;
+      archived?: boolean;
+      status?: string[];
+      q?: string;
+      sort?: "updated" | "title" | "status";
+      include?: string;
+    } = {},
+  ) => {
     const plans: ServerDmp[] = [];
     let after: string | undefined;
     for (;;) {

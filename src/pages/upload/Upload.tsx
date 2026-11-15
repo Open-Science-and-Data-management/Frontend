@@ -18,6 +18,7 @@ import { useDmpStore } from "@/store/dmpStore";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { useProjectStore } from "@/store/projectStore";
 import { ApiError } from "@/api/http";
+import { BackLink } from "@/components/ui/back-link";
 import { reportAiError } from "@/store/aiErrors";
 
 // Real phases, each advanced when its request finishes.
@@ -37,9 +38,22 @@ export const Upload: React.FC = () => {
   const hasTokensFor = useQuotaStore((s) => s.hasTokensFor);
   const { projects, files, uploadFile, updateProject } = useProjectStore();
 
-  const [projectId, setProjectId] = React.useState<string>(
-    searchParams.get("project") ?? projects[0]?.project_id ?? "",
+  // What the person picked (or the link named). Projects load from the
+  // server after the page can already be open, so the project in use is
+  // worked out on each render: the pick if it exists, else the first one.
+  // Reading projects[0] only once left this empty after a reload, with the
+  // select showing a project that nothing had chosen.
+  const [chosenProject, setProjectId] = React.useState<string>(
+    searchParams.get("project") ?? "",
   );
+  // Opened from a project's page, back leads there; otherwise to the
+  // library this page adds a plan to.
+  const fromProject = projects.find(
+    (p) => p.project_id === searchParams.get("project"),
+  );
+  const projectId = projects.some((p) => p.project_id === chosenProject)
+    ? chosenProject
+    : (projects[0]?.project_id ?? "");
   const [createProjectOpen, setCreateProjectOpen] = React.useState(false);
   const [file, setFile] = React.useState<File | null>(null);
   const [fileError, setFileError] = React.useState<string | undefined>();
@@ -127,6 +141,15 @@ export const Upload: React.FC = () => {
       </Helmet>
 
       <div className="mx-auto max-w-xl space-y-6 py-8">
+        {/* Hidden mid-analysis: Stop is the way out then. */}
+        {stage !== "analyzing" &&
+          (fromProject ? (
+            <BackLink to={`/projects/${fromProject.project_id}`}>
+              {fromProject.project_name}
+            </BackLink>
+          ) : (
+            <BackLink to="/dmps">My DMPs</BackLink>
+          ))}
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
             Upload your proposal

@@ -1,38 +1,62 @@
 import * as React from "react";
-import { Loader2, Check } from "lucide-react";
+import { AlertTriangle, Check, Loader2 } from "lucide-react";
+import type { HeldItem } from "@/store/heldBack";
 
-// Shows "Saving…" briefly whenever `value`'s identity changes, then
-// "Saved · just now". Pass the object being edited (e.g. the draft) as
-// `value` — a new reference on every edit is exactly the signal we want.
-export const AutosaveIndicator: React.FC<{ value: unknown }> = ({ value }) => {
-  const [status, setStatus] = React.useState<"idle" | "saving" | "saved">("idle");
-  const isFirstRender = React.useRef(true);
+/**
+ * The open draft's real save state, as the store last heard it from the
+ * server. It never says "Saved" for a save that didn't happen.
+ */
+export const AutosaveIndicator: React.FC<{
+  state: "saved" | "saving" | "unsaved" | "error";
+  heldBack: HeldItem[];
+  onRetry: () => void;
+}> = ({ state, heldBack, onRetry }) => {
+  const base = "flex items-center gap-1.5 text-xs";
 
-  React.useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    setStatus("saving");
-    const timer = setTimeout(() => setStatus("saved"), 500);
-    return () => clearTimeout(timer);
-  }, [value]);
+  if (state === "saving" || state === "unsaved")
+    return (
+      <span className={`${base} text-muted-foreground`} aria-live="polite">
+        <Loader2 className="h-3 w-3 animate-spin" />
+        Saving…
+      </span>
+    );
 
-  if (status === "idle") return null;
+  if (state === "error")
+    return (
+      <span className={`${base} text-destructive`} aria-live="polite">
+        <AlertTriangle className="h-3 w-3" />
+        Not saved
+        <button
+          type="button"
+          onClick={onRetry}
+          className="font-medium underline underline-offset-2"
+        >
+          Retry
+        </button>
+      </span>
+    );
+
+  if (heldBack.length > 0) {
+    const [first, ...rest] = heldBack;
+    return (
+      <span
+        className={`${base} max-w-xs text-warn`}
+        aria-live="polite"
+        title={heldBack.map((h) => `${h.label}: ${h.reason}`).join("\n")}
+      >
+        <AlertTriangle className="h-3 w-3 shrink-0" />
+        <span>
+          Saved, except {first.label} ({first.reason})
+          {rest.length > 0 && ` and ${rest.length} more`}
+        </span>
+      </span>
+    );
+  }
 
   return (
-    <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
-      {status === "saving" ? (
-        <>
-          <Loader2 className="h-3 w-3 animate-spin" />
-          Saving…
-        </>
-      ) : (
-        <>
-          <Check className="h-3 w-3 text-ok" />
-          Saved · just now
-        </>
-      )}
+    <span className={`${base} text-muted-foreground`} aria-live="polite">
+      <Check className="h-3 w-3 text-ok" />
+      Saved
     </span>
   );
 };

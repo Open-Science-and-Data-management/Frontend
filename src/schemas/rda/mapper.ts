@@ -1,4 +1,5 @@
 import type { DmpForm } from "../dmp/dmp.schema";
+import { DEFAULT_LANGUAGE } from "../shared/enums";
 import { dayString } from "@/utils/calendarDate";
 import type { Dataset } from "../dataset/dataset.schema";
 import {
@@ -313,7 +314,7 @@ export function mapFormToRda(form: DmpForm, context: RdaContext): RdaExport {
     dmp: {
       title: form.title,
       description: blank(form.description),
-      language: toIso6392(form.language) ?? "eng",
+      language: toIso6392(form.language) ?? toIso6392(DEFAULT_LANGUAGE),
       created: (context.created ?? now).toISOString(),
       modified: (context.modified ?? now).toISOString(),
       dmp_id: {

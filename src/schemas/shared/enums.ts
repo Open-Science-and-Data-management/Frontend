@@ -384,8 +384,9 @@ export const CURRENCY_CODES = [
   "ZWN",
   "ZWR",
 ] as const;
-// ISO 639-1/3
-export const LanguageCode = z.string().min(2).max(3).default("en");
+// ISO 639-1/3. Plans default to Thai, in the form's two-letter format.
+export const DEFAULT_LANGUAGE = "th";
+export const LanguageCode = z.string().min(2).max(3).default(DEFAULT_LANGUAGE);
 export const LANGUAGE_CODES = [
   "aa",
   "ab",

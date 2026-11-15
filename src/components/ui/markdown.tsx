@@ -7,7 +7,7 @@ import { cn } from "@/utils/cn";
  * anything into the page. Links open in a new tab.
  */
 const COMPONENTS: Components = {
-  p: ({ children }) => <p className="[&:not(:first-child)]:mt-2">{children}</p>,
+  p: ({ children }) => <p className=".\[\&\:not\(\:first-child\)\]\:mt-2:not(:first-child)">{children}</p>,
   ul: ({ children }) => (
     <ul className="mt-2 list-disc space-y-1 pl-5 first:mt-0">{children}</ul>
   ),
@@ -57,7 +57,7 @@ export const Markdown: React.FC<{ children: string; className?: string }> = ({
   children,
   className,
 }) => (
-  <div className={cn("break-words", className)}>
+  <div className={cn("wrap-break-word", className)}>
     <ReactMarkdown components={COMPONENTS} disallowedElements={["img"]}>
       {children}
     </ReactMarkdown>

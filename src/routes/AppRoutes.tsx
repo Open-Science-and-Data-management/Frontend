@@ -1,4 +1,5 @@
 import React from "react";
+import { BackLink } from "@/components/ui/back-link";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useCurrentUser } from "@/store/authStore";
 import {
@@ -91,12 +92,18 @@ const AdminHome: React.FC = () => (
   </div>
 );
 
-const ComingSoon: React.FC<{ label: string }> = ({ label }) => (
+const ComingSoon: React.FC<{
+  label: string;
+  back: { to: string; label: string };
+}> = ({ label, back }) => (
   <div className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center">
     <p className="text-lg font-medium">{label}</p>
     <p className="text-sm text-muted-foreground">
       This screen is coming in a later phase.
     </p>
+    <BackLink to={back.to} className="ml-0 mt-2 self-center">
+      {back.label}
+    </BackLink>
   </div>
 );
 
@@ -116,7 +123,12 @@ const AppRoutes: React.FC = () => {
         <Route path="/dmp/review" element={researcher(<ReviewSubmit />)} />
         <Route
           path="/dmp/:id/edit"
-          element={researcher(<ComingSoon label="Edit DMP" />)}
+          element={researcher(
+            <ComingSoon
+              label="Edit DMP"
+              back={{ to: "/dmps", label: "My DMPs" }}
+            />,
+          )}
         />
         <Route path="/dmp/status" element={researcher(<Status />)} />
         <Route path="/tasks" element={researcher(<TaskDashboard />)} />
@@ -141,8 +153,11 @@ const AppRoutes: React.FC = () => {
         <Route
           path="*"
           element={
-            <div className="flex h-screen items-center justify-center">
-              Page not found
+            <div className="flex h-screen flex-col items-center justify-center gap-3">
+              <p>Page not found</p>
+              <BackLink to="/" className="ml-0 self-center">
+                Dashboard
+              </BackLink>
             </div>
           }
         />

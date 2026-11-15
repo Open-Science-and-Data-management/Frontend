@@ -17,6 +17,7 @@ import { ExportPanel } from "@/components/dmp/ExportPanel";
 import { EditApprovedPlan } from "@/components/dmp/EditApprovedPlan";
 import { VersionHistory } from "@/components/dmp/VersionHistory";
 import { ReopenTasksPrompt } from "@/components/task/ReopenTasksPrompt";
+import { BackLink } from "@/components/ui/back-link";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { AiProgress } from "@/components/ui/ai-progress";
 import { estimateCost } from "@/api/aiApi";
@@ -140,6 +141,7 @@ export const Status: React.FC = () => {
           <title>Status | DMP-Researcher</title>
         </Helmet>
         <div className="mx-auto max-w-xl space-y-6 py-10">
+          <BackLink to="/dmps">My DMPs</BackLink>
           <div className="text-center">
             <Undo2 className="mx-auto h-8 w-8 text-warn" />
             <h1 className="mt-2 text-2xl font-bold tracking-tight">
@@ -179,6 +181,7 @@ export const Status: React.FC = () => {
       </Helmet>
 
       <div className="mx-auto max-w-xl space-y-6 py-10">
+        <BackLink to="/dmps">My DMPs</BackLink>
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight">
             {isApproved

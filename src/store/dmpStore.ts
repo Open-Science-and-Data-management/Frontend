@@ -1,4 +1,13 @@
 import { create } from "zustand";
+import {
+  describeHeld,
+  prune,
+  refusedPart,
+  withoutRefused,
+  type HeldItem,
+  type Refusals,
+} from "@/store/heldBack";
+import { DEFAULT_LANGUAGE, toLanguageCode } from "@/schemas/shared/language";
 import { persist } from "zustand/middleware";
 import { jsonStorage, storageKey } from "@/store/persist";
 import type { DmpDraft } from "@/types/dmp";
@@ -183,7 +192,7 @@ export const toRecord = (
     project_id: plan.project_id ?? undefined,
     title: plan.title || "Untitled DMP",
     description: plan.description ?? "",
-    language: plan.language,
+    language: toLanguageCode(plan.language) ?? plan.language,
     status: plan.status,
     created_at: new Date(plan.created_at),
     updated_at: new Date(plan.updated_at),
@@ -378,6 +387,8 @@ interface DmpDraftState {
   draftRevision: number;
   /** Autosave state of the open draft. */
   saveState: "saved" | "saving" | "unsaved" | "error";
+  /** Parts the server wouldn't store yet; saved once they're fixed. */
+  heldBack: HeldItem[];
   restoredFrom: number | null;
 
   /** `GET /dmps` (and archived ones), into `dmps`. */
@@ -469,6 +480,10 @@ let saving: Promise<boolean> | null = null;
 /** The draft as the server last confirmed it: the base for rebasing. */
 let lastSaved: DmpDraft = {};
 
+/** What the server refused in the open draft, and for which plan. */
+const refused: Refusals = new Map();
+let refusedFor: string | null = null;
+
 /** Fields changed here since the last confirmed save. */
 const changedKeys = (draft: DmpDraft) =>
   (Object.keys({ ...draft, ...lastSaved }) as (keyof DmpDraft)[]).filter(
@@ -558,6 +573,7 @@ export const useDmpStore = create<DmpDraftState>()(
         draftUpdatedAt: new Date(),
         draftRevision: 0,
         saveState: "saved",
+        heldBack: [],
         restoredFrom: null,
 
         loadLibrary: async () => {
@@ -611,6 +627,7 @@ export const useDmpStore = create<DmpDraftState>()(
             coverage: null,
             restoredFrom: null,
             saveState: "saved",
+            heldBack: [],
           });
           get()
             .refreshDmp(id)
@@ -630,10 +647,29 @@ export const useDmpStore = create<DmpDraftState>()(
 
           saving = (async () => {
             set({ saveState: "saving" });
+            if (refusedFor !== id) {
+              refused.clear();
+              refusedFor = id;
+            }
             const attempt = async (draft: DmpDraft, revision: number) => {
-              const saved = await dmpsApi.saveDraft(id, draft, revision);
-              lastSaved = draft;
-              set({ draftRevision: saved.draft_revision });
+              let send = withoutRefused(draft, refused);
+              // Each refusal holds back one part; a draft only has so many.
+              for (let tries = 0; ; tries++) {
+                try {
+                  const saved = await dmpsApi.saveDraft(id, send, revision);
+                  lastSaved = send;
+                  set({ draftRevision: saved.draft_revision });
+                  return;
+                } catch (err) {
+                  const part = tries < 25 ? refusedPart(send, err) : null;
+                  if (!part) throw err;
+                  refused.set(part.key, {
+                    field: part.field,
+                    message: part.message,
+                  });
+                  send = withoutRefused(send, refused);
+                }
+              }
             };
             const draft = get().draft;
             try {
@@ -657,11 +693,15 @@ export const useDmpStore = create<DmpDraftState>()(
                 set({ draft: merged as DmpDraft });
                 await attempt(merged as DmpDraft, conflict.draft_revision);
               }
-              // Edits made while saving stay unsaved.
+              // Edits made while saving stay unsaved. Held-back parts don't
+              // count: they wait for an edit, not another save.
+              const now = get().draft;
+              prune(now, refused);
               set({
-                saveState: sameValue(get().draft, lastSaved)
+                saveState: sameValue(withoutRefused(now, refused), lastSaved)
                   ? "saved"
                   : "unsaved",
+                heldBack: describeHeld(now, refused),
               });
               if (get().saveState === "unsaved") touch();
               return true;
@@ -998,7 +1038,26 @@ export const useDmpStore = create<DmpDraftState>()(
 
         startManual: async (projectId) => {
           try {
-            const plan = await dmpsApi.create(projectId);
+            let plan = await dmpsApi.create(projectId);
+            // Written in Thai unless the researcher changes it. Saved before
+            // the plan opens, so every copy loaded afterwards has it; a
+            // local edit would race the fetch that opening starts.
+            if (!readDraft(plan.draft).language) {
+              const saved = await dmpsApi
+                .saveDraft(
+                  plan.dmp_id,
+                  { ...readDraft(plan.draft), language: DEFAULT_LANGUAGE },
+                  plan.draft_revision ?? 0,
+                )
+                // Not worth failing the new plan over: it opens without one.
+                .catch(() => null);
+              if (saved)
+                plan = {
+                  ...plan,
+                  draft: saved.draft,
+                  draft_revision: saved.draft_revision,
+                };
+            }
             get().openDmp(plan.dmp_id);
             load(plan);
             return plan.dmp_id;

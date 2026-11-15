@@ -39,9 +39,12 @@ const SECTION_ITEMS = SECTIONS.map((id) => ({ id, label: SECTION_LABELS[id] }));
 export const CreateDmp: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { draft, closeDraft } = useDmpStore();
+  const { closeDraft } = useDmpStore();
   const toast = useToastStore((s) => s.toast);
   const status = useDmpStore((s) => s.status);
+  const saveState = useDmpStore((s) => s.saveState);
+  const heldBack = useDmpStore((s) => s.heldBack);
+  const flushDraft = useDmpStore((s) => s.flushDraft);
   const mode = useOpenPlanMode();
   const [discardOpen, setDiscardOpen] = React.useState(false);
 
@@ -116,7 +119,11 @@ export const CreateDmp: React.FC = () => {
             activeIndex={planStepIndex(status)}
           />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <AutosaveIndicator value={draft} />
+            <AutosaveIndicator
+              state={saveState}
+              heldBack={heldBack}
+              onRetry={() => void flushDraft()}
+            />
             <Button
               variant="ghost"
               size="sm"
