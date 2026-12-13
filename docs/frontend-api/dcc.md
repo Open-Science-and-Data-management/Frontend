@@ -156,7 +156,8 @@ the draft).
     for an "other" answer (`other_text` set).
   - `other_text` (string, optional)
     The researcher's own answer. Only with `status: "answered"` and empty
-    `option_ids`. At most 2000 characters, never empty when present.
+    `option_ids` (proposed). The frontend trims it and never sends it empty;
+    at most 2000 characters (proposed).
   - `dataset_ids` (array of strings, optional)
     When an option writes to datasets and the researcher picked particular
     ones. Absent means all datasets. The ids aren't checked against the draft:
@@ -280,18 +281,18 @@ The body is a `DccAnswer`.
 - `status` (enum, **required**)
   `answered` or `skipped`.
 - `option_ids` (array of strings, **required**)
-  Every id must be an option of the item, with no duplicates. A `choice` item
-  takes exactly one, or none for an "other" or `skipped` answer. A `multi` item
-  takes one or more, or none for "other" or `skipped`. A `confirm` item takes
-  none. Send `[]` rather than leaving it out.
+  Every id must be an option of the item, with no duplicates. Send `[]`
+  rather than leaving it out. The frontend sends one id for a `choice` pick,
+  one or more for a `multi` pick, and `[]` for confirm, "other" and skip. The
+  count per kind (a `choice` item takes at most one, a `confirm` item none) is
+  proposed.
 - `other_text` (string, optional)
-  Only with `status: "answered"` and `option_ids: []`, on a `choice` or `multi`
-  item.
+  Only with `status: "answered"` and `option_ids: []` (proposed).
 - `dataset_ids` (array of strings, optional)
-  Only with a non-empty `option_ids`.
+  Only with a non-empty `option_ids` (proposed).
 - `answered_by`, `answered_at` (optional)
-  The frontend sends them, but the server **ignores** them: it sets both from
-  the access token and its clock, and returns them.
+  The frontend sends them. The server should ignore them, set both from the
+  access token and its clock, and return them (proposed).
 
 **Returns** the saved `DccAnswer` as stored.
 
@@ -299,10 +300,10 @@ The body is a `DccAnswer`.
 
 | HTTP status code | Code | Description |
 | --- | --- | --- |
-| 400 | `field_invalid` | `item_id` isn't in the registry or doesn't match the body, `option_ids` has an unknown id, a duplicate or the wrong count for the item's kind, or `other_text` or `dataset_ids` is used with the wrong `status` or `option_ids`. `param` names it: `item_id`, `status`, `option_ids`, `other_text` or `dataset_ids`. |
+| 400 | `field_invalid` | `item_id` isn't in the registry, or `option_ids` has an unknown id or a duplicate. `param` names it: `item_id` or `option_ids`. Also proposed: an `item_id` that doesn't match the body, a wrong count for the kind, or `other_text` / `dataset_ids` used with the wrong `status` or `option_ids`, with `param` `item_id`, `option_ids`, `other_text` or `dataset_ids`. |
 | 403 | `not_a_researcher` | The caller is a reviewer. (`admin` is also `403`.) |
 | 404 | `dmp_not_found` | No plan of the caller's with that id. **Never `not_found_error`.** |
-| 409 | `plan_not_editable` | The plan is waiting on a decision (`status: pending`), so its answers are read-only. See [Open items](#open-items) for this code. |
+| 409 | `plan_not_editable` (provisional) | The plan is waiting on a decision (`status: pending`), so its answers are read-only. See [Open items](#open-items) for this code. |
 
 A plan with status `draft` or `approved` accepts a `PUT`. A plan in force can
 be answered because answers aren't part of any version.
@@ -312,7 +313,7 @@ be answered because answers aren't part of any version.
 `DELETE /v1/dmps/:dmp_id/dcc/:item_id`
 
 Returns the item to unanswered by removing its answer. Clearing an item that
-has no answer succeeds the same way, so a retry is safe.
+has no answer succeeds the same way, so a retry is safe (proposed).
 
 **Who can call:** `researcher`, the plan's author
 
@@ -329,7 +330,7 @@ curl -X DELETE https://api.example.ac.th/v1/dmps/dmp-soil/dcc/7.2 \
 
 **Response**
 
-`204` with no body. The frontend reads nothing from it.
+`204` with no body (proposed). The frontend reads nothing from it, so any `2xx` works.
 
 **Parameters**
 
@@ -345,7 +346,7 @@ curl -X DELETE https://api.example.ac.th/v1/dmps/dmp-soil/dcc/7.2 \
 | 400 | `field_invalid` | `item_id` isn't in the registry. `param` is `item_id`. |
 | 403 | `not_a_researcher` | The caller is a reviewer. (`admin` is also `403`.) |
 | 404 | `dmp_not_found` | No plan of the caller's with that id. **Never `not_found_error`.** |
-| 409 | `plan_not_editable` | As in Save an answer. |
+| 409 | `plan_not_editable` (provisional) | As in Save an answer. |
 
 ## Migration from the browser
 
@@ -372,3 +373,8 @@ copy. What the backend should expect:
 | **Add `dataset.data_quality_assurance` to the field policy** (and to the backend's port) so item `2.5` can write to the plan. | Item `2.5` records the answer and writes nothing. |
 | **Expert review of the options' wording.** Every option's text, in both languages, is a draft waiting on an RDM specialist. | Ids are stable; wording may change without a new `checklist_version`. |
 | **Keep the original `answered_at` and `answered_by` when migrating.** | The server stamps its own, so a migrated answer shows the migration time. |
+| **`204` for Clear an answer.** My proposal. | The frontend doesn't read the DELETE body; any 2xx works. |
+| **Clearing an unanswered item succeeds.** My proposal. | The page only offers Clear on an answered item, so it never relies on this. A retry after a dropped response would. |
+| **The server sets `answered_by` and `answered_at` and ignores the client's.** My proposal. | The frontend sends both and does not display or depend on them; it works either way. |
+| **`other_text` at most 2000 characters.** My proposal. | The input has no length limit; it trims and refuses an empty value. |
+| **Stricter `PUT` validation** beyond unknown `item_id` and `option_ids`: body and path `item_id` must match, option count per kind, `other_text` only with `answered` and empty `option_ids`, `dataset_ids` only with non-empty `option_ids`. My proposal. | Every payload the store sends satisfies these (see the checks in the task report), but nothing enforces them in the browser. |

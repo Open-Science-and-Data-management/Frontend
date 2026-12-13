@@ -584,8 +584,8 @@ The [AI errors](#errors), plus:
 
 | HTTP status code | Code | Description |
 | --- | --- | --- |
-| 409 | `no_proposal_on_file` | The project has no proposal on file to read. The frontend shows the error and leaves the registry's options as they are. |
-| 409 | `plan_not_editable` | The plan is waiting on a decision, as in [Save an answer](./dcc.md#save-an-answer). |
+| 409 | `no_proposal_on_file` (proposed) | The project has no proposal on file to read. The frontend shows the error and leaves the registry's options as they are. |
+| 409 | `plan_not_editable` (provisional) | The plan is waiting on a decision. The code isn't settled; see the first entry in [DCC open items](./dcc.md#open-items). |
 
 ---
 
