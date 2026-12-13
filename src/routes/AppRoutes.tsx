@@ -54,6 +54,7 @@ const Home = page(() => import("@/pages/home"), "Home");
 const Upload = page(() => import("@/pages/upload"), "Upload");
 const CreateDmp = page(() => import("@/pages/createDMP"), "CreateDmp");
 const ReviewSubmit = page(() => import("@/pages/createDMP"), "ReviewSubmit");
+const DccChecklist = page(() => import("@/pages/dcc"), "DccChecklist");
 const Status = page(() => import("@/pages/status"), "Status");
 const TaskDashboard = page(() => import("@/pages/tasks"), "TaskDashboard");
 const Notifications = page(
@@ -120,6 +121,7 @@ const AppRoutes: React.FC = () => {
         {/* Researcher DMP flow */}
         <Route path="/upload" element={researcher(<Upload />)} />
         <Route path="/dmp/create" element={researcher(<CreateDmp />)} />
+        <Route path="/dmp/dcc" element={researcher(<DccChecklist />)} />
         <Route path="/dmp/review" element={researcher(<ReviewSubmit />)} />
         <Route
           path="/dmp/:id/edit"
