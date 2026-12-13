@@ -34,12 +34,12 @@ interface DccState {
     itemId: string,
     optionIds: string[],
     opts: { datasetIds?: string[]; confirm: ConfirmWrite },
-  ) => Promise<"saved" | "cancelled">;
+  ) => Promise<"saved" | "cancelled" | "error">;
   answerOther: (itemId: string, text: string) => Promise<void>;
   skip: (itemId: string) => Promise<void>;
   clear: (itemId: string) => Promise<void>;
   confirmItem: (itemId: string) => Promise<void>;
-  reapplyAll: (confirm: ConfirmWrite) => Promise<void>;
+  reapplyAll: (confirm: ConfirmWrite) => Promise<boolean>;
   freshFromAnalysis: boolean;
   setFreshFromAnalysis: (fresh: boolean) => void;
 }
@@ -49,7 +49,11 @@ export const isDccEditable = (status: DmpStatus): boolean => status !== "pending
 
 type Obj = Record<string, unknown>;
 
-const editable = () => isDccEditable(useDmpStore.getState().status);
+/** The open DCC plan is the plan in the plan store, and it can be edited. */
+const canWrite = (dmpId: string | null): dmpId is string =>
+  dmpId !== null &&
+  useDmpStore.getState().currentDmpId === dmpId &&
+  isDccEditable(useDmpStore.getState().status);
 
 const byItem = <T extends { item_id: string }>(list: T[]) =>
   Object.fromEntries(list.map((x) => [x.item_id, x])) as Record<string, T>;
@@ -130,6 +134,7 @@ const applyPlan = (plan: WritePlan) => {
 
 /** Plans, confirms when needed, and writes. Returns false when cancelled. */
 const writeOption = async (
+  dmpId: string,
   itemId: string,
   optionIds: string[],
   previousOptionIds: string[],
@@ -146,6 +151,8 @@ const writeOption = async (
     datasetIds,
   });
   if (needsConfirm(plan) && !(await confirm(plan))) return false;
+  // The dialog is async: the open plan may have changed meanwhile.
+  if (!canWrite(dmpId)) return false;
   applyPlan(plan);
   return true;
 };
@@ -154,15 +161,16 @@ let loadToken = 0;
 
 export const useDccStore = create<DccState>()((set, get) => {
   /** Saves an answer for the open plan; drops the result if the plan changed. */
-  const persist = async (answer: DccAnswer) => {
+  const persist = async (answer: DccAnswer): Promise<boolean> => {
     const dmpId = get().dmpId;
-    if (!dmpId) return;
+    if (!dmpId) return false;
     const saved = await dccApi.save(dmpId, answer);
-    if (get().dmpId !== dmpId) return;
+    if (get().dmpId !== dmpId) return false;
     set((s) => ({
       answers: { ...s.answers, [saved.item_id]: saved },
       mode: dccApi.currentMode(),
     }));
+    return true;
   };
 
   const record = (
@@ -212,9 +220,11 @@ export const useDccStore = create<DccState>()((set, get) => {
     },
 
     choose: async (itemId, optionIds, opts) => {
-      if (!editable() || !get().dmpId) return "cancelled";
+      const dmpId = get().dmpId;
+      if (!canWrite(dmpId)) return "cancelled";
       const previous = get().answers[itemId]?.option_ids ?? [];
       const ok = await writeOption(
+        dmpId,
         itemId,
         optionIds,
         previous,
@@ -222,33 +232,38 @@ export const useDccStore = create<DccState>()((set, get) => {
         opts.confirm,
       );
       if (!ok) return "cancelled";
-      await persist(
-        record(itemId, "answered", {
-          option_ids: optionIds,
-          ...(opts.datasetIds ? { dataset_ids: opts.datasetIds } : {}),
-        }),
-      );
-      return "saved";
+      // The draft write stands even if saving the answer fails.
+      try {
+        const recorded = await persist(
+          record(itemId, "answered", {
+            option_ids: optionIds,
+            ...(opts.datasetIds ? { dataset_ids: opts.datasetIds } : {}),
+          }),
+        );
+        return recorded ? "saved" : "cancelled";
+      } catch {
+        return "error";
+      }
     },
 
     answerOther: async (itemId, text) => {
-      if (!editable()) return;
+      if (!canWrite(get().dmpId)) return;
       await persist(record(itemId, "answered", { other_text: text }));
     },
 
     skip: async (itemId) => {
-      if (!editable()) return;
+      if (!canWrite(get().dmpId)) return;
       await persist(record(itemId, "skipped"));
     },
 
     confirmItem: async (itemId) => {
-      if (!editable()) return;
+      if (!canWrite(get().dmpId)) return;
       await persist(record(itemId, "answered"));
     },
 
     clear: async (itemId) => {
       const dmpId = get().dmpId;
-      if (!editable() || !dmpId) return;
+      if (!canWrite(dmpId)) return;
       await dccApi.clear(dmpId, itemId);
       if (get().dmpId !== dmpId) return;
       set((s) => {
@@ -258,17 +273,21 @@ export const useDccStore = create<DccState>()((set, get) => {
     },
 
     reapplyAll: async (confirm) => {
-      if (!editable()) return;
+      const dmpId = get().dmpId;
+      if (!canWrite(dmpId)) return false;
       for (const answer of Object.values(get().answers)) {
         if (answer.status !== "answered" || answer.option_ids.length === 0) continue;
-        await writeOption(
+        const ok = await writeOption(
+          dmpId,
           answer.item_id,
           answer.option_ids,
           answer.option_ids,
           answer.dataset_ids,
           confirm,
         );
+        if (!ok) return false;
       }
+      return true;
     },
   };
 });

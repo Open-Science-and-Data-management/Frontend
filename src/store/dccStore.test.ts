@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DccAnswer } from "@/config/dcc/types";
+import type { WritePlan } from "@/config/dcc/writes";
 import type { DmpDraft } from "@/types/dmp";
 
 vi.mock("@/api/dccApi", () => ({
@@ -251,5 +252,87 @@ describe("dccStore", () => {
     expect(
       (useDmpStore.getState().draft as unknown as Record<string, unknown>).ethical_issues_exist,
     ).toBe(true);
+  });
+
+  it("does nothing when the plan store holds a different plan", async () => {
+    useDmpStore.setState({ currentDmpId: "other" });
+    const setField = vi.spyOn(useDmpStore.getState(), "setField");
+    const update = vi.spyOn(useDmpStore.getState(), "updateDataset");
+    const confirm = vi.fn(async () => true);
+    expect(await useDccStore.getState().choose("4.4", ["a"], { confirm })).toBe("cancelled");
+    expect(confirm).not.toHaveBeenCalled();
+    await useDccStore.getState().skip("4.1");
+    await useDccStore.getState().answerOther("4.1", "x");
+    await useDccStore.getState().confirmItem("4.1");
+    await useDccStore.getState().clear("4.1");
+    useDccStore.setState({ answers: { "4.4": answer("4.4") } });
+    expect(await useDccStore.getState().reapplyAll(confirm)).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(setField).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("choose returns error when saving fails, keeping the draft write", async () => {
+    save.mockRejectedValue(new Error("down"));
+    const r = await useDccStore.getState().choose("4.1", ["a"], { confirm: confirmYes });
+    expect(r).toBe("error");
+    expect(
+      (useDmpStore.getState().draft as unknown as Record<string, unknown>).ethical_issues_exist,
+    ).toBe(true);
+    expect(useDccStore.getState().answers["4.1"]).toBeUndefined();
+  });
+
+  it("choose returns cancelled when the plan changed during the save", async () => {
+    let finish!: (a: DccAnswer) => void;
+    save.mockImplementation(() => new Promise((r) => (finish = r)));
+    const p = useDccStore.getState().choose("4.1", ["a"], { confirm: confirmYes });
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    useDccStore.setState({ dmpId: "p2", answers: {} });
+    finish(answer("4.1"));
+    expect(await p).toBe("cancelled");
+    expect(useDccStore.getState().answers).toEqual({});
+  });
+
+  it("reapplyAll stops at the first cancelled confirm", async () => {
+    setPlan(draftWith({ ethical_issues_exist: false }));
+    useDccStore.setState({
+      answers: {
+        "4.1": answer("4.1"),
+        "4.4": { ...answer("4.4"), dataset_ids: ["ds1"] },
+      },
+    });
+    const setField = vi.spyOn(useDmpStore.getState(), "setField");
+    const update = vi.spyOn(useDmpStore.getState(), "updateDataset");
+    const confirm = vi.fn(async () => false);
+    expect(await useDccStore.getState().reapplyAll(confirm)).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(setField).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("reapplyAll returns true when every answer was applied", async () => {
+    useDccStore.setState({ answers: { "4.1": answer("4.1") } });
+    expect(await useDccStore.getState().reapplyAll(confirmYes)).toBe(true);
+  });
+
+  it("asks to confirm a major-trigger write only when a version is in force", async () => {
+    const confirm = vi.fn(async (_plan: WritePlan) => true);
+    const active = vi.spyOn(useDmpStore.getState(), "activeVersion");
+
+    active.mockReturnValue(undefined);
+    await useDccStore.getState().choose("7.1", ["a"], { confirm });
+    expect(confirm).not.toHaveBeenCalled();
+
+    setPlan(draftWith());
+    vi.spyOn(useDmpStore.getState(), "activeVersion").mockReturnValue({
+      number: 1,
+    } as unknown as ReturnType<ReturnType<typeof useDmpStore.getState>["activeVersion"]>);
+    await useDccStore.getState().choose("7.1", ["a"], { confirm });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const plan = confirm.mock.calls[0][0];
+    expect(plan.majorTrigger).toBe(true);
+    expect(plan.conflicts).toHaveLength(0);
   });
 });
