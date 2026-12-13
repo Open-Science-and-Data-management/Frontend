@@ -3,6 +3,7 @@ import { section1 } from "./sections/s1";
 import { section2 } from "./sections/s2";
 import { section3 } from "./sections/s3";
 import { section4 } from "./sections/s4";
+import { itemsWithSimultaneousMatches } from "./test-utils";
 import { validateRegistry } from "./validate";
 
 const first = [...section1, ...section2, ...section3, ...section4];
@@ -19,5 +20,9 @@ describe("sections 1-4", () => {
       "3.1", "3.2", "3.3",
       "4.1", "4.2", "4.3", "4.4",
     ]);
+  });
+
+  it("no two options of one item match the same draft", () => {
+    expect(itemsWithSimultaneousMatches(first)).toEqual([]);
   });
 });

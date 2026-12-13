@@ -55,7 +55,6 @@ export const section4: DccItem[] = [
           { th: "ผู้เข้าร่วมบางคนอาจไม่ยอมรับ ทำให้ได้กลุ่มตัวอย่างน้อยลง", en: "Some participants may decline, shrinking the sample" },
         ],
         writes: [{ target: "plan", field: "ethical_issues_exist", value: true }],
-        matches: (draft) => draft.ethical_issues_exist === true,
       },
       {
         id: "b",
@@ -72,7 +71,6 @@ export const section4: DccItem[] = [
           { th: "อาจขัดกับเงื่อนไขของแหล่งทุนหรือวารสาร", en: "May conflict with funder or journal requirements" },
         ],
         writes: [{ target: "plan", field: "ethical_issues_exist", value: true }],
-        matches: (draft) => draft.ethical_issues_exist === true,
       },
       {
         id: "c",
@@ -88,7 +86,6 @@ export const section4: DccItem[] = [
           { th: "ต้องผ่านการพิจารณาจริยธรรมก่อนจึงเริ่มเก็บได้", en: "Ethics approval must come before collection" },
         ],
         writes: [{ target: "plan", field: "ethical_issues_exist", value: true }],
-        matches: (draft) => draft.ethical_issues_exist === true,
       },
       {
         id: "d",
