@@ -189,7 +189,7 @@ type DccOption = {
 |---|---|---|
 | 1.1, 1.2 | `title`, `description`, `contributor`, `begin_date`/`end_date` | `confirm` ไม่เขียน |
 | 4.1, 4.2 | `dataset.personal_data_plan`, `ethical_issues_exist` | เช่น "anonymise ก่อนแชร์" → ข้อความ |
-| 7.2 | `dataset.access` | `open` / `shared` / `closed` (4.3 เรื่องเลื่อนการแชร์ไม่เขียน เพื่อไม่ให้สองข้อเขียนช่องเดียวกัน) |
+| 7.1 | `dataset.access` | `open` / `shared` / `closed` (ข้อ 7.1 "แชร์กับใครภายใต้เงื่อนไขอะไร"; 4.3 และ 7.2 ไม่เขียน เพื่อไม่ให้หลายข้อเขียนช่องเดียวกัน) |
 | 4.4 | `distribution.license` | URL ของ license เช่น CC BY 4.0 |
 | 6.3, 6.4 | `preservation.statement`, `preservation.repository`, `preservation.duration` | ข้อความ / ชื่อคลัง / ระยะเวลา |
 | 8.3 | `cost` | ไม่เขียนอัตโนมัติ ให้ปุ่มพาไปเพิ่มรายการค่าใช้จ่าย |
