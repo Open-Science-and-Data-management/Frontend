@@ -16,6 +16,7 @@ import { ContributorList } from "@/components/dmp/ContributorList";
 import { CostList } from "@/components/dmp/CostList";
 import { ReadyChecklist } from "@/components/dmp/ReadyChecklist";
 import { PlanChanges } from "@/components/dmp/PlanChanges";
+import { DccSummary } from "@/components/dcc/DccSummary";
 import {
   DMP_SECTIONS,
   SECTION_LABELS,
@@ -42,6 +43,7 @@ export const CreateDmp: React.FC = () => {
   const { closeDraft } = useDmpStore();
   const toast = useToastStore((s) => s.toast);
   const status = useDmpStore((s) => s.status);
+  const currentDmpId = useDmpStore((s) => s.currentDmpId);
   const saveState = useDmpStore((s) => s.saveState);
   const heldBack = useDmpStore((s) => s.heldBack);
   const flushDraft = useDmpStore((s) => s.flushDraft);
@@ -154,6 +156,9 @@ export const CreateDmp: React.FC = () => {
             <>
               <PlanChanges />
               <ReadyChecklist items={checklistItems} onNavigate={setSection} />
+              {currentDmpId && (
+                <DccSummary dmpId={currentDmpId} variant="rail" />
+              )}
               {!planIsActive && (
                 <Button
                   className="w-full"

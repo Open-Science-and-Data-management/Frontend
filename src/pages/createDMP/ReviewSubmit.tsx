@@ -7,6 +7,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DmpReview } from "@/components/dmp/DmpReview";
 import { ReadyChecklist } from "@/components/dmp/ReadyChecklist";
+import { DccSummary } from "@/components/dcc/DccSummary";
 import { useDmpReadiness } from "@/hooks/useDmpReadiness";
 import { useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
@@ -16,6 +17,7 @@ import { useOpenPlanMode } from "@/hooks/usePlanMode";
 export const ReviewSubmit: React.FC = () => {
   const navigate = useNavigate();
   const draft = useDmpStore((s) => s.draft);
+  const currentDmpId = useDmpStore((s) => s.currentDmpId);
   const submitForApproval = useDmpStore((s) => s.submitForApproval);
   const finalize = useDmpStore((s) => s.finalize);
   const mode = useOpenPlanMode();
@@ -132,6 +134,7 @@ export const ReviewSubmit: React.FC = () => {
 
           <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
             <ReadyChecklist items={checklistItems} onNavigate={goToSection} />
+            {currentDmpId && <DccSummary dmpId={currentDmpId} variant="review" />}
 
             {canSubmit ? (
               <>

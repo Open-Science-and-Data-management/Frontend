@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DmpReview } from "@/components/dmp/DmpReview";
+import { DccSummary } from "@/components/dcc/DccSummary";
 import { ChangeList } from "@/components/review/ChangeList";
 import { VersionHistory } from "@/components/review/VersionHistory";
 import { reviewedSnapshot, useDmpLibrary } from "@/hooks/useDmpLibrary";
@@ -282,6 +283,10 @@ export const ReviewDetail: React.FC = () => {
                   This plan isn't waiting on the committee right now.
                 </p>
               </section>
+            )}
+
+            {content === "ready" && dmpId && (
+              <DccSummary dmpId={dmpId} variant="committee" />
             )}
 
             {content === "ready" && (
