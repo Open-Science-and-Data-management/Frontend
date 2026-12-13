@@ -8,6 +8,7 @@ import { DccItemCard, useConfirmWrite } from "@/components/dcc/DccItemCard";
 import { DccSectionTabs } from "@/components/dcc/DccSectionTabs";
 import { DCC_CHECKLIST } from "@/config/dcc";
 import { answeredCount } from "@/config/dcc/progress";
+import { aiButtonHint } from "@/config/dcc/aiHint";
 import { answersToDirection } from "@/config/dcc/direction";
 import { PROMPT_OVERHEAD, estimateCost, tokensIn } from "@/api/aiApi";
 import { dccApi } from "@/api/dccApi";
@@ -17,6 +18,12 @@ import { isDccEditable, useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import { useQuotaStore } from "@/store/quotaStore";
+
+const HintLine: React.FC<{ hint: { text: string; warn: boolean } }> = ({ hint }) => (
+  <p className={`text-right text-xs ${hint.warn ? "text-warn" : "text-muted-foreground"}`}>
+    {hint.text}
+  </p>
+);
 
 type Busy = "adjust" | "redraft" | "suggest" | null;
 
@@ -79,6 +86,27 @@ export const DccChecklist: React.FC = () => {
   const redraftCost = PROMPT_OVERHEAD.analyze_proposal + tokensIn(direction) * 2;
   const suggestCost = estimateCost.chat("");
   const idle = busy === null;
+  const hasAnswers = direction !== "";
+  const suggestHint = aiButtonHint({
+    cost: suggestCost,
+    hasTokens: hasTokensFor(suggestCost),
+    editable,
+  });
+  const redraftHint = aiButtonHint({
+    cost: redraftCost,
+    hasTokens: hasTokensFor(redraftCost),
+    needsAnswers: true,
+    hasAnswers,
+    editable,
+  });
+  const adjustHint = aiButtonHint({
+    cost: adjustCost,
+    hasTokens: hasTokensFor(adjustCost),
+    needsAnswers: true,
+    hasAnswers,
+    noTargets: adjustTargets.length === 0,
+    editable,
+  });
 
   const adjust = async () => {
     setBusy("adjust");
@@ -213,54 +241,53 @@ export const DccChecklist: React.FC = () => {
         </p>
       )}
 
-      {direction !== "" && (
-        <p
-          className={`text-right text-xs ${hasTokensFor(adjustCost) ? "text-muted-foreground" : "text-warn"}`}
-        >
-          {hasTokensFor(adjustCost)
-            ? `ปุ่ม AI แต่ละครั้งใช้ประมาณ ${adjustCost.toLocaleString()} โทเค็นขึ้นไป`
-            : "โทเค็นไม่พอสำหรับปุ่ม AI แต่ยังตอบและแก้แผนเองได้"}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-start justify-end gap-3">
         {mode === "server" && (
-          <Button
-            variant="ai"
-            disabled={!editable || !idle || !hasTokensFor(suggestCost)}
-            isLoading={busy === "suggest"}
-            onClick={() => void askSuggestions()}
-          >
-            <Sparkles className="mr-1.5 h-4 w-4" />
-            ขอตัวเลือกจาก AI
-          </Button>
+          <div className="flex max-w-56 flex-col items-end gap-1">
+            <Button
+              variant="ai"
+              disabled={!editable || !idle || !hasTokensFor(suggestCost)}
+              isLoading={busy === "suggest"}
+              onClick={() => void askSuggestions()}
+            >
+              <Sparkles className="mr-1.5 h-4 w-4" />
+              ขอตัวเลือกจาก AI
+            </Button>
+            <HintLine hint={suggestHint} />
+          </div>
         )}
         {coverage === "low" && fresh && fileId && (
+          <div className="flex max-w-56 flex-col items-end gap-1">
+            <Button
+              variant="ai"
+              disabled={!editable || !idle || direction === "" || !hasTokensFor(redraftCost)}
+              isLoading={busy === "redraft"}
+              onClick={() => void redraft()}
+            >
+              <Sparkles className="mr-1.5 h-4 w-4" />
+              ให้ AI ร่างใหม่ทั้งแผนด้วยคำตอบเหล่านี้
+            </Button>
+            <HintLine hint={redraftHint} />
+          </div>
+        )}
+        <div className="flex max-w-56 flex-col items-end gap-1">
           <Button
             variant="ai"
-            disabled={!editable || !idle || direction === "" || !hasTokensFor(redraftCost)}
-            isLoading={busy === "redraft"}
-            onClick={() => void redraft()}
+            disabled={
+              !editable ||
+              !idle ||
+              direction === "" ||
+              adjustTargets.length === 0 ||
+              !hasTokensFor(adjustCost)
+            }
+            isLoading={busy === "adjust"}
+            onClick={() => void adjust()}
           >
             <Sparkles className="mr-1.5 h-4 w-4" />
-            ให้ AI ร่างใหม่ทั้งแผนด้วยคำตอบเหล่านี้
+            ให้ AI ปรับคำอธิบายตามคำตอบ
           </Button>
-        )}
-        <Button
-          variant="ai"
-          disabled={
-            !editable ||
-            !idle ||
-            direction === "" ||
-            adjustTargets.length === 0 ||
-            !hasTokensFor(adjustCost)
-          }
-          isLoading={busy === "adjust"}
-          onClick={() => void adjust()}
-        >
-          <Sparkles className="mr-1.5 h-4 w-4" />
-          ให้ AI ปรับคำอธิบายตามคำตอบ
-        </Button>
+          <HintLine hint={adjustHint} />
+        </div>
         <Button variant="outline" onClick={goToEditor}>
           ไปหน้าแก้ไข
         </Button>
