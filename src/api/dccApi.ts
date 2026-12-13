@@ -1,3 +1,4 @@
+import { streamAiAction } from "@/api/aiStream";
 import { ApiError, http } from "@/api/http";
 import type { DccAnswer, DccSuggestion } from "@/config/dcc/types";
 import { storageKey } from "@/store/persist";
@@ -221,4 +222,31 @@ const clear = async (dmpId: string, itemId: string): Promise<void> => {
 /** The mode this session settled on, or null before the first load. */
 const currentMode = (): DccMode | null => mode;
 
-export const dccApi = { load, save, clear, currentMode };
+/**
+ * Asks the AI for options and a recommendation per item. Only the server can
+ * do this; in `local` or `memory` mode it returns `[]` without a request.
+ * Anything but `{ suggestions: [...] }` in the first proposal gives `[]`.
+ */
+const suggest = async (
+  dmpId: string,
+  signal?: AbortSignal,
+): Promise<DccSuggestion[]> => {
+  if (mode !== "server") return [];
+  const result = await streamAiAction(
+    "/dmps/" + encodeURIComponent(dmpId) + "/ai/dcc-options",
+    {},
+    { signal },
+  );
+  const first = result.proposals[0];
+  if (typeof first !== "object" || first === null) return [];
+  const list = (first as { suggestions?: unknown }).suggestions;
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (s): s is DccSuggestion =>
+      typeof s === "object" &&
+      s !== null &&
+      typeof (s as { item_id?: unknown }).item_id === "string",
+  );
+};
+
+export const dccApi = { load, save, clear, currentMode, suggest };

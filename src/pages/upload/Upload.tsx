@@ -3,7 +3,6 @@ import { Helmet } from "react-helmet-async";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Sparkles, ArrowRight, FolderKanban, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { AiProgress } from "@/components/ui/ai-progress";
@@ -13,7 +12,8 @@ import {
   validateProposalFile,
 } from "@/components/ui/file-dropzone";
 import { CreateProjectDialog } from "@/components/project/CreateProjectDialog";
-import { coverageGaps, estimateCost } from "@/api/aiApi";
+import { estimateCost } from "@/api/aiApi";
+import { useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { useProjectStore } from "@/store/projectStore";
@@ -28,7 +28,7 @@ const PROGRESS_STEPS = [
   "Opening the draft",
 ];
 
-type Stage = "idle" | "confirming" | "analyzing" | "low-coverage";
+type Stage = "idle" | "confirming" | "analyzing";
 
 export const Upload: React.FC = () => {
   const navigate = useNavigate();
@@ -92,7 +92,7 @@ export const Upload: React.FC = () => {
         signal: controller.signal,
       });
       setProgressStep(1);
-      const { coverage, opened } = await analyzeProposal({
+      const { opened } = await analyzeProposal({
         projectId,
         fileId: record.file_id as string,
         signal: controller.signal,
@@ -103,8 +103,11 @@ export const Upload: React.FC = () => {
       // Filed but not opened means the person went to another plan; the
       // store already told them where the new one is.
       if (!opened) setStage("idle");
-      else if (coverage === "low") setStage("low-coverage");
-      else navigate("/dmp/create");
+      else {
+        // The checklist page offers the AI re-draft when the draft is thin.
+        useDccStore.getState().setFreshFromAnalysis(true);
+        navigate("/dmp/dcc");
+      }
     } catch (err) {
       setStage("idle");
       // Stopped by the person, or an upload failure the store reported.
@@ -180,31 +183,6 @@ export const Upload: React.FC = () => {
               </Button>
             </div>
           </div>
-        ) : stage === "low-coverage" ? (
-          <LowCoverageFallback
-            file={file}
-            projectId={projectId}
-            onContinue={() => navigate("/dmp/create")}
-            onRetry={async (direction) => {
-              const fileId = projects.find(
-                (p) => p.project_id === projectId,
-              )?.proposal_file_id;
-              if (!fileId || !projectId) return;
-              // Nothing has been edited by hand yet, so a second pass can
-              // replace the draft outright.
-              try {
-                const { coverage, opened } = await analyzeProposal({
-                  projectId,
-                  fileId,
-                  direction,
-                  replace: useDmpStore.getState().currentDmpId ?? undefined,
-                });
-                if (opened && coverage === "ok") navigate("/dmp/create");
-              } catch (err) {
-                reportAiError(err, { what: "analyze the proposal" });
-              }
-            }}
-          />
         ) : (
           <>
             <div className="rounded-lg border bg-card p-4">
@@ -325,100 +303,5 @@ export const Upload: React.FC = () => {
         onCreated={(project) => setProjectId(project.project_id as string)}
       />
     </>
-  );
-};
-
-/**
- * When the document was too thin to draft from, we ask rather than guess. The
- * answers become a direction and the proposal is read again — so the plan is
- * still AI-drafted from the researcher's own words, not invented.
- */
-const LowCoverageFallback: React.FC<{
-  file: File | null;
-  projectId: string;
-  onContinue: () => void;
-  onRetry: (direction: string) => Promise<void>;
-}> = ({ file, onContinue, onRetry }) => {
-  const draft = useDmpStore((s) => s.draft);
-  const gaps = React.useMemo(() => coverageGaps(draft), [draft]);
-  const [answers, setAnswers] = React.useState<Record<string, string>>({});
-  const [retrying, setRetrying] = React.useState(false);
-
-  const direction = gaps
-    .map((gap) =>
-      answers[gap.id]?.trim()
-        ? `${gap.question} ${answers[gap.id].trim()}`
-        : "",
-    )
-    .filter(Boolean)
-    .join(" ");
-
-  const answered = Object.values(answers).filter((a) => a.trim()).length;
-
-  return (
-    <div className="space-y-4 rounded-lg border border-warn/40 bg-warn-subtle/30 p-6">
-      <div>
-        <h2 className="font-semibold text-warn">
-          AI needs a bit more to go on
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {file?.name ?? "Your proposal"} was thin on detail. Rather than
-          guessing a whole plan, answer what you can. AI then reads the proposal
-          again with your answers as direction.
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        {gaps.map((gap) => (
-          <div key={gap.id}>
-            <label
-              htmlFor={`gap-${gap.id}`}
-              className="mb-1 block text-sm font-medium"
-            >
-              {gap.question}
-            </label>
-            <Input
-              id={`gap-${gap.id}`}
-              placeholder={gap.placeholder}
-              value={answers[gap.id] ?? ""}
-              onChange={(e) =>
-                setAnswers((prev) => ({ ...prev, [gap.id]: e.target.value }))
-              }
-            />
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="ai"
-          isLoading={retrying}
-          disabled={answered === 0 || !file}
-          onClick={async () => {
-            setRetrying(true);
-            try {
-              await onRetry(direction);
-            } catch {
-              // Already reported by the store, with a retry if one helps.
-            } finally {
-              setRetrying(false);
-            }
-          }}
-        >
-          <Sparkles className="mr-1.5 h-4 w-4" />
-          Draft again with these answers
-        </Button>
-        <Button variant="outline" onClick={onContinue}>
-          Skip and edit by hand
-        </Button>
-      </div>
-
-      {answered === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Answer at least one question, or carry on and fill the plan in
-          yourself.
-        </p>
-      )}
-    </div>
   );
 };

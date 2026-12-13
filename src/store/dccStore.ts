@@ -42,6 +42,8 @@ interface DccState {
   reapplyAll: (confirm: ConfirmWrite) => Promise<boolean>;
   freshFromAnalysis: boolean;
   setFreshFromAnalysis: (fresh: boolean) => void;
+  /** Replaces the AI suggestions, keyed by item id. */
+  setSuggestions: (list: DccSuggestion[]) => void;
 }
 
 /** A plan waiting for approval can't be edited. */
@@ -195,6 +197,8 @@ export const useDccStore = create<DccState>()((set, get) => {
     freshFromAnalysis: false,
 
     setFreshFromAnalysis: (fresh) => set({ freshFromAnalysis: fresh }),
+
+    setSuggestions: (list) => set({ suggestions: byItem(list) }),
 
     load: async (dmpId) => {
       const token = ++loadToken;

@@ -56,7 +56,33 @@ const contributorNames = (v: unknown): string =>
     ? v.map((c) => (c as { name?: string }).name).filter(Boolean).join(", ")
     : "";
 
-const SAVE_ERROR = "บันทึกคำตอบไม่สำเร็จ ลองอีกครั้ง";
+/** Asks before a choice overwrites the draft or needs a major edit. */
+export const useConfirmWrite = () => {
+  const confirm = useConfirm();
+  return async (plan: WritePlan): Promise<boolean> => {
+    const lines = plan.conflicts.map((c, i) => (
+      <p key={i}>
+        {`${fieldLabel(c.write.field)}: แผนร่างตั้งไว้เป็น ${formatValue(c.from)} จะเปลี่ยนเป็น ${formatValue(c.to)}`}
+      </p>
+    ));
+    const major =
+      plan.majorTrigger && useDmpStore.getState().activeVersion() !== undefined;
+    return confirm({
+      title: "เปลี่ยนค่าในแผนร่าง?",
+      description: (
+        <div className="space-y-1">
+          {lines}
+          {major && <p>การเปลี่ยนช่องนี้ต้องส่งแก้ไขแบบ major</p>}
+        </div>
+      ),
+      confirmLabel: "เปลี่ยน",
+      cancelLabel: "ยกเลิก",
+      variant: "default",
+    });
+  };
+};
+
+const SAVE_ERROR ="บันทึกคำตอบไม่สำเร็จ ลองอีกครั้ง";
 
 interface DccItemCardProps {
   item: DccItem;
@@ -65,7 +91,7 @@ interface DccItemCardProps {
 
 export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
   const navigate = useNavigate();
-  const confirm = useConfirm();
+  const confirmWrite = useConfirmWrite();
   const draft = useDmpStore((s) => s.draft) as unknown as Obj;
   const answer = useDccStore((s) => s.answers[item.id]);
   const answers = useDccStore((s) => s.answers);
@@ -93,29 +119,12 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
   const noDataset =
     hasDatasetWrite && ((draft.dataset as unknown[] | undefined) ?? []).length === 0;
   const matched = draftMatch(item, draft as never);
+  // AI suggestions only exist in server mode; local and memory never show them.
+  const mode = useDccStore((s) => s.mode);
+  const suggestion = useDccStore((s) => s.suggestions[item.id]);
+  const aiSuggestion = mode === "server" ? suggestion : undefined;
+  const aiPick = aiSuggestion?.recommended_option_id;
   const selected = answer?.status === "answered" ? answer.option_ids : [];
-
-  const confirmWrite = async (plan: WritePlan): Promise<boolean> => {
-    const lines = plan.conflicts.map((c, i) => (
-      <p key={i}>
-        {`${fieldLabel(c.write.field)}: แผนร่างตั้งไว้เป็น ${formatValue(c.from)} จะเปลี่ยนเป็น ${formatValue(c.to)}`}
-      </p>
-    ));
-    const major =
-      plan.majorTrigger && useDmpStore.getState().activeVersion() !== undefined;
-    return confirm({
-      title: "เปลี่ยนค่าในแผนร่าง?",
-      description: (
-        <div className="space-y-1">
-          {lines}
-          {major && <p>การเปลี่ยนช่องนี้ต้องส่งแก้ไขแบบ major</p>}
-        </div>
-      ),
-      confirmLabel: "เปลี่ยน",
-      cancelLabel: "ยกเลิก",
-      variant: "default",
-    });
-  };
 
   const run = async (fn: () => Promise<"saved" | "cancelled" | "error" | void>) => {
     setBusy(true);
@@ -188,6 +197,11 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
         {status === "skipped" && <Chip variant="neutral">ข้ามไปก่อน</Chip>}
       </div>
       {item.hint && <p className="text-sm text-muted-foreground">{t(item.hint)}</p>}
+      {aiSuggestion?.quote && (
+        <p className="text-sm text-muted-foreground">
+          อ้างจาก proposal: &ldquo;{aiSuggestion.quote}&rdquo;
+        </p>
+      )}
 
       {item.kind === "confirm" && (
         <div className="space-y-2">
@@ -292,9 +306,11 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                 multi={item.kind === "multi"}
                 selected={selected.includes(option.id)}
                 badge={
-                  matched?.id === option.id
-                    ? `แผนร่างตรงกับ ${t(option.label)}`
-                    : undefined
+                  aiPick === option.id
+                    ? `AI แนะนำ ${t(option.label)}`
+                    : matched?.id === option.id
+                      ? `แผนร่างตรงกับ ${t(option.label)}`
+                      : undefined
                 }
                 disabled={disabled || busy || !choosable}
                 onSelect={() => pick(option.id)}

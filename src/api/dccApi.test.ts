@@ -10,7 +10,10 @@ vi.mock("@/api/http", async () => {
   };
 });
 
+vi.mock("@/api/aiStream", () => ({ streamAiAction: vi.fn() }));
+
 import { ApiError, http } from "@/api/http";
+import { streamAiAction } from "@/api/aiStream";
 import { dccApi, resetDccModeForTests } from "./dccApi";
 
 const get = vi.mocked(http.get);
@@ -192,5 +195,51 @@ describe("dccApi.currentMode", () => {
     });
     await dccApi.save("p1", answer("1.1"));
     expect(dccApi.currentMode()).toBe("memory");
+  });
+});
+
+describe("dccApi.suggest", () => {
+  const stream = vi.mocked(streamAiAction);
+  const result = (proposals: unknown[]) =>
+    ({ text: "", proposals, usage: {} }) as never;
+
+  beforeEach(async () => {
+    stream.mockReset();
+    get.mockResolvedValue(record([]));
+    await dccApi.load("p1");
+  });
+
+  it("posts to the dcc-options route and returns the suggestions", async () => {
+    stream.mockResolvedValue(
+      result([{ suggestions: [{ item_id: "7.1", quote: "q" }] }]),
+    );
+    const ctl = new AbortController();
+    expect(await dccApi.suggest("p 1", ctl.signal)).toEqual([
+      { item_id: "7.1", quote: "q" },
+    ]);
+    expect(stream).toHaveBeenCalledWith("/dmps/p%201/ai/dcc-options", {}, { signal: ctl.signal });
+  });
+
+  it("keeps only entries with a string item_id", async () => {
+    stream.mockResolvedValue(
+      result([{ suggestions: [{ item_id: "7.1" }, { item_id: 3 }, null, {}] }]),
+    );
+    expect(await dccApi.suggest("p1")).toEqual([{ item_id: "7.1" }]);
+  });
+
+  it.each([[[]], [[null]], [["x"]], [[{ suggestions: "no" }]], [[{}]]])(
+    "returns [] for a malformed payload %j",
+    async (proposals) => {
+      stream.mockResolvedValue(result(proposals));
+      expect(await dccApi.suggest("p1")).toEqual([]);
+    },
+  );
+
+  it("returns [] without calling the backend outside server mode", async () => {
+    resetDccModeForTests();
+    get.mockRejectedValue(apiError("not_found_error"));
+    await dccApi.load("p1");
+    expect(await dccApi.suggest("p1")).toEqual([]);
+    expect(stream).not.toHaveBeenCalled();
   });
 });

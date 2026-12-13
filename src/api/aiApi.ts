@@ -1,11 +1,8 @@
-import type { DmpDraft } from "@/types/dmp";
-
 /**
  * Shared vocabulary for the AI features. The AI itself runs on the backend
  * (see `aiStream.ts`); this file only holds what the UI needs around it: the
  * shape of a rewrite request, cost estimates shown before a run (the server
- * charges the real cost), and the questions asked when a proposal says too
- * little.
+ * charges the real cost).
  */
 
 export type RegenerateDirection =
@@ -74,49 +71,3 @@ export const TASK_DIRECTIONS = [
     hint: "Publishing steps in detail",
   },
 ] as const;
-
-/**
- * What the analysis could not work out from the document. These become the
- * questions put to the researcher instead of inventing answers.
- */
-export interface CoverageGap {
-  id: string;
-  question: string;
-  placeholder: string;
-}
-
-export const coverageGaps = (draft: DmpDraft): CoverageGap[] => {
-  const gaps: CoverageGap[] = [];
-
-  if (!draft.title?.trim())
-    gaps.push({
-      id: "title",
-      question: "What is the project called?",
-      placeholder: "e.g. Urban Pollinator Genomic Survey",
-    });
-  if ((draft.dataset ?? []).length === 0)
-    gaps.push({
-      id: "outputs",
-      question: "What data or outputs will the project produce?",
-      placeholder: "e.g. sequencing reads, field photographs, analysis code",
-    });
-  if (!draft.begin_date || !draft.end_date)
-    gaps.push({
-      id: "timeline",
-      question: "Roughly when does it run?",
-      placeholder: "e.g. Jan 2026 to Dec 2027",
-    });
-  if (draft.ethical_issues_exist === undefined)
-    gaps.push({
-      id: "ethics",
-      question: "Does it involve personal or sensitive data?",
-      placeholder: "e.g. interviews with consent; no personal data",
-    });
-  gaps.push({
-    id: "sharing",
-    question: "How should the data be shared and kept?",
-    placeholder: "e.g. open after a 6-month embargo, kept 10 years",
-  });
-
-  return gaps;
-};

@@ -9,6 +9,7 @@ vi.mock("@/api/dccApi", () => ({
     save: vi.fn(),
     clear: vi.fn(),
     currentMode: vi.fn(),
+    suggest: vi.fn(),
   },
 }));
 
@@ -334,5 +335,14 @@ describe("dccStore", () => {
     const plan = confirm.mock.calls[0][0];
     expect(plan.majorTrigger).toBe(true);
     expect(plan.conflicts).toHaveLength(0);
+  });
+});
+
+describe("setSuggestions", () => {
+  it("keys suggestions by item id and replaces the old set", () => {
+    useDccStore.getState().setSuggestions([{ item_id: "7.1" }, { item_id: "4.1" }]);
+    expect(Object.keys(useDccStore.getState().suggestions).sort()).toEqual(["4.1", "7.1"]);
+    useDccStore.getState().setSuggestions([{ item_id: "2.1" }]);
+    expect(Object.keys(useDccStore.getState().suggestions)).toEqual(["2.1"]);
   });
 });
