@@ -1,0 +1,274 @@
+import { create } from "zustand";
+import { dccApi, type DccMode } from "@/api/dccApi";
+import { itemById } from "@/config/dcc";
+import type { DccAnswer, DccSuggestion } from "@/config/dcc/types";
+import {
+  planWrites,
+  type DccFieldChange,
+  type WritePlan,
+} from "@/config/dcc/writes";
+import { useAuthStore } from "@/store/authStore";
+import { useDmpStore } from "@/store/dmpStore";
+import type { DmpStatus as DmpStatusEnum } from "@/schemas/shared";
+import type { DmpDraft } from "@/types/dmp";
+import type { z } from "zod";
+
+type DmpStatus = z.infer<typeof DmpStatusEnum>;
+
+/**
+ * The DCC answers of the plan that is open. Choosing an option that writes to
+ * the plan goes through the plan store's own actions, so autosave, conflict
+ * handling and held-back logic apply exactly as for a hand edit.
+ */
+
+export type ConfirmWrite = (plan: WritePlan) => Promise<boolean>;
+
+interface DccState {
+  dmpId: string | null;
+  mode: DccMode | null;
+  answers: Record<string, DccAnswer>;
+  suggestions: Record<string, DccSuggestion>;
+  status: "idle" | "loading" | "ready" | "error";
+  load: (dmpId: string) => Promise<void>;
+  choose: (
+    itemId: string,
+    optionIds: string[],
+    opts: { datasetIds?: string[]; confirm: ConfirmWrite },
+  ) => Promise<"saved" | "cancelled">;
+  answerOther: (itemId: string, text: string) => Promise<void>;
+  skip: (itemId: string) => Promise<void>;
+  clear: (itemId: string) => Promise<void>;
+  confirmItem: (itemId: string) => Promise<void>;
+  reapplyAll: (confirm: ConfirmWrite) => Promise<void>;
+  freshFromAnalysis: boolean;
+  setFreshFromAnalysis: (fresh: boolean) => void;
+}
+
+/** A plan waiting for approval can't be edited. */
+export const isDccEditable = (status: DmpStatus): boolean => status !== "pending";
+
+type Obj = Record<string, unknown>;
+
+const editable = () => isDccEditable(useDmpStore.getState().status);
+
+const byItem = <T extends { item_id: string }>(list: T[]) =>
+  Object.fromEntries(list.map((x) => [x.item_id, x])) as Record<string, T>;
+
+const needsConfirm = (plan: WritePlan) =>
+  plan.conflicts.length > 0 ||
+  (plan.majorTrigger && useDmpStore.getState().activeVersion() !== undefined);
+
+/** Sets `value` at a dotted path inside a copy of `node`, keeping siblings. */
+const setPath = (node: Obj, field: string, value: unknown): Obj => {
+  const [head, ...rest] = field.split(".");
+  if (rest.length === 0) return { ...node, [head]: value };
+  const child = (node[head] as Obj | undefined) ?? {};
+  return { ...node, [head]: setPath(child, rest.join("."), value) };
+};
+
+/** Applies one change to a dataset object, returning the new dataset. */
+const applyToDataset = (dataset: Obj, change: DccFieldChange): Obj => {
+  if (change.write.field === "distribution.license") {
+    const list = (dataset.distribution as Obj[] | undefined) ?? [];
+    return {
+      ...dataset,
+      distribution: list.map((dist, i) => {
+        const id = (dist.distribution_id as string | undefined) ?? `#${i}`;
+        return id === change.distributionId ? { ...dist, license: change.to } : dist;
+      }),
+    };
+  }
+  return setPath(dataset, change.write.field, change.to);
+};
+
+const datasetsOf = (): Obj[] =>
+  ((useDmpStore.getState().draft as unknown as { dataset?: Obj[] }).dataset ?? []);
+
+/** Writes the plan's changes through the plan store's actions. */
+const applyPlan = (plan: WritePlan) => {
+  const planChanges = plan.changes.filter((c) => c.write.target === "plan");
+  for (const change of planChanges) {
+    useDmpStore
+      .getState()
+      .setField(change.write.field as keyof DmpDraft, change.to as never);
+  }
+
+  const datasetChanges = plan.changes.filter(
+    (c) => c.write.target === "dataset" && c.datasetId !== undefined,
+  );
+  const realIds = [
+    ...new Set(
+      datasetChanges
+        .map((c) => c.datasetId as string)
+        .filter((id) => !id.startsWith("#")),
+    ),
+  ];
+  for (const id of realIds) {
+    const current = datasetsOf().find((d) => d.dataset_id === id);
+    if (!current) continue;
+    let next = current;
+    for (const change of datasetChanges.filter((c) => c.datasetId === id)) {
+      next = applyToDataset(next, change);
+    }
+    const patch: Obj = {};
+    for (const key of Object.keys(next)) {
+      if (next[key] !== current[key]) patch[key] = next[key];
+    }
+    useDmpStore.getState().updateDataset(id, patch);
+  }
+
+  const indexed = datasetChanges.filter((c) => (c.datasetId as string).startsWith("#"));
+  if (indexed.length > 0) {
+    const list = [...datasetsOf()];
+    for (const change of indexed) {
+      const index = Number((change.datasetId as string).slice(1));
+      if (list[index]) list[index] = applyToDataset(list[index], change);
+    }
+    useDmpStore.getState().setField("dataset", list as never);
+  }
+};
+
+/** Plans, confirms when needed, and writes. Returns false when cancelled. */
+const writeOption = async (
+  itemId: string,
+  optionIds: string[],
+  previousOptionIds: string[],
+  datasetIds: string[] | undefined,
+  confirm: ConfirmWrite,
+): Promise<boolean> => {
+  const item = itemById(itemId);
+  if (!item) return false;
+  const plan = planWrites({
+    item,
+    optionIds,
+    previousOptionIds,
+    draft: useDmpStore.getState().draft,
+    datasetIds,
+  });
+  if (needsConfirm(plan) && !(await confirm(plan))) return false;
+  applyPlan(plan);
+  return true;
+};
+
+let loadToken = 0;
+
+export const useDccStore = create<DccState>()((set, get) => {
+  /** Saves an answer for the open plan; drops the result if the plan changed. */
+  const persist = async (answer: DccAnswer) => {
+    const dmpId = get().dmpId;
+    if (!dmpId) return;
+    const saved = await dccApi.save(dmpId, answer);
+    if (get().dmpId !== dmpId) return;
+    set((s) => ({
+      answers: { ...s.answers, [saved.item_id]: saved },
+      mode: dccApi.currentMode(),
+    }));
+  };
+
+  const record = (
+    itemId: string,
+    status: DccAnswer["status"],
+    extra: Partial<DccAnswer> = {},
+  ): DccAnswer => ({
+    item_id: itemId,
+    status,
+    option_ids: [],
+    answered_by: useAuthStore.getState().userId ?? "",
+    answered_at: new Date().toISOString(),
+    ...extra,
+  });
+
+  return {
+    dmpId: null,
+    mode: null,
+    answers: {},
+    suggestions: {},
+    status: "idle",
+    freshFromAnalysis: false,
+
+    setFreshFromAnalysis: (fresh) => set({ freshFromAnalysis: fresh }),
+
+    load: async (dmpId) => {
+      const token = ++loadToken;
+      // Another plan's answers must not show while this one loads.
+      if (get().dmpId !== dmpId) {
+        set({ dmpId, answers: {}, suggestions: {}, mode: null });
+      }
+      set({ status: "loading" });
+      try {
+        const rec = await dccApi.load(dmpId);
+        if (token !== loadToken) return;
+        set({
+          dmpId,
+          mode: rec.mode,
+          answers: byItem(rec.answers),
+          suggestions: byItem(rec.suggestions),
+          status: "ready",
+        });
+      } catch {
+        if (token !== loadToken) return;
+        set({ status: "error" });
+      }
+    },
+
+    choose: async (itemId, optionIds, opts) => {
+      if (!editable() || !get().dmpId) return "cancelled";
+      const previous = get().answers[itemId]?.option_ids ?? [];
+      const ok = await writeOption(
+        itemId,
+        optionIds,
+        previous,
+        opts.datasetIds,
+        opts.confirm,
+      );
+      if (!ok) return "cancelled";
+      await persist(
+        record(itemId, "answered", {
+          option_ids: optionIds,
+          ...(opts.datasetIds ? { dataset_ids: opts.datasetIds } : {}),
+        }),
+      );
+      return "saved";
+    },
+
+    answerOther: async (itemId, text) => {
+      if (!editable()) return;
+      await persist(record(itemId, "answered", { other_text: text }));
+    },
+
+    skip: async (itemId) => {
+      if (!editable()) return;
+      await persist(record(itemId, "skipped"));
+    },
+
+    confirmItem: async (itemId) => {
+      if (!editable()) return;
+      await persist(record(itemId, "answered"));
+    },
+
+    clear: async (itemId) => {
+      const dmpId = get().dmpId;
+      if (!editable() || !dmpId) return;
+      await dccApi.clear(dmpId, itemId);
+      if (get().dmpId !== dmpId) return;
+      set((s) => {
+        const { [itemId]: _gone, ...rest } = s.answers;
+        return { answers: rest, mode: dccApi.currentMode() };
+      });
+    },
+
+    reapplyAll: async (confirm) => {
+      if (!editable()) return;
+      for (const answer of Object.values(get().answers)) {
+        if (answer.status !== "answered" || answer.option_ids.length === 0) continue;
+        await writeOption(
+          answer.item_id,
+          answer.option_ids,
+          answer.option_ids,
+          answer.dataset_ids,
+          confirm,
+        );
+      }
+    },
+  };
+});

@@ -180,3 +180,17 @@ describe("dccApi", () => {
     expect(del).toHaveBeenCalledWith("/dmps/p1/dcc/1.1");
   });
 });
+
+describe("dccApi.currentMode", () => {
+  it("is null before a load and follows the session mode, including a switch to memory", async () => {
+    expect(dccApi.currentMode()).toBeNull();
+    get.mockRejectedValue(apiError("not_found_error"));
+    await dccApi.load("p1");
+    expect(dccApi.currentMode()).toBe("local");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    await dccApi.save("p1", answer("1.1"));
+    expect(dccApi.currentMode()).toBe("memory");
+  });
+});

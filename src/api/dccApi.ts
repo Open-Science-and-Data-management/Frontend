@@ -218,4 +218,7 @@ const clear = async (dmpId: string, itemId: string): Promise<void> => {
   );
 };
 
-export const dccApi = { load, save, clear };
+/** The mode this session settled on, or null before the first load. */
+const currentMode = (): DccMode | null => mode;
+
+export const dccApi = { load, save, clear, currentMode };
