@@ -14,7 +14,7 @@ calls. Everything else on the committee side is read-only.
 | Sign in | `/login` | **2**: username, password | [Sign in](../auth.md#sign-in) |
 | Dashboard | `/` | **0** | [List reviews](../reviews.md#list-reviews) (pending, and decided by me), [List projects](../projects.md#list-projects) |
 | Review queue | `/review` | **0** | [List reviews](../reviews.md#list-reviews) (pending, and recently decided) |
-| Review | `/review/:dmpId` | **2**: position, comments | [Retrieve a plan](../dmps.md#retrieve-a-plan), [Approve a version](../dmps.md#approve-a-version), [Reject a version](../dmps.md#reject-a-version) |
+| Review | `/review/:dmpId` | **2**: position, comments | [Retrieve a plan](../dmps.md#retrieve-a-plan), [Approve a version](../dmps.md#approve-a-version), [Reject a version](../dmps.md#reject-a-version), [Retrieve the checklist answers](../dcc.md#retrieve-the-checklist-answers) (read-only DCC summary) |
 | Projects | `/projects` | **0** | [List projects](../projects.md#list-projects) |
 | Project | `/projects/:projectId` | **0** | [Retrieve a project](../projects.md#retrieve-a-project), [List project members](../projects.md#list-project-members), [List plans](../dmps.md#list-plans) (with `include=versions`), [List tasks](../tasks.md#list-tasks), [List files](../files.md#list-files), [Download a file](../files.md#download-a-file) |
 | Notifications | `/notifications` | **0** | [List](../notifications.md#list-notifications), [mark read](../notifications.md#mark-a-notification-read), [mark all read](../notifications.md#mark-all-notifications-read), [delete](../notifications.md#delete-a-notification), [delete all](../notifications.md#delete-all-notifications) |

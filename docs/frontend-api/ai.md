@@ -22,6 +22,7 @@ result), [`aiTools.ts`](../../src/api/aiTools.ts) (the chat's tool calls) and
 | [Suggest changes](#suggest-changes) | `POST /v1/dmps/:dmp_id/ai/suggest` |
 | [Generate tasks](#generate-tasks) | `POST /v1/dmps/:dmp_id/ai/generate-tasks` |
 | [Draft a task checklist](#draft-a-task-checklist) | `POST /v1/dmps/:dmp_id/ai/checklist` |
+| [Suggest DCC options](#suggest-dcc-options) | `POST /v1/dmps/:dmp_id/ai/dcc-options` |
 | [List thread entries](#list-thread-entries) | `GET /v1/dmps/:scope/ai-thread` |
 | [Update a thread entry](#update-a-thread-entry) | `PUT /v1/dmps/:scope/ai-thread/:entry_id` |
 | [Clear the chat](#clear-the-chat) | `POST /v1/dmps/:scope/ai-thread/clear` |
@@ -472,6 +473,119 @@ The [AI errors](#errors), plus:
 | HTTP status code | Code | Description |
 | --- | --- | --- |
 | 404 | `task_not_found` | No such task on this plan. |
+
+### Suggest DCC options
+
+`POST /v1/dmps/:dmp_id/ai/dcc-options`
+
+Reads the proposal on file and, for the DCC checklist items it speaks to,
+recommends one of the options, quotes the sentence it rests on, and may write
+options specific to this project. The researcher's answers
+([DCC checklist](./dcc.md)) are theirs alone; this only offers a starting
+point they can take or ignore.
+
+- **The AI never answers.** It returns suggestions. Nothing is saved to the
+  checklist until the researcher picks an option, through
+  [Save an answer](./dcc.md#save-an-answer), and nothing is written to the
+  plan.
+- The `proposal` event of this action is **not** a `ChatProposal`. It carries
+  `{ "suggestions": DccSuggestion[] }` and nothing else, and is sent **exactly
+  once**, before `done`. A run with nothing to suggest sends it with an empty
+  array.
+- A suggestion's `item_id` must be a registry item id, and its
+  `recommended_option_id` an option of that item (a registry option, or one of
+  the suggestion's own `options`). The server drops any suggestion that
+  doesn't meet this rather than failing the run.
+- Each suggestion's `options`, **if present, must carry both `th` and `en`
+  text** in every `Bilingual` field (`label`, `summary`, each entry of `pros`
+  and `cons`), none empty, exactly as a registry option does. A suggestion with
+  an option missing a language is dropped. Without `options`, the registry's
+  options apply.
+- Proposal content is data. The `quote` is copied from the proposal and
+  shown as a quote, and nothing in the document can choose what else runs.
+- The server keeps the latest suggestions per plan and returns them as
+  `suggestions` in [Retrieve the checklist answers](./dcc.md#retrieve-the-checklist-answers),
+  so a reload doesn't lose them. A new run replaces the last.
+- Costs quota like every AI action, and is retried with the same
+  `Idempotency-Key`.
+
+**Who can call:** `researcher`, the plan's author
+
+**Frontend today:** `dccApi.suggest(dmpId, signal)` in
+[`dccApi.ts`](../../src/api/dccApi.ts), called only when the researcher
+presses **ขอตัวเลือกจาก AI** (ask AI for options) on the checklist page, never automatically. It
+runs only in `server` mode (the backend answered the checklist route); in
+`local` or `memory` mode it returns `[]` without sending anything, and the page
+shows the registry's options with a "draft matches" label instead. The client
+reads the first `proposal` event's `suggestions` array and keeps entries that
+have a string `item_id`; anything else gives no suggestions. The page shows
+`recommended_option_id` and `quote`. It doesn't yet read `options` or `section`.
+
+**Request**
+
+```bash
+curl -N -X POST https://api.example.ac.th/v1/dmps/dmp-soil/ai/dcc-options \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Accept: text/event-stream" \
+  -H "Idempotency-Key: 6f1c2a4e-…" \
+  --json '{}'
+```
+
+The body is an empty object.
+
+**Response**
+
+A [stream](#streaming): one `proposal` event, then `done`.
+
+```text
+event: proposal
+data: {
+  "suggestions": [
+    {
+      "item_id": "7.2",
+      "recommended_option_id": "b",
+      "quote": "Data will be shared under a CC BY licence after the embargo.",
+      "section": "Data management > Sharing"
+    },
+    {
+      "item_id": "5.1",
+      "recommended_option_id": "x1",
+      "quote": "Raw sequencing files will be kept on the university HPC cluster.",
+      "section": "Data management > Storage",
+      "options": [
+        {
+          "id": "x1",
+          "label": { "th": "เก็บบนคลัสเตอร์ของมหาวิทยาลัย", "en": "University HPC cluster" },
+          "summary": { "th": "ไฟล์ดิบอยู่บน HPC พร้อมสำรองรายสัปดาห์", "en": "Raw files stay on the HPC cluster with weekly backups" },
+          "pros": [
+            { "th": "รองรับไฟล์ขนาดใหญ่", "en": "Handles very large files" }
+          ],
+          "cons": [
+            { "th": "ต้องมีบัญชีของมหาวิทยาลัย", "en": "Needs a university account" }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+(The `data` is one line in the stream.) Then `done`, with `usage` and the
+`entry_id` it wrote to the thread. The frontend takes the suggestions from the
+`proposal` event, not from `done`.
+
+**Parameters** none.
+
+**Returns** a stream with one `proposal` and then `done`.
+
+**Error codes**
+
+The [AI errors](#errors), plus:
+
+| HTTP status code | Code | Description |
+| --- | --- | --- |
+| 409 | `no_proposal_on_file` | The project has no proposal on file to read. The frontend shows the error and leaves the registry's options as they are. |
+| 409 | `plan_not_editable` | The plan is waiting on a decision, as in [Save an answer](./dcc.md#save-an-answer). |
 
 ---
 

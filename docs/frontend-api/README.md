@@ -44,7 +44,8 @@ What each role fills in on each page, and which endpoints the page calls.
 | Projects | [projects.md](./projects.md) | Project, Progress | List projects, Retrieve a project, List project members, Create a project |
 | Tasks | [tasks.md](./tasks.md) | Task | List tasks, Create a task, Create generated tasks, Update a task, Complete a task, Reopen a task, Cancel a task, Delete a task, checklist steps (add, update, delete, replace), evidence (set, clear), reopen offers (list, accept, dismiss) |
 | Files | [files.md](./files.md) | File | List files, Download a file, Upload a file, Archive a file, Delete a file |
-| AI | [ai.md](./ai.md) | Thread entry | Retrieve the AI quota, Analyze a proposal, Regenerate a field, Send a chat message, Suggest changes, Generate tasks, Draft a task checklist, thread (list, update, clear, adopt) |
+| AI | [ai.md](./ai.md) | Thread entry | Retrieve the AI quota, Analyze a proposal, Regenerate a field, Send a chat message, Suggest changes, Generate tasks, Draft a task checklist, Suggest DCC options, thread (list, update, clear, adopt) |
+| DCC checklist | [dcc.md](./dcc.md) | DCC record | Retrieve the checklist answers, Save an answer, Clear an answer |
 | Notifications | [notifications.md](./notifications.md) | Notification | List notifications, Mark a notification read, Mark all notifications read, Delete a notification, Delete all notifications |
 
 ---
