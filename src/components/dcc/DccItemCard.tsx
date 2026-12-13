@@ -10,6 +10,7 @@ import type { WritePlan } from "@/config/dcc/writes";
 import { useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { DccOptionCard, fieldLabel } from "./DccOptionCard";
+import { canChooseOption } from "./canChooseOption";
 
 type Obj = Record<string, unknown>;
 
@@ -134,7 +135,12 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
       ? pickedDatasets
       : undefined;
 
+  const pickerActive = hasDatasetWrite && datasets.length > 1;
+  const choosable =
+    !pickerActive || canChooseOption({ scope, selected: pickedDatasets });
+
   const pick = (optionId: string) => {
+    if (!choosable) return;
     if (item.kind === "multi") {
       const next = selected.includes(optionId)
         ? selected.filter((id) => id !== optionId)
@@ -266,6 +272,9 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                       </label>
                     );
                   })}
+                  {!choosable && (
+                    <p className="text-sm text-destructive">เลือกอย่างน้อย 1 ชุดข้อมูล</p>
+                  )}
                 </div>
               )}
             </div>
@@ -287,7 +296,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                     ? `แผนร่างตรงกับ ${t(option.label)}`
                     : undefined
                 }
-                disabled={disabled || busy}
+                disabled={disabled || busy || !choosable}
                 onSelect={() => pick(option.id)}
               />
             ))}
