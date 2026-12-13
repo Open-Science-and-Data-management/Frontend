@@ -188,8 +188,8 @@ export const section7: DccItem[] = [
       en: "What action will you take to overcome or minimise restrictions?",
     },
     hint: {
-      th: "เลือกได้หลายวิธีที่ใช้ร่วมกัน ถ้าไม่มีข้อจำกัดในข้อก่อนหน้าให้เลือกข้อสุดท้าย",
-      en: "Pick every action you will combine; if 7.3 had no restrictions choose the last option",
+      th: "เลือกได้หลายวิธีที่ใช้ร่วมกัน ถ้าข้อก่อนหน้าไม่มีข้อจำกัดให้ข้ามข้อนี้",
+      en: "Pick every action you will combine; if 7.3 had no restrictions, skip this item",
     },
     kind: "multi",
     options: [
@@ -235,17 +235,6 @@ export const section7: DccItem[] = [
         ],
         cons: [
           b("ผู้อื่นทำซ้ำหรือวิเคราะห์ใหม่ได้จำกัด", "Limits replication and reanalysis"),
-        ],
-      },
-      {
-        id: "e",
-        label: b("ไม่มีข้อจำกัดที่ต้องแก้", "No restrictions to overcome"),
-        summary: b("ไม่ต้องมีมาตรการเพิ่ม", "No further action is needed"),
-        pros: [
-          b("ไม่มีภาระงานเพิ่ม", "No extra work"),
-        ],
-        cons: [
-          b("ควรทบทวนอีกครั้งหากขอบเขตข้อมูลเปลี่ยน", "Review again if the scope of the data changes"),
         ],
       },
     ],
@@ -306,17 +295,6 @@ export const section7: DccItem[] = [
         ],
         cons: [
           b("ต้องมีคนอัปเดตข่าวสารต่อเนื่อง", "Someone must keep posting"),
-        ],
-      },
-      {
-        id: "e",
-        label: b("ไม่เผยแพร่ ข้อมูลไม่เปิดให้ผู้อื่น", "No publicising; data are not shared"),
-        summary: b("เนื่องจากไม่แชร์ จึงไม่ต้องประกาศการมีอยู่ของข้อมูล", "Since nothing is shared there is nothing to announce"),
-        pros: [
-          b("ไม่มีภาระงานประชาสัมพันธ์", "No outreach work"),
-        ],
-        cons: [
-          b("ผู้อื่นไม่ทราบว่ามีข้อมูลเพื่อขอใช้ในกรณีที่เหมาะสม", "Others cannot know to request it where that would be appropriate"),
         ],
       },
     ],

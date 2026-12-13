@@ -4,7 +4,7 @@ import { section1 } from "./sections/s1";
 import { section2 } from "./sections/s2";
 import { section3 } from "./sections/s3";
 import { section4 } from "./sections/s4";
-import { itemsWithSimultaneousMatches } from "./test-utils";
+import { draftAfter, itemsWithSimultaneousMatches } from "./test-utils";
 import { validateRegistry } from "./validate";
 
 const first = [...section1, ...section2, ...section3, ...section4];
@@ -87,5 +87,15 @@ describe("full checklist", () => {
 
   it("no two options of one item match the same draft across the whole checklist", () => {
     expect(itemsWithSimultaneousMatches(DCC_CHECKLIST)).toEqual([]);
+  });
+
+  it("every option with writes and matches matches the draft its own writes produce", () => {
+    const dead: string[] = [];
+    for (const item of DCC_CHECKLIST) {
+      for (const o of item.options ?? []) {
+        if (o.writes && o.matches && !o.matches(draftAfter(o))) dead.push(`${item.id}/${o.id}`);
+      }
+    }
+    expect(dead).toEqual([]);
   });
 });

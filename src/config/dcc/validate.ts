@@ -71,6 +71,9 @@ export const validateRegistry = (items: DccItem[]): string[] => {
     } else if (!item.options || item.options.length < 2) {
       problems.push(`${item.id}: ${item.kind} item needs at least 2 options`);
     }
+    if (item.kind !== "confirm" && item.options && item.options.length > 4) {
+      problems.push(`${item.id}: ${item.kind} item has ${item.options.length} options, at most 4 allowed`);
+    }
 
     const optionIds = new Set<string>();
     for (const option of item.options ?? []) {

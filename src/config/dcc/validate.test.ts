@@ -125,4 +125,12 @@ describe("validateRegistry", () => {
     expect(text).toMatch(/i1.*none/);
     expect(text).toMatch(/i1.*many/);
   });
+
+  it("reports an item with more than 4 options", () => {
+    const five = ["a", "b", "c", "d", "e"].map((id) => option(id));
+    const problems = validateRegistry([item("many", { options: five })]);
+    expect(problems.some((p) => p.includes("many") && p.includes("4"))).toBe(true);
+    const four = five.slice(0, 4);
+    expect(validateRegistry([item("ok", { options: four })])).toEqual([]);
+  });
 });

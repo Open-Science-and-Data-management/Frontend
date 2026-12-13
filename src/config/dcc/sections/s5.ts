@@ -186,17 +186,6 @@ export const section5: DccItem[] = [
           b("ทำงานข้ามชุดข้อมูลยากขึ้น", "Harder to work across datasets"),
         ],
       },
-      {
-        id: "e",
-        label: b("ข้อมูลไม่อ่อนไหว ใช้มาตรการพื้นฐาน", "Data not sensitive; basic measures only"),
-        summary: b("ใช้รหัสผ่านและการตั้งค่าปกติของระบบสถาบัน", "Rely on passwords and the institution's default setup"),
-        pros: [
-          b("ภาระต่ำ ไม่รบกวนการทำงาน", "Low overhead, no disruption"),
-        ],
-        cons: [
-          b("ถ้าภายหลังพบว่ามีข้อมูลอ่อนไหว ต้องย้อนมาจัดการ", "If sensitive data turn up later, it must be fixed after the fact"),
-        ],
-      },
     ],
   },
   {

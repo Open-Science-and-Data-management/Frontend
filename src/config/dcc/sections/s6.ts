@@ -140,17 +140,6 @@ export const section6: DccItem[] = [
           b("ต้องตัดข้อมูลอ่อนไหวออกก่อน", "Sensitive content must be removed first"),
         ],
       },
-      {
-        id: "e",
-        label: b("ไม่คาดว่าจะมีการใช้ซ้ำ", "No reuse expected"),
-        summary: b("ข้อมูลเฉพาะกิจมากหรือใช้ต่อไม่ได้", "Too specific or otherwise not reusable"),
-        pros: [
-          b("ลดภาระการเตรียมข้อมูลเพื่อแชร์", "Less preparation for sharing"),
-        ],
-        cons: [
-          b("แหล่งทุนหรือวารสารอาจขอเหตุผลประกอบ", "Funders or journals may ask for a justification"),
-        ],
-      },
     ],
   },
   {

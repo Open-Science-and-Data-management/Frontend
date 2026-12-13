@@ -20,7 +20,13 @@ export const draftAfter = (option: DccOption): DmpDraft => {
       if (write.field === "distribution.license") {
         for (const dist of dataset.distribution) dist.license = write.value;
       } else {
-        (dataset as Record<string, unknown>)[write.field] = write.value;
+        const path = write.field.split(".");
+        let node = dataset as Record<string, unknown>;
+        for (const key of path.slice(0, -1)) {
+          node[key] = (node[key] as Record<string, unknown> | undefined) ?? {};
+          node = node[key] as Record<string, unknown>;
+        }
+        node[path[path.length - 1]] = write.value;
       }
     }
   }
