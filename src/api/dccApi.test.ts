@@ -128,6 +128,32 @@ describe("dccApi", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
+  it("gives an overlapping load the migrated answers", async () => {
+    localStorage.setItem(key("p1"), JSON.stringify([answer("1.1"), answer("1.2")]));
+    const deferred = <T,>() => {
+      let resolve!: (v: T) => void;
+      const promise = new Promise<T>((r) => (resolve = r));
+      return { promise, resolve };
+    };
+    const gA = deferred<ReturnType<typeof record>>();
+    const gB = deferred<ReturnType<typeof record>>();
+    get.mockImplementationOnce(() => gA.promise as never);
+    get.mockImplementationOnce(() => gB.promise as never);
+    put.mockImplementation(async (_p, body) => body as DccAnswer);
+
+    const a = dccApi.load("p1");
+    const b = dccApi.load("p1");
+    gA.resolve(record([]));
+    const ra = await a;
+    expect(localStorage.getItem(key("p1"))).toBeNull();
+    gB.resolve(record([]));
+    const rb = await b;
+
+    expect(ra.answers.map((x) => x.item_id).sort()).toEqual(["1.1", "1.2"]);
+    expect(rb.answers.map((x) => x.item_id).sort()).toEqual(["1.1", "1.2"]);
+    expect(put).toHaveBeenCalledTimes(2);
+  });
+
   it("does not overwrite an answer the server already has", async () => {
     localStorage.setItem(
       key("p1"),

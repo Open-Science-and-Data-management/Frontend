@@ -31,11 +31,13 @@ type ServerRecord = {
 let mode: DccMode | null = null;
 const memory = new Map<string, DccAnswer[]>();
 const migrations = new Map<string, Promise<DccAnswer[]>>();
+const loads = new Map<string, Promise<DccRecord>>();
 
 export const resetDccModeForTests = () => {
   mode = null;
   memory.clear();
   migrations.clear();
+  loads.clear();
 };
 
 const path = (dmpId: string, itemId?: string) => {
@@ -168,7 +170,7 @@ const hasStored = (dmpId: string) => {
   }
 };
 
-const load = async (dmpId: string): Promise<DccRecord> => {
+const loadOnce = async (dmpId: string): Promise<DccRecord> => {
   if (mode === null || mode === "server") {
     try {
       const rec = await http.get<ServerRecord>(path(dmpId));
@@ -184,6 +186,17 @@ const load = async (dmpId: string): Promise<DccRecord> => {
     }
   }
   return { answers: readLocal(dmpId), suggestions: [], mode: mode as DccMode };
+};
+
+/** One in-flight load per plan: an overlapping call gets the same result. */
+const load = (dmpId: string): Promise<DccRecord> => {
+  const running = loads.get(dmpId);
+  if (running) return running;
+  const run = loadOnce(dmpId).finally(() => {
+    loads.delete(dmpId);
+  });
+  loads.set(dmpId, run);
+  return run;
 };
 
 const save = async (dmpId: string, answer: DccAnswer): Promise<DccAnswer> => {
