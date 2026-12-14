@@ -496,6 +496,14 @@ point they can take or ignore.
   `recommended_option_id` an option of that item (a registry option, or one of
   the suggestion's own `options`). The server drops any suggestion that
   doesn't meet this rather than failing the run.
+- **`options` only on items that don't write to the plan.** An item writes
+  when any of its registry options has `writes`. Those are `4.1`, `4.2`,
+  `4.4`, `6.3`, `6.4` and `7.1`. On them the AI may only recommend a registry
+  option: the server drops a suggestion's `options` there (keeping its
+  `recommended_option_id`, `quote` and `section` when the recommendation is a
+  registry option). A tailored option on a write item would have no `writes`,
+  so choosing it could never set the maDMP field, and the AI would in effect
+  pick a value for a field the researcher owns.
 - Each suggestion's `options`, **if present, must carry both `th` and `en`
   text** in every `Bilingual` field (`label`, `summary`, each entry of `pros`
   and `cons`), none empty, exactly as a registry option does. A suggestion with
@@ -519,7 +527,12 @@ runs only in `server` mode (the backend answered the checklist route); in
 shows the registry's options with a "draft matches" label instead. The client
 reads the first `proposal` event's `suggestions` array and keeps entries that
 have a string `item_id`; anything else gives no suggestions. The page shows
-`recommended_option_id` and `quote`. It doesn't yet read `options` or `section`.
+`recommended_option_id` (as **AI แนะนำ** on that option) and `quote`. On an
+item without writes, a suggestion's `options` replace the registry's options
+on the card, and an answer naming one of them is labelled from the
+suggestion. On the six write items the page shows only the registry's
+options, whatever the response holds, and marks `recommended_option_id` only
+when it names one of them. `section` isn't shown.
 
 **Request**
 

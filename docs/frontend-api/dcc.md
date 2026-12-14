@@ -70,10 +70,15 @@ the draft).
   database constraint (ADR-0031), so answers go in their own table (for
   example `dmp_dcc_answers`, keyed by `dmp_id` and `item_id`). Nothing about
   DCC is added to the draft.
-- **Validate against the ported registry.** An unknown `item_id`, an
-  `option_ids` entry that isn't an option of that item, or an `option_ids`
-  count that doesn't fit the item's kind answers `400 field_invalid` with
-  `param` (`item_id` or `option_ids`).
+- **Validate against the ported registry and the stored suggestions.** An
+  `option_ids` entry is valid when it is an option of that item in the
+  registry, or one of the `options` of the plan's stored suggestion for that
+  item (see [Suggest DCC options](./ai.md#suggest-dcc-options); only items
+  without writes can have them). An unknown `item_id`, any other
+  `option_ids` entry, or an `option_ids` count that doesn't fit the item's
+  kind answers `400 field_invalid` with `param` (`item_id` or `option_ids`).
+  An answer stays valid if a later AI run replaces the suggestion it chose
+  from; the check applies when it is saved.
 - **Who may call.**
   - The plan's author reads and writes.
   - `committee` and `chief` read, only when the plan is `institutional` and
@@ -181,7 +186,9 @@ the draft).
   - `options` (array of objects, optional)
     Options written for this plan. Each has `id`, `label`, `summary`, `pros`
     and `cons` as `{ "th", "en" }` text, like a registry option. Absent means
-    the registry's options apply. See
+    the registry's options apply. Only items without writes carry them (never
+    `4.1`, `4.2`, `4.4`, `6.3`, `6.4` or `7.1`); when present, the checklist
+    page shows them in place of the registry's options. See
     [Suggest DCC options](./ai.md#suggest-dcc-options).
 
 ### Retrieve the checklist answers
@@ -281,7 +288,9 @@ The body is a `DccAnswer`.
 - `status` (enum, **required**)
   `answered` or `skipped`.
 - `option_ids` (array of strings, **required**)
-  Every id must be an option of the item, with no duplicates. Send `[]`
+  Every id must be an option of the item, with no duplicates: a registry
+  option, or one of the `options` in the plan's stored suggestion for that
+  item (items without writes only). Send `[]`
   rather than leaving it out. The frontend sends one id for a `choice` pick,
   one or more for a `multi` pick, and `[]` for confirm, "other" and skip. The
   count per kind (a `choice` item takes at most one, a `confirm` item none) is
@@ -300,7 +309,7 @@ The body is a `DccAnswer`.
 
 | HTTP status code | Code | Description |
 | --- | --- | --- |
-| 400 | `field_invalid` | `item_id` isn't in the registry, or `option_ids` has an unknown id or a duplicate. `param` names it: `item_id` or `option_ids`. Also proposed: an `item_id` that doesn't match the body, a wrong count for the kind, or `other_text` / `dataset_ids` used with the wrong `status` or `option_ids`, with `param` `item_id`, `option_ids`, `other_text` or `dataset_ids`. |
+| 400 | `field_invalid` | `item_id` isn't in the registry, or `option_ids` has a duplicate or an id that is neither a registry option of the item nor an option of the plan's stored suggestion for it. `param` names it: `item_id` or `option_ids`. Also proposed: an `item_id` that doesn't match the body, a wrong count for the kind, or `other_text` / `dataset_ids` used with the wrong `status` or `option_ids`, with `param` `item_id`, `option_ids`, `other_text` or `dataset_ids`. |
 | 403 | `not_a_researcher` | The caller is a reviewer. (`admin` is also `403`.) |
 | 404 | `dmp_not_found` | No plan of the caller's with that id. **Never `not_found_error`.** |
 | 409 | `plan_not_editable` (provisional) | The plan is waiting on a decision (`status: pending`), so its answers are read-only. See [Open items](#open-items) for this code. |
@@ -361,7 +370,7 @@ copy. What the backend should expect:
 - The server's answer always wins: an item that already has a server answer is
   never sent.
 - Each answer arrives as an ordinary `PUT`. The backend needs no special
-  endpoint. A `409 plan_not_editable` simply leaves that answer local.
+  endpoint. A `409 plan_not_editable` (provisional) simply leaves that answer local.
 
 ## Open items
 
@@ -373,9 +382,9 @@ copy. What the backend should expect:
 | **Add `dataset.data_quality_assurance` to the field policy** (and to the backend's port) so item `2.5` can write to the plan. | Item `2.5` records the answer and writes nothing. |
 | **Expert review of the options' wording.** Every option's text, in both languages, is a draft waiting on an RDM specialist. | Ids are stable; wording may change without a new `checklist_version`. |
 | **Keep the original `answered_at` and `answered_by` when migrating.** | The server stamps its own, so a migrated answer shows the migration time. |
-| **`204` for Clear an answer.** My proposal. | The frontend doesn't read the DELETE body; any 2xx works. |
-| **Clearing an unanswered item succeeds.** My proposal. | The page only offers Clear on an answered item, so it never relies on this. A retry after a dropped response would. |
-| **The server sets `answered_by` and `answered_at` and ignores the client's.** My proposal. | The frontend sends both and does not display or depend on them; it works either way. |
-| **`other_text` at most 2000 characters.** My proposal. | The input has no length limit; it trims and refuses an empty value. |
-| **Stricter `PUT` validation** beyond unknown `item_id` and `option_ids`: body and path `item_id` must match, option count per kind, `other_text` only with `answered` and empty `option_ids`, `dataset_ids` only with non-empty `option_ids`. My proposal. | Every payload the store sends satisfies these (see the checks in the task report), but nothing enforces them in the browser. |
-| **`409 no_proposal_on_file` on Suggest DCC options.** My proposal; the code is borrowed from Suggest changes. | The frontend has no code-specific handling. `dccApi.suggest` lets the error throw and the page reports it through its general AI error path (`reportAiError`). |
+| **`204` for Clear an answer.** Proposed by the frontend. | The frontend doesn't read the DELETE body; any 2xx works. |
+| **Clearing an unanswered item succeeds.** Proposed by the frontend. | The page only offers Clear on an answered item, so it never relies on this. A retry after a dropped response would. |
+| **The server sets `answered_by` and `answered_at` and ignores the client's.** Proposed by the frontend. | The frontend sends both and does not display or depend on them; it works either way. |
+| **`other_text` at most 2000 characters.** Proposed by the frontend. | The input stops at 2000 characters; the store trims and refuses an empty value. |
+| **Stricter `PUT` validation** beyond unknown `item_id` and `option_ids`: body and path `item_id` must match, option count per kind, `other_text` only with `answered` and empty `option_ids`, `dataset_ids` only with non-empty `option_ids`. Proposed by the frontend. | Every payload `src/store/dccStore.ts` sends meets these rules, but nothing enforces them in the browser. |
+| **`409 no_proposal_on_file` on Suggest DCC options.** Proposed by the frontend; the code is borrowed from Suggest changes. | The frontend has no code-specific handling. `dccApi.suggest` lets the error throw and the page reports it through its general AI error path (`reportAiError`). |

@@ -49,4 +49,25 @@ describe("answersToDirection", () => {
     expect(text.indexOf("DCC 7.1")).toBeLessThan(text.indexOf("DCC 7.2"));
     expect(text).toMatch(/\. DCC 7\.2 /);
   });
+
+  it("names an AI option by its label from the suggestion", () => {
+    const text = answersToDirection(
+      { "3.1": answer("3.1", { option_ids: ["ai-1"] }) },
+      {
+        "3.1": {
+          item_id: "3.1",
+          options: [
+            {
+              id: "ai-1",
+              label: { th: "แบบฟอร์มของโครงการ", en: "The project's own form" },
+              summary: { th: "", en: "" },
+              pros: [],
+              cons: [],
+            },
+          ],
+        },
+      },
+    );
+    expect(text).toMatch(/\): The project's own form\.$/);
+  });
 });

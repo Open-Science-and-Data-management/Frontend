@@ -165,6 +165,20 @@ describe("dccStore", () => {
     expect(useDmpStore.getState().draft).toBe(before);
   });
 
+  it("choose saves an AI option id the registry doesn't know, writing nothing", async () => {
+    const setField = vi.spyOn(useDmpStore.getState(), "setField");
+    const update = vi.spyOn(useDmpStore.getState(), "updateDataset");
+    const confirm = vi.fn(async () => true);
+    const before = useDmpStore.getState().draft;
+    const r = await useDccStore.getState().choose("3.1", ["ai-1", "a"], { confirm });
+    expect(r).toBe("saved");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(setField).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(useDmpStore.getState().draft).toBe(before);
+    expect(useDccStore.getState().answers["3.1"].option_ids).toEqual(["ai-1", "a"]);
+  });
+
   it("takes the mode from dccApi after save and clear", async () => {
     currentMode.mockReturnValue("memory");
     await useDccStore.getState().skip("4.1");
