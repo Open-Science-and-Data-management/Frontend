@@ -254,7 +254,13 @@ export const ContributorList: React.FC = () => {
                   type="radio"
                   name="primary_contact"
                   checked={contributor.is_contact}
+                  // onClick too: a radio already checked fires no change, and
+                  // a draft from the AI can mark several contributors as
+                  // contact, leaving every radio checked and none clickable.
                   onChange={() =>
+                    setPrimaryContact(contributor.contributor_id as string)
+                  }
+                  onClick={() =>
                     setPrimaryContact(contributor.contributor_id as string)
                   }
                   className="h-3.5 w-3.5"
