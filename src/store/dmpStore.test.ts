@@ -7,9 +7,11 @@ import {
   useDmpStore,
   type DmpRecord,
 } from "@/store/dmpStore";
+import { useAuthStore } from "@/store/authStore";
 import type { DmpDraft } from "@/types/dmp";
+import type { User } from "@/types/user";
 
-const record = (overrides: Partial<DmpRecord> = {}): DmpRecord => {
+const record =(overrides: Partial<DmpRecord> = {}): DmpRecord => {
   const base: DmpRecord = {
     dmp_id: "dmp-1",
     title: "Seeded plan",
@@ -302,5 +304,71 @@ describe("autosave with a half-filled item", () => {
     useDmpStore.getState().setField("title", "Changed");
     expect(await useDmpStore.getState().flushDraft()).toBe(false);
     expect(useDmpStore.getState().saveState).toBe("error");
+  });
+});
+
+describe("adding a contributor from the signed-in user's profile", () => {
+  const me = {
+    user_id: "u-aran",
+    title: "Dr.",
+    name: "Aran",
+    surname: "Suksai",
+    email: "aran@example.edu",
+    orcid: "0000-0002-1825-0097",
+    role: "researcher",
+    ai_token_limit: 0,
+    ai_token_used: 0,
+  } as User;
+
+  beforeEach(() => {
+    useAuthStore.setState({ user: me, userId: "u-aran" });
+  });
+
+  it("adds them, linked to their account, as the primary contact", () => {
+    expect(useDmpStore.getState().addContributorFromProfile()).toBe(true);
+    const [added] = useDmpStore.getState().draft.contributor ?? [];
+    expect(added).toMatchObject({
+      user_id: "u-aran",
+      title: "Dr.",
+      name: "Aran",
+      surname: "Suksai",
+      email: "aran@example.edu",
+      orcid: "0000-0002-1825-0097",
+      role: "Principal Investigator",
+      is_contact: true,
+    });
+    expect(added.contributor_id).toBeTruthy();
+  });
+
+  it("leaves the primary contact alone when there already is one", () => {
+    useDmpStore.setState({
+      draft: {
+        contributor: [
+          { contributor_id: "c-1", name: "Mali", role: "Data steward", is_contact: true },
+        ],
+      },
+    });
+    useDmpStore.getState().addContributorFromProfile();
+    const list = useDmpStore.getState().draft.contributor ?? [];
+    expect(list).toHaveLength(2);
+    expect(list.filter((c) => c.is_contact).map((c) => c.contributor_id)).toEqual(["c-1"]);
+  });
+
+  it("doesn't add them twice", () => {
+    useDmpStore.setState({
+      draft: {
+        contributor: [
+          { contributor_id: "c-1", name: "Aran", role: "PI", is_contact: true, user_id: "u-aran" },
+        ],
+      },
+    });
+    expect(useDmpStore.getState().addContributorFromProfile()).toBe(false);
+    expect(useDmpStore.getState().draft.contributor).toHaveLength(1);
+  });
+
+  it("does nothing when nobody is signed in", () => {
+    useAuthStore.setState({ user: null, userId: null });
+    expect(useDmpStore.getState().addContributorFromProfile()).toBe(false);
+    expect(useDmpStore.getState().draft.contributor ?? []).toHaveLength(0);
   });
 });

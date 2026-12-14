@@ -29,6 +29,33 @@ export const contributorSchema = z.object({
 });
 export type Contributor = z.infer<typeof contributorSchema>;
 
+/** The profile fields a contributor can be filled from. */
+export interface ContributorProfile {
+  user_id?: string;
+  title?: string;
+  name: string;
+  surname: string;
+  email: string;
+  orcid?: string;
+}
+
+/**
+ * A contributor filled from someone's own profile and linked to their account.
+ * A copy, not a live link: a submitted version must keep the names it was
+ * approved with, whatever the profile says later.
+ */
+export const contributorFromUser = (
+  user: ContributorProfile,
+): Omit<Contributor, "contributor_id" | "is_contact"> => ({
+  user_id: user.user_id,
+  ...(user.title ? { title: user.title } : {}),
+  name: user.name,
+  surname: user.surname,
+  email: user.email,
+  ...(user.orcid ? { orcid: user.orcid } : {}),
+  role: "Principal Investigator",
+});
+
 /** Mirrors the schema's rule so the form can flag a bad address as it's typed. */
 export const isValidEmail = (value: string | undefined): boolean =>
   !value || contributorSchema.shape.email.safeParse(value).success;

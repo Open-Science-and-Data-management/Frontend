@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { suggestAccountFor } from "./contributor.schema";
+import { contributorFromUser, suggestAccountFor } from "./contributor.schema";
 import { dmpSchema, type DmpForm } from "../dmp/dmp.schema";
 import { diffPlans, editTypeOf } from "@/config/plan-diff";
 import { mapFormToMadmp } from "../madmp/mapper";
@@ -124,5 +124,39 @@ describe("linking an account", () => {
       mapFormToRda(parsed, context),
     ])
       expect(JSON.stringify(doc)).not.toContain("u-aran");
+  });
+});
+
+describe("a contributor from a user's profile", () => {
+  it("copies the profile, links the account and names the role", () => {
+    expect(
+      contributorFromUser({
+        user_id: "u-aran",
+        title: "Dr.",
+        name: "Aran",
+        surname: "Suksai",
+        email: "aran@example.edu",
+        orcid: "0000-0002-1825-0097",
+      }),
+    ).toEqual({
+      user_id: "u-aran",
+      title: "Dr.",
+      name: "Aran",
+      surname: "Suksai",
+      email: "aran@example.edu",
+      orcid: "0000-0002-1825-0097",
+      role: "Principal Investigator",
+    });
+  });
+
+  it("leaves out what the profile doesn't have", () => {
+    const c = contributorFromUser({
+      user_id: "u-mali",
+      name: "Mali",
+      surname: "Dee",
+      email: "mali@example.edu",
+    });
+    expect(c).not.toHaveProperty("title");
+    expect(c).not.toHaveProperty("orcid");
   });
 });

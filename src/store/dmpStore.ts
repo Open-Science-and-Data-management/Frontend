@@ -13,6 +13,8 @@ import { jsonStorage, storageKey } from "@/store/persist";
 import type { DmpDraft } from "@/types/dmp";
 import type { Dataset } from "@/types/dataset";
 import type { Contributor, Cost } from "@/types/contributor";
+import { contributorFromUser } from "@/schemas/contributor";
+import { useAuthStore } from "@/store/authStore";
 import type { z } from "zod";
 import type { DmpStatus as DmpStatusEnum } from "@/schemas/shared";
 import { EditType, VersionStatus } from "@/schemas/shared";
@@ -426,6 +428,12 @@ interface DmpDraftState {
 
   setField: <K extends keyof DmpDraft>(key: K, value: DmpDraft[K]) => void;
   addContributor: () => void;
+  /**
+   * Adds the signed-in person from their own profile, linked to their account.
+   * False (and nothing added) when nobody is signed in or they're already in
+   * the plan: one account, one contributor.
+   */
+  addContributorFromProfile: () => boolean;
   updateContributor: (id: string, patch: Partial<Contributor>) => void;
   removeContributor: (id: string) => void;
   setPrimaryContact: (id: string) => void;
@@ -840,6 +848,25 @@ export const useDmpStore = create<DmpDraftState>()(
             if (list.length === 0) next.is_contact = true;
             return { draft: { ...state.draft, contributor: [...list, next] } };
           }),
+
+        addContributorFromProfile: () => {
+          const user = useAuthStore.getState().user;
+          if (!user?.user_id) return false;
+          const list = get().draft.contributor ?? [];
+          if (list.some((c) => c.user_id === user.user_id)) return false;
+          const next: Contributor = {
+            ...createEmptyContributor(),
+            ...contributorFromUser(user),
+            is_contact: !list.some((c) => c.is_contact),
+          };
+          edit((state) => ({
+            draft: {
+              ...state.draft,
+              contributor: [...(state.draft.contributor ?? []), next],
+            },
+          }));
+          return true;
+        },
 
         updateContributor: (id, patch) =>
           edit((state) => ({

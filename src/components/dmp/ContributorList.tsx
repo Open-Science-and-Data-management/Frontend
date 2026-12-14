@@ -1,5 +1,5 @@
 import React from "react";
-import { Link2, Plus, Trash2 } from "lucide-react";
+import { Link2, Plus, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import {
   suggestAccountFor,
 } from "@/schemas/contributor";
 import { userFullName } from "@/schemas/user";
+import { useAuthStore } from "@/store/authStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 
@@ -17,6 +18,7 @@ export const ContributorList: React.FC = () => {
   const {
     draft,
     addContributor,
+    addContributorFromProfile,
     updateContributor,
     removeContributor,
     setPrimaryContact,
@@ -29,6 +31,8 @@ export const ContributorList: React.FC = () => {
     .map((c) => c.user_id)
     .filter((id): id is string => Boolean(id));
   const contactCount = contributors.filter((c) => c.is_contact).length;
+  const myUserId = useAuthStore((s) => s.user?.user_id);
+  const alreadyListed = Boolean(myUserId) && linkedIds.includes(myUserId as string);
 
   return (
     <div className="space-y-3">
@@ -39,16 +43,36 @@ export const ContributorList: React.FC = () => {
             Exactly one contributor must be the primary contact.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={addContributor}
-        >
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
-          Add contributor
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {myUserId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={alreadyListed}
+              title={alreadyListed ? "คุณอยู่ในรายชื่อแล้ว" : undefined}
+              onClick={addContributorFromProfile}
+            >
+              <User className="mr-1.5 h-3.5 w-3.5" />
+              ใช้ข้อมูลจากโปรไฟล์ของฉัน
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addContributor}
+          >
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            Add contributor
+          </Button>
+        </div>
       </div>
+      {alreadyListed && (
+        <p className="text-right text-xs text-muted-foreground">
+          คุณอยู่ในรายชื่อแล้ว
+        </p>
+      )}
 
       {contributors.length === 0 && (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
