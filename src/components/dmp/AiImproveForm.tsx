@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr, type MessageKey } from "@/i18n";
 import { FileSearch, Sparkles, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,13 +12,19 @@ import { cn } from "@/utils/cn";
 
 type Source = "current" | "proposal";
 
-const PRESETS: Record<Source, string[]> = {
-  current: ["Shorter", "More formal", "Plainer language", "More specific"],
+// Read when shown, so they follow the chosen language.
+const PRESETS: Record<Source, MessageKey[]> = {
+  current: [
+    "improve.preset.shorter",
+    "improve.preset.formal",
+    "improve.preset.plainer",
+    "improve.preset.specific",
+  ],
   proposal: [
-    "Make everything openly shared",
-    "Assume personal, sensitive data",
-    "Focus on long-term preservation",
-    "Include the analysis code as an output",
+    "improve.preset.open",
+    "improve.preset.sensitive",
+    "improve.preset.preservation",
+    "improve.preset.code",
   ],
 };
 
@@ -85,28 +92,27 @@ export const AiImproveForm: React.FC<{
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <p className="text-sm text-muted-foreground">
-          Suggestions come back in the conversation. Nothing changes until you
-          accept it.
+          {tr("improve.intro")}
         </p>
 
         <div>
-          <p className="mb-1.5 text-sm font-medium">Work from</p>
-          <div role="radiogroup" aria-label="Source" className="grid gap-2">
+          <p className="mb-1.5 text-sm font-medium">{tr("improve.workFrom")}</p>
+          <div role="radiogroup" aria-label={tr("improve.source")} className="grid gap-2">
             {(
               [
                 {
                   id: "current" as const,
                   icon: Wand2,
-                  title: "The current text",
-                  note: "Rewrite fields that are already filled in.",
+                  title: tr("improve.current.title"),
+                  note: tr("improve.current.note"),
                 },
                 {
                   id: "proposal" as const,
                   icon: FileSearch,
-                  title: "The proposal",
+                  title: tr("improve.proposal.title"),
                   note: proposalFile
-                    ? `Re-read ${proposalFile.filename}.`
-                    : "No proposal on file for this project.",
+                    ? tr("improve.proposal.reread", { file: proposalFile.filename })
+                    : tr("improve.proposal.none"),
                 },
               ] as const
             ).map((option) => (
@@ -142,7 +148,7 @@ export const AiImproveForm: React.FC<{
         {source === "current" && (
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <p className="text-sm font-medium">Fields to rewrite</p>
+              <p className="text-sm font-medium">{tr("improve.fields")}</p>
               {targets.length > 0 && (
                 <Button
                   size="sm"
@@ -155,14 +161,16 @@ export const AiImproveForm: React.FC<{
                     )
                   }
                 >
-                  {selected.length === targets.length ? "Clear" : "Select all"}
+                  {selected.length === targets.length
+                    ? tr("improve.clear")
+                    : tr("improve.selectAll")}
                 </Button>
               )}
             </div>
 
             {targets.length === 0 ? (
               <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
-                Nothing to rewrite yet. The fields AI can edit are still empty.
+                {tr("improve.nothing")}
               </p>
             ) : (
               <div className="space-y-2">
@@ -208,7 +216,7 @@ export const AiImproveForm: React.FC<{
             htmlFor="assist-direction"
             className="mb-1 block text-sm font-medium"
           >
-            Direction
+            {tr("improve.direction")}
           </label>
           <Textarea
             id="assist-direction"
@@ -217,8 +225,8 @@ export const AiImproveForm: React.FC<{
             onChange={(e) => setDirection(e.target.value)}
             placeholder={
               source === "proposal"
-                ? "e.g. assume the data is sensitive and keep it ten years"
-                : "e.g. shorter, or plainer language"
+                ? tr("improve.directionProposal")
+                : tr("improve.directionCurrent")
             }
           />
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -226,10 +234,10 @@ export const AiImproveForm: React.FC<{
               <button
                 key={preset}
                 type="button"
-                onClick={() => setDirection(preset)}
+                onClick={() => setDirection(tr(preset))}
                 className="rounded-full border px-2.5 py-0.5 text-xs transition-colors hover:border-ai hover:text-ai focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {preset}
+                {tr(preset)}
               </button>
             ))}
           </div>
@@ -243,9 +251,9 @@ export const AiImproveForm: React.FC<{
             <Button
               variant="outline"
               onClick={stop}
-              title="Stop waiting. Tokens already used still count."
+              title={tr("improve.stopTitle")}
             >
-              Stop
+              {tr("improve.stop")}
             </Button>
           )}
           <Button
@@ -256,7 +264,7 @@ export const AiImproveForm: React.FC<{
             onClick={run}
           >
             <Sparkles className="mr-1.5 h-4 w-4" />
-            Suggest changes
+            {tr("improve.suggest")}
           </Button>
         </div>
         <p className="text-[11px] text-muted-foreground">

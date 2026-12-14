@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Link } from "react-router-dom";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,25 +28,27 @@ export const EditApprovedPlan: React.FC<{
   bySelf: boolean;
 }> = ({ activeVersion, bySelf }) => (
   <section
-    aria-label="Edit this plan"
+    aria-label={tr("approved.editThis")}
     className="rounded-lg border bg-card p-5 text-left"
   >
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="max-w-prose">
-        <h2 className="text-sm font-semibold">Keep the plan up to date</h2>
+        <h2 className="text-sm font-semibold">{tr("approved.keepUpToDate")}</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Minor edits apply straight away and are recorded against version{" "}
-          {activeVersion}.{" "}
+          {tr("approved.minorApply", { number: activeVersion })}{" "}
           {bySelf
-            ? `These raise version ${activeVersion + 1}, which you finalize:`
-            : `These go back to your committee as version ${activeVersion + 1}, while version ${activeVersion} stays in force:`}
+            ? tr("approved.raiseSelf", { next: activeVersion + 1 })
+            : tr("approved.raiseCommittee", {
+                next: activeVersion + 1,
+                active: activeVersion,
+              })}
         </p>
         <MajorEditList />
       </div>
       <Button asChild size="sm">
         <Link to="/dmp/create?section=general">
           <Pencil className="mr-1.5 h-3.5 w-3.5" />
-          Edit plan
+          {tr("approved.editPlan")}
         </Link>
       </Button>
     </div>

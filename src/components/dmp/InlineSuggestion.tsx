@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Check, Sparkles, UserCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -66,7 +67,7 @@ export const InlineSuggestion: React.FC<{
   return (
     <div
       role="region"
-      aria-label="AI suggestion"
+      aria-label={tr("suggestion.label")}
       className={cn(
         "rounded-md border p-3 text-sm",
         outOfDate
@@ -77,20 +78,19 @@ export const InlineSuggestion: React.FC<{
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs font-medium text-ai">
           <Sparkles className="h-3.5 w-3.5" />
-          AI suggestion
+          {tr("suggestion.label")}
         </p>
         {proposal.needsHumanConfirm && (
           <Chip variant="warn">
             <UserCheck className="h-3 w-3" />
-            You decide
+            {tr("suggestion.youDecide")}
           </Chip>
         )}
       </div>
 
       {outOfDate ? (
         <p className="text-xs text-warn">
-          The field changed after this was suggested, so it can&rsquo;t be
-          applied any more.
+          {tr("suggestion.outOfDate")}
         </p>
       ) : (
         <p className="whitespace-pre-wrap leading-relaxed">
@@ -123,7 +123,7 @@ export const InlineSuggestion: React.FC<{
             onClick={() => acceptProposal(entryId, proposal.id)}
           >
             <Check className="mr-1 h-3.5 w-3.5" />
-            Accept
+            {tr("suggestion.accept")}
           </Button>
         )}
         <Button
@@ -132,12 +132,13 @@ export const InlineSuggestion: React.FC<{
           onClick={() => rejectProposal(entryId, proposal.id)}
         >
           <X className="mr-1 h-3.5 w-3.5" />
-          {outOfDate ? "Dismiss" : "Reject"}
+          {outOfDate ? tr("suggestion.dismiss") : tr("suggestion.reject")}
         </Button>
         {found.length > 1 && (
           <span className="text-xs text-muted-foreground">
-            {found.length - 1} older suggestion
-            {found.length === 2 ? "" : "s"} in the assistant
+            {found.length === 2
+              ? tr("suggestion.older.one")
+              : tr("suggestion.older", { count: found.length - 1 })}
           </span>
         )}
       </div>

@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { useLocaleStore } from "@/i18n";
+
+// These read the Thai text the checklist shows by default.
+beforeEach(() => useLocaleStore.setState({ locale: "th" }));
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DccOption } from "@/config/dcc/types";
 import { DccOptionCard } from "./DccOptionCard";

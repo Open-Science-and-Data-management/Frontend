@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { useChangeText } from "@/hooks/useChangeText";
 import { Send, Check, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -76,23 +77,26 @@ export const PlanChanges: React.FC = () => {
     <div className="space-y-3 rounded-lg border bg-card p-4">
       <div>
         <h3 className="text-sm font-semibold">
-          Version {active.number} is in force
+          {tr("changes.inForce", { number: active.number })}
         </h3>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {pending
             ? changes.length === 0
-              ? `Nothing new since you submitted version ${pending.number}.`
-              : `${changes.length} new since you submitted version ${pending.number}`
+              ? tr("changes.nothingSincePending", { number: pending.number })
+              : tr("changes.newSincePending", {
+                  count: changes.length,
+                  number: pending.number,
+                })
             : changes.length === 0
-              ? "Your edits match it. Nothing outstanding."
-              : `${minor} minor · ${major} needing a decision`}
+              ? tr("changes.matches")
+              : tr("changes.counts", { minor, major })}
         </p>
       </div>
 
       {changes.length === 0 && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer select-none hover:text-foreground">
-            What needs sign-off again
+            {tr("changes.whatNeedsSignOff")}
           </summary>
           <MajorEditList />
         </details>
@@ -161,23 +165,28 @@ export const PlanChanges: React.FC = () => {
               onClick={async () => {
                 if (route.by === "self") {
                   // Nobody to wait on: the version is raised and decided at once.
-                  if (await finalize()) toast({ title: "New version in force" });
+                  if (await finalize()) toast({ title: tr("changes.newVersionInForce") });
                 } else if (await submitRevision()) {
-                  toast({ title: "Revision submitted for approval" });
+                  toast({ title: tr("changes.revisionSubmitted") });
                 }
               }}
             >
               <Send className="mr-2 h-4 w-4" />
               {route.by === "self"
-                ? "Finalize new version"
-                : "Submit changes for approval"}
+                ? tr("changes.finalizeNew")
+                : tr("changes.submitForApproval")}
             </Button>
             <p className="text-xs text-muted-foreground">
-              {major === 1 ? "One change" : `${major} changes`} here{" "}
-              {major === 1 ? "alters" : "alter"} what was agreed, so{" "}
-              {route.by === "self"
-                ? "this raises a new version on the record."
-                : "your committee sees the plan again."}
+              {tr(
+                route.by === "self"
+                  ? major === 1
+                    ? "changes.majorSelf.one"
+                    : "changes.majorSelf"
+                  : major === 1
+                    ? "changes.majorCommittee.one"
+                    : "changes.majorCommittee",
+                { count: major },
+              )}
             </p>
           </>
         ) : (
@@ -186,18 +195,21 @@ export const PlanChanges: React.FC = () => {
               variant="outline"
               className="w-full"
               onClick={async () => {
-                if (await saveMinorEdits()) toast({ title: "Changes saved" });
+                if (await saveMinorEdits()) toast({ title: tr("changes.saved") });
               }}
             >
               <Check className="mr-2 h-4 w-4" />
               {pending
-                ? `Save fix to version ${active.number}`
-                : "Save changes"}
+                ? tr("changes.saveFix", { number: active.number })
+                : tr("changes.save")}
             </Button>
             <p className="text-xs text-muted-foreground">
               {pending
-                ? `Applies to version ${active.number} now. Version ${pending.number} stays exactly as submitted, and the fix is carried into it if it's approved.`
-                : `Nothing here changes what was agreed, so it applies now and is recorded against version ${active.number}.`}
+                ? tr("changes.fixPending", {
+                    active: active.number,
+                    pending: pending.number,
+                  })
+                : tr("changes.fixActive", { number: active.number })}
             </p>
           </>
         ))}
@@ -208,13 +220,13 @@ export const PlanChanges: React.FC = () => {
           onClick={async () => {
             if (
               await confirm({
-                title: "Discard these changes?",
-                description: `Your draft goes back to version ${active.number}, the version in force. Nothing that's been submitted or decided is affected.`,
-                confirmLabel: "Discard changes",
+                title: tr("changes.discard.title"),
+                description: tr("changes.discard.body", { number: active.number }),
+                confirmLabel: tr("editor.discard.confirm"),
               })
             ) {
               if (await restoreVersion(active.number))
-                toast({ title: `Back to version ${active.number}` });
+                toast({ title: tr("changes.backTo", { number: active.number }) });
             }
           }}
           className="w-full text-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -35,6 +35,7 @@ export default defineConfig(({ mode }) => {
       // The stores persist through localStorage, which only exists in a DOM.
       environment: "jsdom",
       include: ["src/**/*.test.{ts,tsx}"],
+      setupFiles: ["src/test/setup.ts"],
       restoreMocks: true,
     },
   };

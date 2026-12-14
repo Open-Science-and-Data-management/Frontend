@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useProjectStore } from "@/store/projectStore";
@@ -63,7 +64,7 @@ export const ApproverPicker: React.FC<{
   return (
     <div className="grid grid-cols-1 gap-2 text-left sm:grid-cols-2">
       <label className="grid gap-1 text-xs font-medium text-muted-foreground sm:col-span-2">
-        Decided by
+        {tr("approver.decidedBy")}
         <Select
           id="approver-member"
           value={choice}
@@ -71,36 +72,36 @@ export const ApproverPicker: React.FC<{
         >
           {committee.map((u) => (
             <option key={u.user_id} value={u.user_id}>
-              {userFullName(u)} · project committee
+              {userFullName(u)} · {tr("approver.projectCommittee")}
             </option>
           ))}
-          <option value={SOMEONE_ELSE}>Someone else…</option>
+          <option value={SOMEONE_ELSE}>{tr("approver.someoneElse")}</option>
         </Select>
       </label>
       {!member && (
         <>
           <Input
             id="approver-name"
-            aria-label="Approver's name"
-            placeholder="Name"
+            aria-label={tr("approver.name")}
+            placeholder={tr("field.name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
           <Input
             id="approver-mbox"
             type="email"
-            aria-label="Approver's email"
-            placeholder="Email (optional)"
+            aria-label={tr("approver.email")}
+            placeholder={tr("approver.emailOptional")}
             value={mbox}
             onChange={(e) => setMbox(e.target.value)}
           />
         </>
       )}
       <label className="grid gap-1 text-xs font-medium text-muted-foreground sm:col-span-2">
-        Their position
+        {tr("approver.position")}
         <Input
           id="approver-position"
-          placeholder="e.g. Committee chair"
+          placeholder={tr("approver.positionPlaceholder")}
           value={position}
           onChange={(e) => setPosition(e.target.value)}
         />

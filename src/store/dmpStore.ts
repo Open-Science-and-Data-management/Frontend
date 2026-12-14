@@ -1,5 +1,11 @@
 import { create } from "zustand";
 import {
+  getLocale,
+  messages,
+  translate as tr,
+  type MessageKey,
+} from "@/i18n";
+import {
   describeHeld,
   prune,
   refusedPart,
@@ -1162,8 +1168,15 @@ export const useDmpStore = create<DmpDraftState>()(
               id: `dmp:${key}`,
               scope: "dmp",
               key,
-              label: `Plan ${batchLabel(key).toLowerCase()}`,
-              group: "Plan details",
+              label: tr("improve.planField", {
+                field:
+                  getLocale() === "en"
+                    ? batchLabel(key).toLowerCase()
+                    : `field.${key}` in messages
+                      ? tr(`field.${key}` as MessageKey)
+                      : batchLabel(key),
+              }),
+              group: tr("path.planDetails"),
               value: text(draft[key as keyof DmpDraft]),
             });
           });
@@ -1174,8 +1187,11 @@ export const useDmpStore = create<DmpDraftState>()(
                 scope: "dataset",
                 datasetId: d.dataset_id as string,
                 key,
-                label: batchLabel(key),
-                group: d.title || "Untitled output",
+                label:
+                  getLocale() !== "en" && `field.${key}` in messages
+                    ? tr(`field.${key}` as MessageKey)
+                    : batchLabel(key),
+                group: d.title || tr("outputs.untitled"),
                 value: text(d[key as keyof Dataset]),
               });
             });

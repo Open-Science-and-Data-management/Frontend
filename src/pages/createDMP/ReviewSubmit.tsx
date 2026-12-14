@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, AlertTriangle, Send } from "lucide-react";
@@ -49,9 +50,9 @@ export const ReviewSubmit: React.FC = () => {
       <div className="flex h-[60vh] flex-col items-center justify-center gap-3 text-center">
         <p className="text-lg font-medium">Nothing to review yet</p>
         <p className="text-sm text-muted-foreground">
-          Start a plan before submitting it for approval.
+          {tr("review.startFirst")}
         </p>
-        <Button onClick={() => navigate("/upload")}>Start a DMP</Button>
+        <Button onClick={() => navigate("/upload")}>{tr("review.startDmp")}</Button>
       </div>
     );
   }
@@ -61,16 +62,16 @@ export const ReviewSubmit: React.FC = () => {
       <div className="flex h-[60vh] flex-col items-center justify-center gap-3 text-center">
         <p className="text-lg font-medium">
           {stuck
-            ? "This plan can't be resubmitted yet"
-            : "This plan has already been submitted"}
+            ? tr("review.stuck")
+            : tr("review.alreadySubmitted")}
         </p>
         <p className="max-w-md text-sm text-muted-foreground">
           {stuck
-            ? "Your committee sent it back, and the server doesn't accept a second submission of a plan that was never approved. You can keep editing the draft; ask your administrator to reopen the plan."
-            : "Changes to it are saved as minor edits or sent to your committee as a new version from the editor."}
+            ? tr("review.stuckBody")
+            : tr("review.submittedBody")}
         </p>
         <Button onClick={() => navigate("/dmp/create")}>
-          Back to the editor
+          {tr("review.backToEditor")}
         </Button>
       </div>
     );
@@ -89,8 +90,8 @@ export const ReviewSubmit: React.FC = () => {
     toast({
       title:
         route.by === "self"
-          ? "Plan finalized"
-          : "Submitted for committee review",
+          ? tr("review.finalized")
+          : tr("review.submitted"),
     });
     navigate("/dmp/status");
   };
@@ -98,7 +99,7 @@ export const ReviewSubmit: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Review & submit | DMP-Researcher</title>
+        <title>{tr("review.pageTitle")}</title>
       </Helmet>
 
       <div className="space-y-6 py-6">
@@ -113,17 +114,16 @@ export const ReviewSubmit: React.FC = () => {
             onClick={() => navigate("/dmp/create")}
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Back to editing
+            {tr("review.backToEditing")}
           </Button>
         </div>
 
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            Review &amp; submit
+            {tr("editor.reviewSubmit")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            This is exactly what your committee will receive. Check it over. You
-            can still edit any section before submitting.
+            {tr("review.intro")}
           </p>
         </div>
 
@@ -144,15 +144,15 @@ export const ReviewSubmit: React.FC = () => {
                 </Button>
                 <p className="text-xs text-muted-foreground">
                   {route.by === "self"
-                    ? "No committee reviews this plan. Finalizing makes it active and unlocks its tasks, and your evidence is what backs it up."
-                    : "Your committee reviews and approves the plan. Nothing is approved automatically."}
+                    ? tr("review.selfNote")
+                    : tr("review.committeeNote")}
                 </p>
               </>
             ) : (
               <div className="rounded-lg border border-warn/40 bg-warn-subtle/40 p-4">
                 <p className="flex items-center gap-1.5 text-sm font-medium text-warn">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  Not ready to submit
+                  {tr("review.notReady")}
                 </p>
                 {/* No list here: the checklist above names them, by section. */}
                 <Button
@@ -166,7 +166,7 @@ export const ReviewSubmit: React.FC = () => {
                     )
                   }
                 >
-                  Go fix these
+                  {tr("review.goFix")}
                 </Button>
               </div>
             )}
@@ -179,16 +179,16 @@ export const ReviewSubmit: React.FC = () => {
         onOpenChange={setConfirmOpen}
         title={
           route.by === "self"
-            ? "Finalize this plan?"
-            : "Submit this plan for approval?"
+            ? tr("review.confirmFinalize")
+            : tr("review.confirmSubmit")
         }
         description={
           route.by === "self"
-            ? "It becomes active as it stands now and its tasks open up. You can raise a new version later."
-            : "Your committee will review it as it stands now. You can keep editing while it's pending, but they'll see this version."
+            ? tr("review.finalizeBody")
+            : tr("review.submitBody")
         }
         confirmLabel={route.action}
-        cancelLabel="Keep reviewing"
+        cancelLabel={tr("review.keepReviewing")}
         onConfirm={handleSubmit}
       />
     </>

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { translate as tr } from "@/i18n";
 import { DmpStatus } from "@/types/dmp";
 import type { PlanMode, Project } from "@/types/project";
 
@@ -23,15 +24,15 @@ export const activation = (mode: PlanMode): Activation =>
   mode === "independent"
     ? {
         by: "self",
-        action: "Finalize plan",
+        action: tr("activation.finalize"),
         reviewed: false,
-        activeLabel: "Finalized",
+        activeLabel: tr("activation.finalized"),
       }
     : {
         by: "committee",
-        action: "Submit for approval",
+        action: tr("activation.submit"),
         reviewed: true,
-        activeLabel: "Approved",
+        activeLabel: tr("activation.approved"),
       };
 
 /**

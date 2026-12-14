@@ -1,4 +1,5 @@
 import { ApiError } from "@/api/http";
+import { translate as tr, type MessageKey } from "@/i18n";
 import type { DmpDraft } from "@/types/dmp";
 
 /**
@@ -73,10 +74,10 @@ export const refusedPart = (
   };
 };
 
-const ITEM_LABELS: Record<string, string> = {
-  contributor: "Contributor",
-  dataset: "Research output",
-  cost: "Cost",
+const ITEM_LABELS: Record<string, MessageKey> = {
+  contributor: "group.contributor",
+  dataset: "group.dataset",
+  cost: "cost.heading",
 };
 
 const words = (field: string) => field.replace(/_/g, " ");
@@ -101,7 +102,7 @@ export const describeHeld = (
       const hit = refused.get(signature(key, item));
       if (!hit) return;
       const label = Array.isArray(value)
-        ? `${ITEM_LABELS[key] ?? words(key)} ${i + 1}`
+        ? `${ITEM_LABELS[key] ? tr(ITEM_LABELS[key]) : words(key)} ${i + 1}`
         : words(key);
       const reason = /at least 1|required/i.test(hit.message)
         ? `add a ${words(hit.field)}`

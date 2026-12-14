@@ -354,4 +354,213 @@ export const editorMessages = {
   "enum.yesNoUnknown.yes": { th: "มี", en: "yes" },
   "enum.yesNoUnknown.no": { th: "ไม่มี", en: "no" },
   "enum.yesNoUnknown.unknown": { th: "ไม่ทราบ", en: "unknown" },
+
+  // Plan changes panel (a plan in force)
+  "changes.inForce": { th: "ฉบับที่ {number} มีผลอยู่", en: "Version {number} is in force" },
+  "changes.nothingSincePending": {
+    th: "ไม่มีอะไรใหม่ตั้งแต่ส่งฉบับที่ {number}",
+    en: "Nothing new since you submitted version {number}.",
+  },
+  "changes.newSincePending": {
+    th: "มี {count} รายการใหม่ตั้งแต่ส่งฉบับที่ {number}",
+    en: "{count} new since you submitted version {number}",
+  },
+  "changes.matches": {
+    th: "การแก้ไขตรงกับฉบับที่มีผล ไม่มีอะไรค้าง",
+    en: "Your edits match it. Nothing outstanding.",
+  },
+  "changes.counts": {
+    th: "minor {minor} · ต้องตัดสิน {major}",
+    en: "{minor} minor · {major} needing a decision",
+  },
+  "changes.whatNeedsSignOff": { th: "อะไรบ้างที่ต้องขออนุมัติใหม่", en: "What needs sign-off again" },
+  "changes.newVersionInForce": { th: "ฉบับใหม่มีผลแล้ว", en: "New version in force" },
+  "changes.revisionSubmitted": { th: "ส่งฉบับแก้ไขให้อนุมัติแล้ว", en: "Revision submitted for approval" },
+  "changes.finalizeNew": { th: "ยืนยันฉบับใหม่", en: "Finalize new version" },
+  "changes.submitForApproval": { th: "ส่งการเปลี่ยนแปลงให้อนุมัติ", en: "Submit changes for approval" },
+  "changes.majorSelf.one": {
+    th: "มี 1 การเปลี่ยนแปลงที่กระทบสิ่งที่ตกลงไว้ จึงต้องออกฉบับใหม่ในบันทึก",
+    en: "One change here alters what was agreed, so this raises a new version on the record.",
+  },
+  "changes.majorSelf": {
+    th: "มี {count} การเปลี่ยนแปลงที่กระทบสิ่งที่ตกลงไว้ จึงต้องออกฉบับใหม่ในบันทึก",
+    en: "{count} changes here alter what was agreed, so this raises a new version on the record.",
+  },
+  "changes.majorCommittee.one": {
+    th: "มี 1 การเปลี่ยนแปลงที่กระทบสิ่งที่ตกลงไว้ กรรมการจึงต้องพิจารณาแผนอีกครั้ง",
+    en: "One change here alters what was agreed, so your committee sees the plan again.",
+  },
+  "changes.majorCommittee": {
+    th: "มี {count} การเปลี่ยนแปลงที่กระทบสิ่งที่ตกลงไว้ กรรมการจึงต้องพิจารณาแผนอีกครั้ง",
+    en: "{count} changes here alter what was agreed, so your committee sees the plan again.",
+  },
+  "changes.saved": { th: "บันทึกการเปลี่ยนแปลงแล้ว", en: "Changes saved" },
+  "changes.saveFix": { th: "บันทึกการแก้ไขลงฉบับที่ {number}", en: "Save fix to version {number}" },
+  "changes.save": { th: "บันทึกการเปลี่ยนแปลง", en: "Save changes" },
+  "changes.fixPending": {
+    th: "มีผลกับฉบับที่ {active} ทันที ฉบับที่ {pending} ยังคงตามที่ส่งไป และจะได้การแก้ไขนี้ไปด้วยถ้าได้รับอนุมัติ",
+    en: "Applies to version {active} now. Version {pending} stays exactly as submitted, and the fix is carried into it if it's approved.",
+  },
+  "changes.fixActive": {
+    th: "ไม่มีอะไรเปลี่ยนสิ่งที่ตกลงไว้ จึงมีผลทันทีและบันทึกไว้กับฉบับที่ {number}",
+    en: "Nothing here changes what was agreed, so it applies now and is recorded against version {number}.",
+  },
+  "changes.discard.title": { th: "ทิ้งการเปลี่ยนแปลงเหล่านี้?", en: "Discard these changes?" },
+  "changes.discard.body": {
+    th: "ร่างจะกลับไปเป็นฉบับที่ {number} ซึ่งเป็นฉบับที่มีผลอยู่ สิ่งที่ส่งหรือตัดสินไปแล้วไม่ได้รับผลกระทบ",
+    en: "Your draft goes back to version {number}, the version in force. Nothing that's been submitted or decided is affected.",
+  },
+  "changes.backTo": { th: "กลับไปที่ฉบับที่ {number}", en: "Back to version {number}" },
+
+  // Editing a plan in force
+  "approved.editThis": { th: "แก้ไขแผนนี้", en: "Edit this plan" },
+  "approved.keepUpToDate": { th: "ปรับแผนให้เป็นปัจจุบัน", en: "Keep the plan up to date" },
+  "approved.minorApply": {
+    th: "การแก้ไขแบบ minor มีผลทันทีและบันทึกไว้กับฉบับที่ {number}",
+    en: "Minor edits apply straight away and are recorded against version {number}.",
+  },
+  "approved.raiseSelf": {
+    th: "รายการเหล่านี้จะออกฉบับที่ {next} ซึ่งคุณยืนยันเอง:",
+    en: "These raise version {next}, which you finalize:",
+  },
+  "approved.raiseCommittee": {
+    th: "รายการเหล่านี้จะกลับไปให้กรรมการเป็นฉบับที่ {next} ระหว่างนั้นฉบับที่ {active} ยังมีผล:",
+    en: "These go back to your committee as version {next}, while version {active} stays in force:",
+  },
+  "approved.editPlan": { th: "แก้ไขแผน", en: "Edit plan" },
+
+  // Who decided (independent plans)
+  "approver.decidedBy": { th: "ผู้ตัดสิน", en: "Decided by" },
+  "approver.projectCommittee": { th: "กรรมการโครงการ", en: "project committee" },
+  "approver.someoneElse": { th: "คนอื่น…", en: "Someone else…" },
+  "approver.name": { th: "ชื่อผู้อนุมัติ", en: "Approver's name" },
+  "approver.email": { th: "อีเมลผู้อนุมัติ", en: "Approver's email" },
+  "approver.emailOptional": { th: "อีเมล (ไม่บังคับ)", en: "Email (optional)" },
+  "approver.position": { th: "ตำแหน่ง", en: "Their position" },
+  "approver.positionPlaceholder": { th: "เช่น ประธานกรรมการ", en: "e.g. Committee chair" },
+
+  // Inline AI suggestion
+  "suggestion.label": { th: "คำแนะนำจาก AI", en: "AI suggestion" },
+  "suggestion.youDecide": { th: "คุณตัดสินใจ", en: "You decide" },
+  "suggestion.outOfDate": {
+    th: "ช่องนี้ถูกแก้หลังจากได้คำแนะนำ จึงใช้คำแนะนำนี้ไม่ได้แล้ว",
+    en: "The field changed after this was suggested, so it can't be applied any more.",
+  },
+  "suggestion.accept": { th: "ยอมรับ", en: "Accept" },
+  "suggestion.dismiss": { th: "ปิด", en: "Dismiss" },
+  "suggestion.reject": { th: "ปฏิเสธ", en: "Reject" },
+  "suggestion.older.one": {
+    th: "มีคำแนะนำเก่ากว่า 1 รายการในผู้ช่วย",
+    en: "1 older suggestion in the assistant",
+  },
+  "suggestion.older": {
+    th: "มีคำแนะนำเก่ากว่า {count} รายการในผู้ช่วย",
+    en: "{count} older suggestions in the assistant",
+  },
+
+  // AI improve form
+  "improve.intro": {
+    th: "คำแนะนำจะกลับมาในบทสนทนา ไม่มีอะไรเปลี่ยนจนกว่าคุณจะกดยอมรับ",
+    en: "Suggestions come back in the conversation. Nothing changes until you accept it.",
+  },
+  "improve.workFrom": { th: "เริ่มจาก", en: "Work from" },
+  "improve.source": { th: "แหล่งที่มา", en: "Source" },
+  "improve.current.title": { th: "ข้อความปัจจุบัน", en: "The current text" },
+  "improve.current.note": { th: "เขียนช่องที่กรอกแล้วใหม่", en: "Rewrite fields that are already filled in." },
+  "improve.proposal.title": { th: "ข้อเสนอโครงการ", en: "The proposal" },
+  "improve.proposal.reread": { th: "อ่าน {file} ใหม่", en: "Re-read {file}." },
+  "improve.proposal.none": {
+    th: "โครงการนี้ยังไม่มีไฟล์ข้อเสนอ",
+    en: "No proposal on file for this project.",
+  },
+  "improve.fields": { th: "ช่องที่จะเขียนใหม่", en: "Fields to rewrite" },
+  "improve.clear": { th: "ล้าง", en: "Clear" },
+  "improve.selectAll": { th: "เลือกทั้งหมด", en: "Select all" },
+  "improve.nothing": {
+    th: "ยังไม่มีอะไรให้เขียนใหม่ ช่องที่ AI แก้ได้ยังว่างอยู่",
+    en: "Nothing to rewrite yet. The fields AI can edit are still empty.",
+  },
+  "improve.direction": { th: "แนวทาง", en: "Direction" },
+  "improve.directionProposal": {
+    th: "เช่น ถือว่าข้อมูลอ่อนไหวและเก็บไว้สิบปี",
+    en: "e.g. assume the data is sensitive and keep it ten years",
+  },
+  "improve.directionCurrent": { th: "เช่น สั้นลง หรือใช้ภาษาง่ายขึ้น", en: "e.g. shorter, or plainer language" },
+  "improve.stopTitle": {
+    th: "หยุดรอ โทเคนที่ใช้ไปแล้วยังนับอยู่",
+    en: "Stop waiting. Tokens already used still count.",
+  },
+  "improve.stop": { th: "หยุด", en: "Stop" },
+  "improve.suggest": { th: "เสนอการเปลี่ยนแปลง", en: "Suggest changes" },
+  "improve.preset.shorter": { th: "สั้นลง", en: "Shorter" },
+  "improve.preset.formal": { th: "เป็นทางการขึ้น", en: "More formal" },
+  "improve.preset.plainer": { th: "ภาษาง่ายขึ้น", en: "Plainer language" },
+  "improve.preset.specific": { th: "เจาะจงขึ้น", en: "More specific" },
+  "improve.preset.open": { th: "เปิดเผยทุกอย่างแบบ open", en: "Make everything openly shared" },
+  "improve.preset.sensitive": {
+    th: "ถือว่าเป็นข้อมูลส่วนบุคคลและอ่อนไหว",
+    en: "Assume personal, sensitive data",
+  },
+  "improve.preset.preservation": {
+    th: "เน้นการเก็บรักษาระยะยาว",
+    en: "Focus on long-term preservation",
+  },
+  "improve.preset.code": {
+    th: "รวมโค้ดวิเคราะห์เป็นผลผลิตด้วย",
+    en: "Include the analysis code as an output",
+  },
+  "improve.planField": { th: "{field}", en: "Plan {field}" },
+
+  // Review & submit
+  "review.pageTitle": { th: "ตรวจและส่ง | DMP-Researcher", en: "Review & submit | DMP-Researcher" },
+  "review.startFirst": {
+    th: "เริ่มสร้างแผนก่อนแล้วค่อยส่งให้อนุมัติ",
+    en: "Start a plan before submitting it for approval.",
+  },
+  "review.startDmp": { th: "เริ่มสร้าง DMP", en: "Start a DMP" },
+  "review.stuck": { th: "แผนนี้ยังส่งซ้ำไม่ได้", en: "This plan can't be resubmitted yet" },
+  "review.alreadySubmitted": { th: "แผนนี้ส่งไปแล้ว", en: "This plan has already been submitted" },
+  "review.stuckBody": {
+    th: "กรรมการส่งแผนกลับมา และเซิร์ฟเวอร์ไม่รับการส่งครั้งที่สองของแผนที่ยังไม่เคยได้รับอนุมัติ คุณแก้ร่างต่อได้ และขอให้ผู้ดูแลระบบเปิดแผนใหม่",
+    en: "Your committee sent it back, and the server doesn't accept a second submission of a plan that was never approved. You can keep editing the draft; ask your administrator to reopen the plan.",
+  },
+  "review.submittedBody": {
+    th: "การเปลี่ยนแปลงจะบันทึกเป็นการแก้ไขแบบ minor หรือส่งให้กรรมการเป็นฉบับใหม่จากหน้าแก้ไข",
+    en: "Changes to it are saved as minor edits or sent to your committee as a new version from the editor.",
+  },
+  "review.backToEditor": { th: "กลับไปหน้าแก้ไข", en: "Back to the editor" },
+  "review.finalized": { th: "ยืนยันแผนแล้ว", en: "Plan finalized" },
+  "review.submitted": { th: "ส่งให้กรรมการพิจารณาแล้ว", en: "Submitted for committee review" },
+  "review.backToEditing": { th: "กลับไปแก้ไข", en: "Back to editing" },
+  "review.intro": {
+    th: "นี่คือสิ่งที่กรรมการจะได้รับ ตรวจดูให้เรียบร้อย ก่อนส่งยังกลับไปแก้ส่วนไหนก็ได้",
+    en: "This is exactly what your committee will receive. Check it over. You can still edit any section before submitting.",
+  },
+  "review.selfNote": {
+    th: "แผนนี้ไม่มีกรรมการพิจารณา การยืนยันจะทำให้แผนมีผลและเปิดงาน หลักฐานของคุณคือสิ่งที่รองรับแผน",
+    en: "No committee reviews this plan. Finalizing makes it active and unlocks its tasks, and your evidence is what backs it up.",
+  },
+  "review.committeeNote": {
+    th: "กรรมการจะพิจารณาและอนุมัติแผน ไม่มีการอนุมัติอัตโนมัติ",
+    en: "Your committee reviews and approves the plan. Nothing is approved automatically.",
+  },
+  "review.notReady": { th: "ยังส่งไม่ได้", en: "Not ready to submit" },
+  "review.goFix": { th: "ไปแก้", en: "Go fix these" },
+  "review.confirmFinalize": { th: "ยืนยันแผนนี้?", en: "Finalize this plan?" },
+  "review.confirmSubmit": { th: "ส่งแผนนี้ให้อนุมัติ?", en: "Submit this plan for approval?" },
+  "review.finalizeBody": {
+    th: "แผนจะมีผลตามที่เป็นอยู่ตอนนี้และงานจะเปิดขึ้น ภายหลังออกฉบับใหม่ได้",
+    en: "It becomes active as it stands now and its tasks open up. You can raise a new version later.",
+  },
+  "review.submitBody": {
+    th: "กรรมการจะพิจารณาแผนตามที่เป็นอยู่ตอนนี้ ระหว่างรอคุณแก้ต่อได้ แต่กรรมการจะเห็นฉบับนี้",
+    en: "Your committee will review it as it stands now. You can keep editing while it's pending, but they'll see this version.",
+  },
+  "review.keepReviewing": { th: "ตรวจต่อ", en: "Keep reviewing" },
+
+  // How a plan becomes active
+  "activation.finalize": { th: "ยืนยันแผน", en: "Finalize plan" },
+  "activation.submit": { th: "ส่งให้อนุมัติ", en: "Submit for approval" },
+  "activation.finalized": { th: "ยืนยันแล้ว", en: "Finalized" },
+  "activation.approved": { th: "อนุมัติแล้ว", en: "Approved" },
 } satisfies Record<string, Text>;
