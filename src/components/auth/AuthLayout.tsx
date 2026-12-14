@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { Input, type InputProps } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { cn } from "@/utils/cn";
 import { Logo } from "@/components/ui/logo";
 
@@ -17,7 +18,10 @@ export const AuthLayout: React.FC<{
       <Link to="/" aria-label="Home">
         <Logo />
       </Link>
-      <ThemeToggle />
+      <div className="flex items-center gap-1">
+        <LanguageToggle />
+        <ThemeToggle />
+      </div>
     </header>
     <main className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center">
       <div

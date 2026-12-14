@@ -7,6 +7,10 @@ import {
 } from "@playwright/test";
 import draft from "./fixtures/complete-draft.json" with { type: "json" };
 import { apiAs, goTo, requireAccounts, signIn, unique } from "./support";
+import { localeState } from "../playwright.config";
+
+// The checklist's options are found by their Thai text.
+test.use({ storageState: localeState("th") });
 
 /**
  * The DCC checklist page. The plan is written through the API first (no AI

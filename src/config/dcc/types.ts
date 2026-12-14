@@ -1,9 +1,10 @@
 import type { DmpDraft } from "@/types/dmp";
+import { getLocale } from "@/i18n";
 
 export type Bilingual = { th: string; en: string };
 
-/** Display text. The checklist UI is Thai only; `en` is kept for the registry. */
-export const t = (text: Bilingual): string => text.th;
+/** Display text in the chosen language (the app re-renders when it changes). */
+export const t = (text: Bilingual): string => text[getLocale()];
 
 export type DccWrite =
   | { target: "plan"; field: string; value: unknown }

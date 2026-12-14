@@ -5,6 +5,7 @@ import AppRoutes from "./routes/AppRoutes";
 import { Login, Register } from "./pages/login";
 import { Landing } from "./pages/landing";
 import { useCurrentUser } from "./store/authStore";
+import { useLocale } from "./i18n";
 
 /**
  * Everything but the public pages needs someone signed in. Signed out, the
@@ -27,6 +28,9 @@ const SignedOutOnly: React.FC<{ children: React.ReactElement }> = ({
 }) => (useCurrentUser() ? <Navigate to="/" replace /> : children);
 
 const App: React.FC = () => {
+  // Subscribing here re-renders the whole app when the language changes, so
+  // text read outside hooks (translate, the DCC checklist's t) follows too.
+  useLocale();
   return (
     <Routes>
       {/* Outside the shell: no sidebar or navbar before you've signed in. */}

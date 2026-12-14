@@ -17,11 +17,12 @@ import { useCurrentUser } from "@/store/authStore";
 import { usePendingReviewCount } from "@/hooks/useDmpLibrary";
 import { isReviewer, isResearcher } from "@/config/roles";
 import { cn } from "@/utils/cn";
+import { useT, type MessageKey } from "@/i18n";
 
 type BadgeKind = "notifications" | "reviews";
 
 interface SidebarNavItem {
-  label: string;
+  label: MessageKey;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   /** Which count the item carries, if any. */
@@ -29,30 +30,30 @@ interface SidebarNavItem {
 }
 
 interface SidebarSection {
-  label: string;
+  label: MessageKey;
   items: SidebarNavItem[];
 }
 
 /** How a count reads to a screen reader, per kind. */
-const BADGE_NOUN: Record<BadgeKind, string> = {
-  notifications: "unread",
-  reviews: "waiting",
+const BADGE_TEXT: Record<BadgeKind, MessageKey> = {
+  notifications: "nav.badge.unread",
+  reviews: "nav.badge.waiting",
 };
 
 /** Admin has no plan screens; only what every account has. */
 const ADMIN_SECTIONS: SidebarSection[] = [
   {
-    label: "Admin",
+    label: "nav.section.admin",
     items: [
-      { label: "Dashboard", to: "/", icon: Home },
+      { label: "nav.dashboard", to: "/", icon: Home },
       {
-        label: "Notifications",
+        label: "nav.notifications",
         to: "/notifications",
         icon: Bell,
         badge: "notifications",
       },
-      { label: "Settings", to: "/settings", icon: SettingsIcon },
-      { label: "Help & Guide", to: "/help", icon: HelpCircle },
+      { label: "nav.settings", to: "/settings", icon: SettingsIcon },
+      { label: "nav.help", to: "/help", icon: HelpCircle },
     ],
   },
 ];
@@ -60,18 +61,18 @@ const ADMIN_SECTIONS: SidebarSection[] = [
 /** Committee members read and decide; they don't draft, so no editor or tasks. */
 const REVIEWER_SECTIONS: SidebarSection[] = [
   {
-    label: "Review",
+    label: "nav.section.review",
     items: [
-      { label: "Dashboard", to: "/", icon: Home },
+      { label: "nav.dashboard", to: "/", icon: Home },
       {
-        label: "Review queue",
+        label: "nav.reviewQueue",
         to: "/review",
         icon: ClipboardCheck,
         badge: "reviews",
       },
-      { label: "Projects", to: "/projects", icon: FolderKanban },
+      { label: "nav.projects", to: "/projects", icon: FolderKanban },
       {
-        label: "Notifications",
+        label: "nav.notifications",
         to: "/notifications",
         icon: Bell,
         badge: "notifications",
@@ -79,35 +80,35 @@ const REVIEWER_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    label: "General",
+    label: "nav.section.general",
     items: [
-      { label: "Settings", to: "/settings", icon: SettingsIcon },
-      { label: "Help & Guide", to: "/help", icon: HelpCircle },
+      { label: "nav.settings", to: "/settings", icon: SettingsIcon },
+      { label: "nav.help", to: "/help", icon: HelpCircle },
     ],
   },
 ];
 
 const RESEARCHER_SECTIONS: SidebarSection[] = [
   {
-    label: "Workspace",
+    label: "nav.section.workspace",
     items: [
-      { label: "Dashboard", to: "/", icon: Home },
-      { label: "My Tasks", to: "/tasks", icon: ListChecks },
+      { label: "nav.dashboard", to: "/", icon: Home },
+      { label: "nav.myTasks", to: "/tasks", icon: ListChecks },
       {
-        label: "Notifications",
+        label: "nav.notifications",
         to: "/notifications",
         icon: Bell,
         badge: "notifications",
       },
-      { label: "My DMPs", to: "/dmps", icon: FileText },
+      { label: "nav.myDmps", to: "/dmps", icon: FileText },
     ],
   },
   {
-    label: "General",
+    label: "nav.section.general",
     items: [
-      { label: "Projects", to: "/projects", icon: FolderKanban },
-      { label: "Settings", to: "/settings", icon: SettingsIcon },
-      { label: "Help & Guide", to: "/help", icon: HelpCircle },
+      { label: "nav.projects", to: "/projects", icon: FolderKanban },
+      { label: "nav.settings", to: "/settings", icon: SettingsIcon },
+      { label: "nav.help", to: "/help", icon: HelpCircle },
     ],
   },
 ];
@@ -124,6 +125,7 @@ const SidebarNav: React.FC<{ onNavigate: () => void; collapsed?: boolean }> = ({
 }) => {
   const { pathname } = useLocation();
   const user = useCurrentUser();
+  const tr = useT();
   const unread = useNotificationStore((s) => s.unread);
   const waiting = usePendingReviewCount();
   const counts: Record<BadgeKind, number> = {
@@ -138,7 +140,7 @@ const SidebarNav: React.FC<{ onNavigate: () => void; collapsed?: boolean }> = ({
 
   return (
     <nav
-      aria-label="Workspace navigation"
+      aria-label={tr("nav.workspaceNavigation")}
       className={cn(
         "flex h-full flex-col gap-6 overflow-y-auto py-4",
         collapsed ? "px-2" : "px-4",
@@ -150,7 +152,7 @@ const SidebarNav: React.FC<{ onNavigate: () => void; collapsed?: boolean }> = ({
             <div className="mx-auto mb-2 h-px bg-border" aria-hidden="true" />
           ) : (
             <h2 className="mb-2 px text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {section.label}
+              {tr(section.label)}
             </h2>
           )}
           <ul className="space-y-1">
@@ -158,6 +160,10 @@ const SidebarNav: React.FC<{ onNavigate: () => void; collapsed?: boolean }> = ({
               const isActive =
                 pathname === item.to || pathname.startsWith(`${item.to}/`);
               const count = item.badge ? counts[item.badge] : 0;
+              const label = tr(item.label);
+              const badgeText = item.badge
+                ? tr(BADGE_TEXT[item.badge], { count })
+                : "";
 
               const link = (
                 <NavLink
@@ -165,9 +171,9 @@ const SidebarNav: React.FC<{ onNavigate: () => void; collapsed?: boolean }> = ({
                   onClick={onNavigate}
                   aria-label={
                     count > 0
-                      ? `${item.label}, ${count} ${BADGE_NOUN[item.badge!]}`
+                      ? `${label}, ${badgeText}`
                       : collapsed
-                        ? item.label
+                        ? label
                         : undefined
                   }
                   className={cn(
@@ -192,7 +198,7 @@ const SidebarNav: React.FC<{ onNavigate: () => void; collapsed?: boolean }> = ({
                   </span>
                   {!collapsed && (
                     <>
-                      <span className="flex-1">{item.label}</span>
+                      <span className="flex-1">{label}</span>
                       {count > 0 && (
                         <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
                           {count > 99 ? "99+" : count}
@@ -208,9 +214,7 @@ const SidebarNav: React.FC<{ onNavigate: () => void; collapsed?: boolean }> = ({
                   {collapsed ? (
                     <Tooltip
                       content={
-                        count > 0
-                          ? `${item.label} (${count} ${BADGE_NOUN[item.badge!]})`
-                          : item.label
+                        count > 0 ? `${label} (${badgeText})` : label
                       }
                     >
                       {link}
@@ -233,6 +237,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onClose,
   collapsed,
 }) => {
+  const tr = useT();
   return (
     <>
       {/* Desktop: static column that can shrink to an icon rail */}
@@ -258,16 +263,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Workspace navigation"
+            aria-label={tr("nav.workspaceNavigation")}
             className="absolute inset-y-0 left-0 w-64 bg-card shadow-lg"
             onKeyDown={(e) => e.key === "Escape" && onClose()}
           >
             <div className="flex items-center justify-between border-b p-4">
-              <span className="font-semibold">Menu</span>
+              <span className="font-semibold">{tr("nav.menu")}</span>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close menu"
+                aria-label={tr("nav.closeMenu")}
                 className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-4 w-4" />

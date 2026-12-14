@@ -4,12 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { ChevronDown, LogOut, Settings as SettingsIcon } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { userFullName, userInitials } from "@/schemas/user";
-import {
-  ACCOUNT_TYPE_LABELS,
-  ROLE_LABELS,
-  useAuthStore,
-  useCurrentUser,
-} from "@/store/authStore";
+import { useAuthStore, useCurrentUser } from "@/store/authStore";
+import { useT } from "@/i18n";
 import { cn } from "@/utils/cn";
 
 /**
@@ -21,8 +17,11 @@ export const UserMenu: React.FC = () => {
   const user = useCurrentUser();
   const logout = useAuthStore((s) => s.logout);
   const [open, setOpen] = React.useState(false);
+  const tr = useT();
 
   if (!user) return null;
+
+  const roleLabel = tr(`role.${user.role}`);
 
   const signOut = () => {
     setOpen(false);
@@ -39,7 +38,7 @@ export const UserMenu: React.FC = () => {
       <PopoverPrimitive.Trigger asChild>
         <button
           type="button"
-          aria-label={`Account: ${userFullName(user)}, ${ROLE_LABELS[user.role]}`}
+          aria-label={tr("nav.account", { name: userFullName(user), role: roleLabel })}
           className="flex items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">
@@ -50,7 +49,7 @@ export const UserMenu: React.FC = () => {
               {userFullName(user)}
             </span>
             <span className="block text-xs text-muted-foreground">
-              {ROLE_LABELS[user.role]}
+              {roleLabel}
             </span>
           </span>
           <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -77,11 +76,11 @@ export const UserMenu: React.FC = () => {
             </div>
             <div className="flex flex-wrap gap-1">
               <Chip variant={user.role === "researcher" ? "neutral" : "ai"}>
-                {ROLE_LABELS[user.role]}
+                {roleLabel}
               </Chip>
               {user.account_type && (
                 <Chip variant="outline">
-                  {ACCOUNT_TYPE_LABELS[user.account_type]}
+                  {tr(`accountType.${user.account_type}`)}
                 </Chip>
               )}
             </div>
@@ -102,11 +101,11 @@ export const UserMenu: React.FC = () => {
               className={itemClass}
             >
               <SettingsIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-              Profile &amp; settings
+              {tr("nav.profileSettings")}
             </button>
             <button type="button" onClick={signOut} className={itemClass}>
               <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" />
-              Sign out
+              {tr("nav.signOut")}
             </button>
           </div>
         </PopoverPrimitive.Content>
