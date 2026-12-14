@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import {
   expect,
   test,
@@ -94,6 +95,35 @@ test.describe("DCC checklist", () => {
     await expect(
       card(page, "1.3").getByRole("radio", { checked: true }),
     ).toHaveCount(1);
+  });
+
+  // The entry path from spec §9: analyzing a proposal lands on the checklist.
+  // The backend runs its AI in mock mode, but embedding the proposal still
+  // takes about a minute.
+  test("analyzing a proposal opens the checklist", async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const api = await apiAs(request, "researcher");
+    const project = await api.post("/projects", {
+      project_name: unique("E2E dcc upload"),
+      description: "Created by the end-to-end tests",
+    });
+    await signIn(page, "researcher");
+    await goTo(page, "/upload");
+
+    await page.locator("#upload-project").selectOption(project.project_id);
+    await page
+      .locator("input[type=file]")
+      .setInputFiles(fileURLToPath(new URL("./fixtures/proposal.docx", import.meta.url)));
+    await page.getByRole("button", { name: /Analyze & generate DMP/ }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Analyze & generate", exact: true })
+      .click();
+
+    await expect(page).toHaveURL(/\/dmp\/dcc$/, { timeout: 200_000 });
+    await expect(
+      page.getByRole("heading", { name: "เช็คตาม DCC Checklist v4" }),
+    ).toBeVisible();
   });
 
   test("skipping leaves the plan untouched", async ({ page, request }) => {
