@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Link2, Plus, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
@@ -39,9 +40,9 @@ export const ContributorList: React.FC = () => {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">Contributors</h2>
+          <h2 className="text-lg font-semibold">{tr("people.heading")}</h2>
           <p className="text-xs text-muted-foreground">
-            Exactly one contributor must be the primary contact.
+            {tr("people.oneContact")}
           </p>
         </div>
         <div className="flex items-center justify-end gap-2">
@@ -49,8 +50,8 @@ export const ContributorList: React.FC = () => {
             <Tooltip
               content={
                 alreadyListed
-                  ? "คุณอยู่ในรายชื่อแล้ว"
-                  : "ใช้ข้อมูลจากโปรไฟล์ของฉัน"
+                  ? tr("people.alreadyListed")
+                  : tr("people.fromProfile")
               }
             >
               {/* A disabled button gets no pointer events; the span still shows the tip. */}
@@ -60,7 +61,7 @@ export const ContributorList: React.FC = () => {
                   variant="outline"
                   size="icon"
                   className="h-9 w-9"
-                  aria-label="ใช้ข้อมูลจากโปรไฟล์ของฉัน"
+                  aria-label={tr("people.fromProfile")}
                   disabled={alreadyListed}
                   onClick={addContributorFromProfile}
                 >
@@ -76,14 +77,14 @@ export const ContributorList: React.FC = () => {
             onClick={addContributor}
           >
             <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Add contributor
+            {tr("people.add")}
           </Button>
         </div>
       </div>
 
       {contributors.length === 0 && (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          No contributors yet.
+          {tr("people.none")}
         </p>
       )}
 
@@ -99,7 +100,7 @@ export const ContributorList: React.FC = () => {
                   htmlFor={`contributor-title-${contributor.contributor_id}`}
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Title
+                  {tr("people.titleLabel")}
                 </label>
                 <Input
                   id={`contributor-title-${contributor.contributor_id}`}
@@ -109,7 +110,7 @@ export const ContributorList: React.FC = () => {
                       title: e.target.value,
                     })
                   }
-                  placeholder="Dr."
+                  placeholder={tr("people.titlePlaceholder")}
                 />
               </div>
               <div>
@@ -117,7 +118,7 @@ export const ContributorList: React.FC = () => {
                   htmlFor={`contributor-name-${contributor.contributor_id}`}
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Name
+                  {tr("field.name")}
                 </label>
                 <Input
                   id={`contributor-name-${contributor.contributor_id}`}
@@ -127,7 +128,7 @@ export const ContributorList: React.FC = () => {
                       name: e.target.value,
                     })
                   }
-                  placeholder="Given name"
+                  placeholder={tr("people.givenName")}
                 />
               </div>
               <div>
@@ -135,7 +136,7 @@ export const ContributorList: React.FC = () => {
                   htmlFor={`contributor-surname-${contributor.contributor_id}`}
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Surname
+                  {tr("field.surname")}
                 </label>
                 <Input
                   id={`contributor-surname-${contributor.contributor_id}`}
@@ -145,7 +146,7 @@ export const ContributorList: React.FC = () => {
                       surname: e.target.value,
                     })
                   }
-                  placeholder="Family name"
+                  placeholder={tr("people.familyName")}
                 />
               </div>
             </div>
@@ -156,7 +157,7 @@ export const ContributorList: React.FC = () => {
                   htmlFor={`contributor-role-${contributor.contributor_id}`}
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Role
+                  {tr("field.role")}
                 </label>
                 <Input
                   id={`contributor-role-${contributor.contributor_id}`}
@@ -166,7 +167,7 @@ export const ContributorList: React.FC = () => {
                       role: e.target.value,
                     })
                   }
-                  placeholder="e.g. Principal Investigator"
+                  placeholder={tr("people.rolePlaceholder")}
                 />
               </div>
               <div>
@@ -174,7 +175,7 @@ export const ContributorList: React.FC = () => {
                   htmlFor={`contributor-orcid-${contributor.contributor_id}`}
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  ORCID
+                  {tr("field.orcid")}
                 </label>
                 <Input
                   id={`contributor-orcid-${contributor.contributor_id}`}
@@ -192,7 +193,7 @@ export const ContributorList: React.FC = () => {
                   htmlFor={`contributor-email-${contributor.contributor_id}`}
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Email
+                  {tr("field.email")}
                   {contributor.is_contact && (
                     <span className="text-destructive"> *</span>
                   )}
@@ -216,13 +217,13 @@ export const ContributorList: React.FC = () => {
                 {/* maDMP v3.0 requires the contact's email. */}
                 {contributor.is_contact && !contributor.email && (
                   <p className="mt-1 text-xs text-destructive" role="alert">
-                    The contact needs an email address.
+                    {tr("people.contactNeedsEmail")}
                   </p>
                 )}
                 {Boolean(contributor.email) &&
                   !isValidEmail(contributor.email) && (
                     <p className="mt-1 text-xs text-destructive" role="alert">
-                      Enter a valid email address.
+                      {tr("people.validEmail")}
                     </p>
                   )}
               </div>
@@ -265,7 +266,7 @@ export const ContributorList: React.FC = () => {
                   }
                   className="h-3.5 w-3.5"
                 />
-                Primary contact
+                {tr("people.primaryContact")}
               </label>
               <Button
                 type="button"
@@ -275,8 +276,8 @@ export const ContributorList: React.FC = () => {
                 onClick={async () => {
                   if (
                     await confirm({
-                      title: "Remove this contributor?",
-                      confirmLabel: "Remove",
+                      title: tr("people.remove.title"),
+                      confirmLabel: tr("common.remove"),
                     })
                   )
                     removeContributor(contributor.contributor_id as string);
@@ -293,15 +294,14 @@ export const ContributorList: React.FC = () => {
       {contributors.length > 0 && contactCount !== 1 && (
         <p className="text-xs text-destructive" role="alert">
           {contactCount === 0
-            ? "Select one contributor as the primary contact."
-            : "Only one contributor can be the primary contact."}
+            ? tr("people.selectContact")
+            : tr("people.onlyOneContact")}
         </p>
       )}
 
       {contactCount === 1 && !contributors.find((c) => c.is_contact)?.email && (
         <p className="text-xs text-warn" role="alert">
-          The primary contact needs an email. It's how your committee reaches
-          you, and it's exported as the plan's contact address.
+          {tr("people.contactEmailWhy")}
         </p>
       )}
     </div>
@@ -332,7 +332,7 @@ const LinkedAccount: React.FC<{
         htmlFor={`contributor-user_id-${contributorId}`}
         className="block text-xs font-medium text-muted-foreground"
       >
-        Linked account
+        {tr("people.linkedAccount")}
       </label>
     </div>
     <Select
@@ -341,8 +341,8 @@ const LinkedAccount: React.FC<{
       invalid={missing}
       onChange={(e) => onChange(e.target.value || undefined)}
     >
-      <option value="">No account</option>
-      {missing && <option value={userId}>Unknown account</option>}
+      <option value="">{tr("people.noAccount")}</option>
+      {missing && <option value={userId}>{tr("people.unknownAccount")}</option>}
       {options.map((u) => (
         <option key={u.user_id} value={u.user_id}>
           {userFullName(u)} · {u.email}
@@ -352,7 +352,7 @@ const LinkedAccount: React.FC<{
     <div className="text-xs text-muted-foreground">
       {missing ? (
         <span className="text-destructive" role="alert">
-          That account no longer exists here. Choose another, or none.
+          {tr("people.accountGone")}
         </span>
       ) : suggestion ? (
         <button
@@ -361,12 +361,12 @@ const LinkedAccount: React.FC<{
           className="inline-flex items-center gap-1 rounded text-primary underline-offset-2 hover:underline"
         >
           <Link2 className="h-3.5 w-3.5" />
-          Link to {userFullName(suggestion)} (same email)
+          {tr("people.linkTo", { name: userFullName(suggestion) })}
         </button>
       ) : userId ? (
-        "This contributor is the person with that account."
+        tr("people.isAccount")
       ) : (
-        "Optional. Link it when this person has an account here."
+        tr("people.linkOptional")
       )}
     </div>
   </div>

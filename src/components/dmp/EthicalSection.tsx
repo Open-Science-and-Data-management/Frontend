@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Toggle } from "@/components/ui/toggle";
@@ -20,7 +21,7 @@ export const EthicalSection: React.FC = () => {
     <div className="space-y-6">
       <FormField
         name="ethical_issues_exist"
-        label="Ethical issues involved?"
+        label={tr("ethical.involved")}
         policy={dmpFieldPolicy.ethical_issues_exist}
         required
       >
@@ -33,7 +34,7 @@ export const EthicalSection: React.FC = () => {
             }
           />
           <span className="text-sm text-muted-foreground">
-            {draft.ethical_issues_exist ? "Yes" : "No"}
+            {draft.ethical_issues_exist ? tr("ethical.yes") : tr("ethical.no")}
           </span>
         </div>
       </FormField>
@@ -42,14 +43,14 @@ export const EthicalSection: React.FC = () => {
         <>
           <FormField
             name="ethical_issues_description"
-            label="Ethical issues description"
+            label={tr("field.ethical_issues_description")}
             policy={dmpFieldPolicy.ethical_issues_description}
             required
             hasText={Boolean(draft.ethical_issues_description?.trim())}
             onRegenerate={(direction) =>
               regenerateField(
                 "ethical_issues_description",
-                "Ethical issues description",
+                tr("field.ethical_issues_description"),
                 direction,
               )
             }
@@ -68,15 +69,15 @@ export const EthicalSection: React.FC = () => {
               onChange={(e) =>
                 setField("ethical_issues_description", e.target.value)
               }
-              placeholder="Describe the ethical issues and how they're addressed"
+              placeholder={tr("ethical.descriptionPlaceholder")}
             />
           </FormField>
 
           <FormField
             name="ethical_issues_report"
-            label="Ethical issues report URL"
+            label={tr("field.ethical_issues_report")}
             policy={dmpFieldPolicy.ethical_issues_report}
-            hint="Link to the ethics approval or review report, if one exists."
+            hint={tr("ethical.reportHint")}
           >
             <Input
               id="ethical_issues_report"
@@ -90,7 +91,7 @@ export const EthicalSection: React.FC = () => {
             />
             {!isValidReportUrl(draft.ethical_issues_report) && (
               <p className="mt-1 text-xs text-destructive" role="alert">
-                Enter a full URL, including https://
+                {tr("ethical.fullUrl")}
               </p>
             )}
           </FormField>
@@ -99,7 +100,7 @@ export const EthicalSection: React.FC = () => {
 
       <FormField
         name="indigenous_considerations"
-        label="Indigenous data considerations"
+        label={tr("ethical.indigenous")}
         policy={dmpFieldPolicy.indigenous_considerations}
       >
         <Textarea
@@ -109,7 +110,7 @@ export const EthicalSection: React.FC = () => {
           onChange={(e) =>
             setField("indigenous_considerations", e.target.value)
           }
-          placeholder="Leave blank if not applicable"
+          placeholder={tr("ethical.leaveBlank")}
         />
       </FormField>
     </div>

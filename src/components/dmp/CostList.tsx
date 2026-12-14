@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
@@ -19,21 +20,20 @@ export const CostList: React.FC = () => {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">Cost</h2>
+          <h2 className="text-lg font-semibold">{tr("cost.heading")}</h2>
           <p className="text-xs text-muted-foreground">
-            AI can suggest line items, but amounts are always entered by a
-            person.
+            {tr("cost.hint")}
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={addCost}>
           <Plus className="mr-1.5 h-3.5 w-3.5" />
-          Add cost item
+          {tr("cost.add")}
         </Button>
       </div>
 
       {costs.length === 0 && (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          No cost items yet.
+          {tr("cost.none")}
         </p>
       )}
 
@@ -48,7 +48,7 @@ export const CostList: React.FC = () => {
                 htmlFor={`cost-title-${cost.cost_id}`}
                 className="mb-1 block text-xs font-medium text-muted-foreground"
               >
-                Title
+                {tr("field.title")}
               </label>
               <Input
                 id={`cost-title-${cost.cost_id}`}
@@ -63,7 +63,7 @@ export const CostList: React.FC = () => {
                 htmlFor={`cost-desc-${cost.cost_id}`}
                 className="mb-1 block text-xs font-medium text-muted-foreground"
               >
-                Description
+                {tr("field.description")}
               </label>
               <Textarea
                 id={`cost-desc-${cost.cost_id}`}
@@ -81,7 +81,7 @@ export const CostList: React.FC = () => {
                 htmlFor={`cost-value-${cost.cost_id}`}
                 className="mb-1 block text-xs font-medium text-muted-foreground"
               >
-                Amount
+                {tr("field.value")}
               </label>
               <Input
                 id={`cost-value-${cost.cost_id}`}
@@ -100,7 +100,7 @@ export const CostList: React.FC = () => {
                 htmlFor={`cost-currency-${cost.cost_id}`}
                 className="mb-1 block text-xs font-medium text-muted-foreground"
               >
-                Currency
+                {tr("field.currency_code")}
               </label>
               <Select
                 id={`cost-currency-${cost.cost_id}`}
@@ -126,8 +126,8 @@ export const CostList: React.FC = () => {
               onClick={async () => {
                 if (
                   await confirm({
-                    title: "Remove this cost item?",
-                    confirmLabel: "Remove",
+                    title: tr("cost.remove.title"),
+                    confirmLabel: tr("common.remove"),
                   })
                 )
                   removeCost(cost.cost_id as string);

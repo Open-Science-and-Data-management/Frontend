@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { dmpFieldPolicy } from "@/config/field-policy";
@@ -13,9 +14,9 @@ export const SystemInfoSection: React.FC = () => {
     <div className="space-y-6">
       <FormField
         name="schema_version"
-        label="Schema version"
+        label={tr("field.schema_version")}
         policy={dmpFieldPolicy.schema_version}
-        lockedReason="Set by the app: every export is written to this version of the standard."
+        lockedReason={tr("system.schemaLocked")}
       >
         {/* What the export writes, whatever an older saved plan recorded. */}
         <Input
@@ -37,8 +38,7 @@ export const SystemInfoSection: React.FC = () => {
         .
       </p>
       <p className="text-xs text-muted-foreground">
-        More system-managed fields (plan ID, created/modified timestamps) will
-        appear here once the plan is persisted by a backend.
+        {tr("system.more")}
       </p>
     </div>
   );

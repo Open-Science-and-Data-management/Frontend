@@ -131,4 +131,113 @@ export const editorMessages = {
     th: "ดูได้ที่ส่วนเก็บถาวรในหน้า DMP ของฉัน",
     en: "Find it under Archived in My DMPs.",
   },
+
+  // General section
+  "general.titlePlaceholder": {
+    th: "เช่น การทำแผนที่ความหลากหลายทางพันธุกรรมของแมลงผสมเกสรในเมือง",
+    en: "e.g. Genomic Diversity Mapping of Urban Pollinator Populations",
+  },
+  "general.descriptionPlaceholder": {
+    th: "โครงการนี้เกี่ยวกับอะไร และทำไมต้องมีแผนจัดการข้อมูล",
+    en: "What is this project about, and why does it need a data management plan?",
+  },
+  "general.languageHint": { th: "ภาษาที่ใช้เขียนแผนนี้", en: "The language the plan itself is written in" },
+  "general.select": { th: "เลือก…", en: "Select…" },
+  "general.identifierValue": { th: "รหัสอ้างอิง", en: "Identifier value" },
+  "general.identifierType": { th: "ประเภทรหัสอ้างอิง", en: "Identifier type" },
+  "general.lockedDate": {
+    th: "ผู้ช่วย AI แก้ช่องนี้ไม่ได้ คุณแก้ได้ แต่หลังอนุมัติแล้วต้องขออนุมัติใหม่",
+    en: "The assistant can't change this; you can, and after approval it needs sign-off again.",
+  },
+
+  // Ethical section
+  "ethical.involved": { th: "มีประเด็นจริยธรรมไหม", en: "Ethical issues involved?" },
+  "ethical.yes": { th: "มี", en: "Yes" },
+  "ethical.no": { th: "ไม่มี", en: "No" },
+  "ethical.descriptionPlaceholder": {
+    th: "อธิบายประเด็นจริยธรรมและวิธีจัดการ",
+    en: "Describe the ethical issues and how they're addressed",
+  },
+  "ethical.reportHint": {
+    th: "ลิงก์ไปยังเอกสารอนุมัติหรือรายงานการพิจารณาจริยธรรม ถ้ามี",
+    en: "Link to the ethics approval or review report, if one exists.",
+  },
+  "ethical.fullUrl": { th: "ใส่ URL เต็ม รวม https://", en: "Enter a full URL, including https://" },
+  "ethical.indigenous": {
+    th: "ข้อพิจารณาเรื่องข้อมูลชนพื้นเมือง",
+    en: "Indigenous data considerations",
+  },
+  "ethical.leaveBlank": { th: "เว้นว่างถ้าไม่เกี่ยวข้อง", en: "Leave blank if not applicable" },
+
+  // System section
+  "system.schemaLocked": {
+    th: "ระบบเป็นผู้กำหนด: ทุกการส่งออกใช้มาตรฐานเวอร์ชันนี้",
+    en: "Set by the app: every export is written to this version of the standard.",
+  },
+  "system.more": {
+    th: "ช่องอื่นที่ระบบจัดการ (รหัสแผน เวลาสร้าง/แก้ไข) จะแสดงที่นี่เมื่อแผนบันทึกผ่าน backend",
+    en: "More system-managed fields (plan ID, created/modified timestamps) will appear here once the plan is persisted by a backend.",
+  },
+
+  // Cost
+  "cost.heading": { th: "ค่าใช้จ่าย", en: "Cost" },
+  "cost.hint": {
+    th: "AI เสนอรายการได้ แต่จำนวนเงินต้องให้คนกรอกเสมอ",
+    en: "AI can suggest line items, but amounts are always entered by a person.",
+  },
+  "cost.add": { th: "เพิ่มรายการค่าใช้จ่าย", en: "Add cost item" },
+  "cost.none": { th: "ยังไม่มีรายการค่าใช้จ่าย", en: "No cost items yet." },
+  "cost.remove.title": { th: "ลบรายการค่าใช้จ่ายนี้?", en: "Remove this cost item?" },
+  "common.remove": { th: "ลบ", en: "Remove" },
+
+  // Contributors
+  "people.heading": { th: "ผู้ร่วมโครงการ", en: "Contributors" },
+  "people.oneContact": {
+    th: "ต้องมีผู้ติดต่อหลักหนึ่งคนพอดี",
+    en: "Exactly one contributor must be the primary contact.",
+  },
+  "people.fromProfile": { th: "ใช้ข้อมูลจากโปรไฟล์ของฉัน", en: "Use my profile" },
+  "people.alreadyListed": { th: "คุณอยู่ในรายชื่อแล้ว", en: "You're already listed" },
+  "people.add": { th: "เพิ่มผู้ร่วมโครงการ", en: "Add contributor" },
+  "people.none": { th: "ยังไม่มีผู้ร่วมโครงการ", en: "No contributors yet." },
+  "people.titleLabel": { th: "คำนำหน้า", en: "Title" },
+  "people.titlePlaceholder": { th: "ดร.", en: "Dr." },
+  "people.givenName": { th: "ชื่อ", en: "Given name" },
+  "people.familyName": { th: "นามสกุล", en: "Family name" },
+  "people.rolePlaceholder": { th: "เช่น หัวหน้าโครงการ", en: "e.g. Principal Investigator" },
+  "people.contactNeedsEmail": {
+    th: "ผู้ติดต่อหลักต้องมีอีเมล",
+    en: "The contact needs an email address.",
+  },
+  "people.validEmail": { th: "ใส่อีเมลให้ถูกรูปแบบ", en: "Enter a valid email address." },
+  "people.primaryContact": { th: "ผู้ติดต่อหลัก", en: "Primary contact" },
+  "people.remove.title": { th: "ลบผู้ร่วมโครงการคนนี้?", en: "Remove this contributor?" },
+  "people.selectContact": {
+    th: "เลือกผู้ร่วมโครงการหนึ่งคนเป็นผู้ติดต่อหลัก",
+    en: "Select one contributor as the primary contact.",
+  },
+  "people.onlyOneContact": {
+    th: "ผู้ติดต่อหลักมีได้แค่คนเดียว",
+    en: "Only one contributor can be the primary contact.",
+  },
+  "people.contactEmailWhy": {
+    th: "ผู้ติดต่อหลักต้องมีอีเมล กรรมการจะติดต่อคุณทางนี้ และอีเมลนี้จะเป็นอีเมลติดต่อของแผนตอนส่งออก",
+    en: "The primary contact needs an email. It's how your committee reaches you, and it's exported as the plan's contact address.",
+  },
+  "people.linkedAccount": { th: "บัญชีที่เชื่อมไว้", en: "Linked account" },
+  "people.noAccount": { th: "ไม่มีบัญชี", en: "No account" },
+  "people.unknownAccount": { th: "บัญชีที่ไม่รู้จัก", en: "Unknown account" },
+  "people.accountGone": {
+    th: "บัญชีนั้นไม่มีอยู่ในระบบแล้ว เลือกบัญชีอื่นหรือไม่เลือกก็ได้",
+    en: "That account no longer exists here. Choose another, or none.",
+  },
+  "people.linkTo": { th: "เชื่อมกับ {name} (อีเมลเดียวกัน)", en: "Link to {name} (same email)" },
+  "people.isAccount": {
+    th: "ผู้ร่วมโครงการคนนี้คือเจ้าของบัญชีนั้น",
+    en: "This contributor is the person with that account.",
+  },
+  "people.linkOptional": {
+    th: "ไม่บังคับ เชื่อมไว้ถ้าคนนี้มีบัญชีในระบบ",
+    en: "Optional. Link it when this person has an account here.",
+  },
 } satisfies Record<string, Text>;

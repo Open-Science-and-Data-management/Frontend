@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { dayString, fromDayString } from "@/utils/calendarDate";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,11 +43,11 @@ export const GeneralSection: React.FC = () => {
     <div className="space-y-6">
       <FormField
         name="title"
-        label="Title"
+        label={tr("field.title")}
         policy={dmpFieldPolicy.title}
         required
         provenance={provenance?.title}
-        onRegenerate={runRegenerate("title", "Title")}
+        onRegenerate={runRegenerate("title", tr("field.title"))}
         isRegenerating={regeneratingFields.title}
         suggestion={
           <InlineSuggestion
@@ -59,17 +60,17 @@ export const GeneralSection: React.FC = () => {
           id="title"
           value={draft.title ?? ""}
           onChange={(e) => setField("title", e.target.value)}
-          placeholder="e.g. Genomic Diversity Mapping of Urban Pollinator Populations"
+          placeholder={tr("general.titlePlaceholder")}
         />
       </FormField>
 
       <FormField
         name="description"
-        label="Description"
+        label={tr("field.description")}
         policy={dmpFieldPolicy.description}
         required
         provenance={provenance?.description}
-        onRegenerate={runRegenerate("description", "Description")}
+        onRegenerate={runRegenerate("description", tr("field.description"))}
         isRegenerating={regeneratingFields.description}
         suggestion={
           <InlineSuggestion
@@ -83,17 +84,17 @@ export const GeneralSection: React.FC = () => {
           rows={4}
           value={draft.description ?? ""}
           onChange={(e) => setField("description", e.target.value)}
-          placeholder="What is this project about, and why does it need a data management plan?"
+          placeholder={tr("general.descriptionPlaceholder")}
         />
       </FormField>
 
       <FormField
         name="language"
-        label="Language"
+        label={tr("field.language")}
         policy={dmpFieldPolicy.language}
         required
         provenance={provenance?.language}
-        hint="The language the plan itself is written in"
+        hint={tr("general.languageHint")}
       >
         <Select
           id="language"
@@ -102,7 +103,7 @@ export const GeneralSection: React.FC = () => {
           onChange={(e) => setField("language", e.target.value)}
         >
           <option value="" disabled>
-            Select…
+            {tr("general.select")}
           </option>
           {/* Keep an existing value selectable even if it has no display name */}
           {draft.language &&
@@ -119,14 +120,14 @@ export const GeneralSection: React.FC = () => {
 
       <FormField
         name="alternate_identifier"
-        label="Alternate identifier"
+        label={tr("field.alternate_identifier")}
         policy={dmpFieldPolicy.alternate_identifier}
       >
         <div className="flex gap-2">
           <Input
             id="alternate_identifier"
             className="flex-1"
-            placeholder="Identifier value"
+            placeholder={tr("general.identifierValue")}
             value={draft.alternate_identifier?.identifier ?? ""}
             onChange={(e) =>
               setField("alternate_identifier", {
@@ -136,7 +137,7 @@ export const GeneralSection: React.FC = () => {
             }
           />
           <Select
-            aria-label="Identifier type"
+            aria-label={tr("general.identifierType")}
             className="w-28"
             value={draft.alternate_identifier?.type ?? "doi"}
             onChange={(e) =>
@@ -158,10 +159,10 @@ export const GeneralSection: React.FC = () => {
       <div className="grid grid-cols-2 gap-4">
         <FormField
           name="begin_date"
-          label="Begin date"
+          label={tr("field.begin_date")}
           policy={dmpFieldPolicy.begin_date}
           required
-          lockedReason="The assistant can't change this; you can, and after approval it needs sign-off again."
+          lockedReason={tr("general.lockedDate")}
         >
           <Input
             id="begin_date"
@@ -175,10 +176,10 @@ export const GeneralSection: React.FC = () => {
 
         <FormField
           name="end_date"
-          label="End date"
+          label={tr("field.end_date")}
           policy={dmpFieldPolicy.end_date}
           required
-          lockedReason="The assistant can't change this; you can, and after approval it needs sign-off again."
+          lockedReason={tr("general.lockedDate")}
         >
           <Input
             id="end_date"
