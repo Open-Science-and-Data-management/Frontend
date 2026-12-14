@@ -1,54 +1,19 @@
 /**
- * Interface text in both languages. Every key carries Thai and English, and
- * `{name}` placeholders must match across the two (both are tested).
+ * Interface text in both languages, one file per part of the app under
+ * ./messages. Every key carries Thai and English, and `{name}` placeholders
+ * must match across the two (both are tested). Keys are unique across files
+ * (also tested).
  *
  * Thai drafts await review by a native speaker before release.
  */
-type Text = { th: string; en: string };
+import { dccMessages } from "./messages/dcc";
+import { shellMessages } from "./messages/shell";
+
+export const messageGroups = { shell: shellMessages, dcc: dccMessages } as const;
 
 export const messages = {
-  // Shell: navbar, sidebar, account menu
-  "meta.description": {
-    th: "เขียนแผนจัดการข้อมูลวิจัยด้วยความช่วยเหลือจาก AI โดยมีคนตรวจและอนุมัติ",
-    en: "AI-assisted Data Management Plan authoring, reviewed and approved by humans.",
-  },
-  "nav.home": { th: "หน้าแรก", en: "Home" },
-  "nav.expandSidebar": { th: "ขยายแถบเมนู", en: "Expand sidebar" },
-  "nav.collapseSidebar": { th: "ย่อแถบเมนู", en: "Collapse sidebar" },
-  "nav.openMenu": { th: "เปิดเมนู", en: "Open menu" },
-  "nav.closeMenu": { th: "ปิดเมนู", en: "Close menu" },
-  "nav.menu": { th: "เมนู", en: "Menu" },
-  "nav.workspaceNavigation": { th: "เมนูหลัก", en: "Workspace navigation" },
-  "nav.section.workspace": { th: "พื้นที่ทำงาน", en: "Workspace" },
-  "nav.section.general": { th: "ทั่วไป", en: "General" },
-  "nav.section.review": { th: "การพิจารณา", en: "Review" },
-  "nav.section.admin": { th: "ผู้ดูแลระบบ", en: "Admin" },
-  "nav.dashboard": { th: "แดชบอร์ด", en: "Dashboard" },
-  "nav.myTasks": { th: "งานของฉัน", en: "My Tasks" },
-  "nav.notifications": { th: "การแจ้งเตือน", en: "Notifications" },
-  "nav.myDmps": { th: "DMP ของฉัน", en: "My DMPs" },
-  "nav.projects": { th: "โครงการ", en: "Projects" },
-  "nav.settings": { th: "ตั้งค่า", en: "Settings" },
-  "nav.help": { th: "คู่มือการใช้งาน", en: "Help & Guide" },
-  "nav.reviewQueue": { th: "คิวพิจารณา", en: "Review queue" },
-  "nav.badge.unread": { th: "ยังไม่อ่าน {count} รายการ", en: "{count} unread" },
-  "nav.badge.waiting": { th: "รอพิจารณา {count} รายการ", en: "{count} waiting" },
-  "nav.account": { th: "บัญชี: {name}, {role}", en: "Account: {name}, {role}" },
-  "nav.profileSettings": { th: "โปรไฟล์และการตั้งค่า", en: "Profile & settings" },
-  "nav.signOut": { th: "ออกจากระบบ", en: "Sign out" },
-  "nav.toggleTheme": { th: "สลับโหมดสว่าง/มืด", en: "Toggle theme" },
-  "nav.language": { th: "เปลี่ยนภาษา", en: "Change language" },
-
-  // People and accounts
-  "role.researcher": { th: "นักวิจัย", en: "Researcher" },
-  "role.committee": { th: "กรรมการ", en: "Committee" },
-  "role.chief": { th: "ประธานกรรมการ", en: "Chief" },
-  "role.admin": { th: "ผู้ดูแลระบบ", en: "Admin" },
-  "accountType.institutional": {
-    th: "นักวิจัยในสังกัดสถาบัน",
-    en: "Institutional researcher",
-  },
-  "accountType.citizen": { th: "นักวิจัยภาคประชาชน", en: "Citizen researcher" },
-} satisfies Record<string, Text>;
+  ...shellMessages,
+  ...dccMessages,
+};
 
 export type MessageKey = keyof typeof messages;

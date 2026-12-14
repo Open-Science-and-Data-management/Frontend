@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/ui/confirm-provider";
 import { draftMatch, itemStatus } from "@/config/dcc/progress";
 import { optionsFor } from "@/config/dcc/options";
 import { t, type DccItem } from "@/config/dcc/types";
+import { translate as tr } from "@/i18n";
 import type { WritePlan } from "@/config/dcc/writes";
 import { useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
@@ -17,20 +18,22 @@ import { stillSet } from "./stillSet";
 type Obj = Record<string, unknown>;
 
 const formatValue = (v: unknown): string => {
-  if (v == null || v === "") return "ว่าง";
-  if (typeof v === "boolean") return v ? "ใช่" : "ไม่ใช่";
+  if (v == null || v === "") return tr("dcc.value.empty");
+  if (typeof v === "boolean") return v ? tr("dcc.value.yes") : tr("dcc.value.no");
   if (v instanceof Date) return v.toISOString().slice(0, 10);
-  if (Array.isArray(v)) return v.length === 0 ? "ว่าง" : v.map(formatValue).join(", ");
+  if (Array.isArray(v))
+    return v.length === 0 ? tr("dcc.value.empty") : v.map(formatValue).join(", ");
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 };
 
-const CONFIRM_FIELDS: Record<string, { label: string; section: string }> = {
-  title: { label: "ชื่อแผน", section: "general" },
-  contributor: { label: "ผู้ร่วมโครงการ", section: "people" },
-  begin_date: { label: "วันเริ่มต้น", section: "general" },
-  end_date: { label: "วันสิ้นสุด", section: "general" },
-  description: { label: "คำอธิบายโครงการ", section: "general" },
+/** Where each confirm field is edited; its label comes from fieldLabel. */
+const CONFIRM_SECTIONS: Record<string, string> = {
+  title: "general",
+  contributor: "people",
+  begin_date: "general",
+  end_date: "general",
+  description: "general",
 };
 
 const contributorNames = (v: unknown): string =>
@@ -44,27 +47,30 @@ export const useConfirmWrite = () => {
   return async (plan: WritePlan): Promise<boolean> => {
     const lines = plan.conflicts.map((c, i) => (
       <p key={i}>
-        {`${fieldLabel(c.write.field)}: แผนร่างตั้งไว้เป็น ${formatValue(c.from)} จะเปลี่ยนเป็น ${formatValue(c.to)}`}
+        {tr("dcc.confirm.line", {
+          field: fieldLabel(c.write.field),
+          from: formatValue(c.from),
+          to: formatValue(c.to),
+        })}
       </p>
     ));
     const major =
       plan.majorTrigger && useDmpStore.getState().activeVersion() !== undefined;
     return confirm({
-      title: "เปลี่ยนค่าในแผนร่าง?",
+      title: tr("dcc.confirm.title"),
       description: (
         <div className="space-y-1">
           {lines}
-          {major && <p>การเปลี่ยนช่องนี้ต้องส่งแก้ไขแบบ major</p>}
+          {major && <p>{tr("dcc.confirm.major")}</p>}
         </div>
       ),
-      confirmLabel: "เปลี่ยน",
-      cancelLabel: "ยกเลิก",
+      confirmLabel: tr("dcc.confirm.change"),
+      cancelLabel: tr("dcc.confirm.cancel"),
       variant: "default",
     });
   };
 };
 
-const SAVE_ERROR ="บันทึกคำตอบไม่สำเร็จ ลองอีกครั้ง";
 
 interface DccItemCardProps {
   item: DccItem;
@@ -119,9 +125,9 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
     setError(null);
     try {
       const result = await fn();
-      if (result === "error") setError(SAVE_ERROR);
+      if (result === "error") setError(tr("dcc.saveError"));
     } catch {
-      setError(SAVE_ERROR);
+      setError(tr("dcc.saveError"));
     } finally {
       setBusy(false);
     }
@@ -167,20 +173,23 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
           <span className="mr-2 text-muted-foreground">{item.id}</span>
           {t(item.prompt)}
         </h3>
-        {status === "answered" && <Chip variant="ok">ตอบแล้ว</Chip>}
-        {status === "skipped" && <Chip variant="neutral">ข้ามไปก่อน</Chip>}
+        {status === "answered" && <Chip variant="ok">{tr("dcc.status.answered")}</Chip>}
+        {status === "skipped" && <Chip variant="neutral">{tr("dcc.status.skipped")}</Chip>}
       </div>
       {item.hint && <p className="text-sm text-muted-foreground">{t(item.hint)}</p>}
       {aiSuggestion?.quote && (
         <p className="text-sm text-muted-foreground">
-          อ้างจาก proposal: &ldquo;{aiSuggestion.quote}&rdquo;
+          {tr("dcc.quote", { quote: aiSuggestion.quote })}
         </p>
       )}
 
       {item.kind === "confirm" && (
         <div className="space-y-2">
           {(item.confirmFields ?? []).map((field) => {
-            const meta = CONFIRM_FIELDS[field] ?? { label: field, section: "general" };
+            const meta = {
+              label: fieldLabel(field),
+              section: CONFIRM_SECTIONS[field] ?? "general",
+            };
             const value =
               field === "contributor"
                 ? contributorNames(draft[field])
@@ -192,7 +201,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
               >
                 <div className="min-w-0">
                   <div className="text-xs text-muted-foreground">{meta.label}</div>
-                  <div className="break-words">{value || "ว่าง"}</div>
+                  <div className="break-words">{value || tr("dcc.value.empty")}</div>
                 </div>
                 <Button
                   type="button"
@@ -201,7 +210,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                   disabled={disabled}
                   onClick={() => edit(meta.section, field)}
                 >
-                  แก้
+                  {tr("dcc.edit")}
                 </Button>
               </div>
             );
@@ -212,7 +221,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
             disabled={disabled || busy}
             onClick={() => run(() => confirmItem(item.id))}
           >
-            ถูกต้อง
+            {tr("dcc.confirmItem")}
           </Button>
         </div>
       )}
@@ -224,8 +233,8 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
               <div role="radiogroup" className="flex flex-wrap gap-4">
                 {(
                   [
-                    ["all", "ใช้กับทุกชุดข้อมูล"],
-                    ["some", "เลือกชุดข้อมูล"],
+                    ["all", tr("dcc.scope.all")],
+                    ["some", tr("dcc.scope.some")],
                   ] as const
                 ).map(([value, label]) => (
                   <label key={value} className="flex items-center gap-2">
@@ -261,7 +270,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                     );
                   })}
                   {!choosable && (
-                    <p className="text-sm text-destructive">เลือกอย่างน้อย 1 ชุดข้อมูล</p>
+                    <p className="text-sm text-destructive">{tr("dcc.scope.pickOne")}</p>
                   )}
                 </div>
               )}
@@ -281,9 +290,9 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                 selected={selected.includes(option.id)}
                 badge={
                   aiPick === option.id
-                    ? `AI แนะนำ ${t(option.label)}`
+                    ? tr("dcc.badge.ai", { label: t(option.label) })
                     : matched?.id === option.id
-                      ? `แผนร่างตรงกับ ${t(option.label)}`
+                      ? tr("dcc.badge.draft", { label: t(option.label) })
                       : undefined
                 }
                 disabled={disabled || busy || !choosable}
@@ -300,7 +309,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
               disabled={disabled || busy}
               onClick={() => setOtherOpen((v) => !v)}
             >
-              อื่น ๆ (พิมพ์เอง)
+              {tr("dcc.other")}
             </Button>
             <Button
               type="button"
@@ -309,7 +318,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
               disabled={disabled || busy}
               onClick={() => run(() => skip(item.id))}
             >
-              ยังไม่แน่ใจ ข้ามไปก่อน
+              {tr("dcc.skip")}
             </Button>
             {answer && (
               <Button
@@ -319,7 +328,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                 disabled={disabled || busy}
                 onClick={() => run(() => clear(item.id))}
               >
-                ล้างคำตอบ
+                {tr("dcc.clear")}
               </Button>
             )}
           </div>
@@ -327,7 +336,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
           {(otherOpen || answer?.other_text) && (
             <div className="space-y-2">
               <Textarea
-                aria-label="อื่น ๆ (พิมพ์เอง)"
+                aria-label={tr("dcc.other")}
                 value={otherText}
                 maxLength={2000}
                 disabled={disabled}
@@ -339,7 +348,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                 disabled={disabled || busy || otherText.trim() === ""}
                 onClick={() => run(() => answerOther(item.id, otherText.trim()))}
               >
-                บันทึก
+                {tr("dcc.save")}
               </Button>
             </div>
           )}
@@ -350,7 +359,10 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
               className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
             >
               <span>
-                แผนร่างยังตั้งไว้เป็น {fieldLabel(line.field)}: {formatValue(line.value)}
+                {tr("dcc.stillSet", {
+                  field: fieldLabel(line.field),
+                  value: formatValue(line.value),
+                })}
               </span>
               <Button
                 type="button"
@@ -360,7 +372,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                 disabled={disabled}
                 onClick={() => edit(line.section, line.fieldId)}
               >
-                แก้
+                {tr("dcc.edit")}
               </Button>
             </div>
           ))}
@@ -373,7 +385,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
               disabled={disabled}
               onClick={() => edit("people")}
             >
-              ไปเพิ่มค่าใช้จ่าย
+              {tr("dcc.addCosts")}
             </Button>
           )}
 
@@ -381,8 +393,8 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <span>
                 {answer?.status === "answered" && selected.length > 0
-                  ? "บันทึกคำตอบแล้ว แต่แผนยังไม่มีชุดข้อมูล ค่าจึงยังไม่ถูกเขียนลงแผน"
-                  : "แผนยังไม่มีชุดข้อมูล คำตอบข้อนี้จะบันทึกไว้แต่ยังไม่เขียนลงแผน"}
+                  ? tr("dcc.noDatasets.saved")
+                  : tr("dcc.noDatasets.hint")}
               </span>
               <Button
                 type="button"
@@ -392,7 +404,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
                 disabled={disabled}
                 onClick={() => edit("dataset")}
               >
-                เพิ่มชุดข้อมูลในหน้าแก้ไข
+                {tr("dcc.addDataset")}
               </Button>
             </div>
           )}

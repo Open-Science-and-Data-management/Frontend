@@ -1,3 +1,4 @@
+import { translate as tr } from "@/i18n";
 /**
  * The line shown under one AI button: its token cost, and when the button is
  * off, why. The first applicable reason wins.
@@ -15,16 +16,18 @@ export const aiButtonHint = (input: {
   editable?: boolean;
 }): { text: string; warn: boolean } => {
   if (input.editable === false)
-    return { text: "แผนนี้รอการพิจารณาอยู่ จึงใช้ปุ่มนี้ไม่ได้", warn: true };
+    return { text: tr("dcc.hint.pending"), warn: true };
   if (input.needsAnswers && !input.hasAnswers)
-    return { text: "ตอบอย่างน้อย 1 ข้อก่อน AI จึงจะมีข้อมูลให้ใช้", warn: true };
+    return { text: tr("dcc.hint.needAnswers"), warn: true };
   if (input.noTargets)
-    return { text: "ไม่มีช่องคำอธิบายที่ AI ปรับได้ในแผนนี้", warn: true };
-  const cost = `${input.cost.toLocaleString()} โทเค็น${input.floor ? "ขึ้นไป" : ""}`;
+    return { text: tr("dcc.hint.noTargets"), warn: true };
+  const cost = tr(input.floor ? "dcc.hint.tokensFloor" : "dcc.hint.tokens", {
+    cost: input.cost.toLocaleString(),
+  });
   if (!input.hasTokens)
     return {
-      text: `โทเค็นไม่พอ (ปุ่มนี้ใช้ประมาณ ${cost}) แต่ยังแก้แผนเองได้`,
+      text: tr("dcc.hint.noTokens", { cost }),
       warn: true,
     };
-  return { text: `ปุ่มนี้ใช้ประมาณ ${cost}`, warn: false };
+  return { text: tr("dcc.hint.cost", { cost }), warn: false };
 };

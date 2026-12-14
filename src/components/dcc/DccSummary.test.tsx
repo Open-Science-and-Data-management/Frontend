@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { DCC_CHECKLIST } from "@/config/dcc";
 import { t, type DccAnswer } from "@/config/dcc/types";
 import { useDccStore } from "@/store/dccStore";
+import { useLocaleStore } from "@/i18n";
 import { DccSummaryView } from "./DccSummary";
 
 const choiceItem = DCC_CHECKLIST.find((i) => i.kind === "choice" && i.options?.length)!;
@@ -48,7 +49,17 @@ const seed = (mode: "server" | "local", answers: Record<string, DccAnswer>) =>
   });
 
 describe("DccSummary", () => {
-  beforeEach(() => seed("local", {}));
+  beforeEach(() => {
+    // These checks read the English copy; one test below covers Thai.
+    useLocaleStore.setState({ locale: "en" });
+    seed("local", {});
+  });
+
+  it("speaks Thai when Thai is chosen", () => {
+    useLocaleStore.setState({ locale: "th" });
+    expect(html("rail")).toContain("DCC Checklist: ตอบแล้ว 0/33");
+    expect(html("rail")).toContain("เปิด Checklist");
+  });
 
   it("rail variant shows the count and link", () => {
     seed("local", { [choiceItem.id]: answer({}) });
@@ -112,6 +123,7 @@ describe("DccSummary", () => {
   });
 
   it("names an AI-suggested option by its label", () => {
+    useLocaleStore.setState({ locale: "th" });
     seed("server", { "3.1": answer({ item_id: "3.1", option_ids: ["ai-1"] }) });
     useDccStore.setState({
       suggestions: {

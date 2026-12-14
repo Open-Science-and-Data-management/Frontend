@@ -3,6 +3,7 @@ import { cn } from "@/utils/cn";
 import { DCC_CHECKLIST, DCC_SECTIONS } from "@/config/dcc";
 import { itemStatus, sectionStatus } from "@/config/dcc/progress";
 import { t, type DccAnswer } from "@/config/dcc/types";
+import { translate as tr, type MessageKey } from "@/i18n";
 
 interface DccSectionTabsProps {
   active: number;
@@ -12,11 +13,11 @@ interface DccSectionTabsProps {
 }
 
 const MARK = { done: "✓", partial: "◐", empty: "○" } as const;
-const STATE_LABEL = {
-  done: "ตอบครบแล้ว",
-  partial: "ตอบบางข้อ",
-  empty: "ยังไม่ได้ตอบ",
-} as const;
+const STATE_LABEL: Record<"done" | "partial" | "empty", MessageKey> = {
+  done: "dcc.section.done",
+  partial: "dcc.section.partial",
+  empty: "dcc.section.empty",
+};
 
 /** Items in a section that are answered or skipped, out of all its items. */
 const sectionProgress = (answers: Record<string, DccAnswer>, section: number) => {
@@ -38,7 +39,7 @@ export const DccSectionTabs: React.FC<DccSectionTabsProps> = ({
 }) => (
   <div
     role="tablist"
-    aria-label="หมวดของ DCC Checklist"
+    aria-label={tr("dcc.sections")}
     className={cn(
       "-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0",
       className,
@@ -67,7 +68,7 @@ export const DccSectionTabs: React.FC<DccSectionTabsProps> = ({
           >
             {MARK[status]}
           </span>
-          <span className="sr-only">{STATE_LABEL[status]}</span>
+          <span className="sr-only">{tr(STATE_LABEL[status])}</span>
           <span className="lg:flex-1">
             {section}. {t(title)}
           </span>

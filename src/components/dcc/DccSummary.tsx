@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { DCC_CHECKLIST, DCC_SECTIONS } from "@/config/dcc";
@@ -83,13 +84,16 @@ export const DccSummaryView: React.FC<ViewProps> = ({
     return (
       <div className="space-y-1 rounded-lg border bg-card p-4 text-sm">
         <p className="font-medium">
-          DCC checklist: {ready ? answeredCount(mine) : "…"}/{DCC_CHECKLIST.length} answered
+          {tr("dccSummary.count", {
+            count: ready ? answeredCount(mine) : "…",
+            total: DCC_CHECKLIST.length,
+          })}
         </p>
         <Link
           to="/dmp/dcc"
           className="text-xs text-primary underline-offset-2 hover:underline"
         >
-          Open checklist
+          {tr("dccSummary.open")}
         </Link>
       </div>
     );
@@ -98,10 +102,10 @@ export const DccSummaryView: React.FC<ViewProps> = ({
   if (loaded && status === "error") {
     return (
       <section className="space-y-2 rounded-lg border border-destructive/40 bg-card p-4">
-        <h2 className="text-sm font-semibold">DCC checklist</h2>
-        <p className="text-xs">Couldn&apos;t load the checklist.</p>
+        <h2 className="text-sm font-semibold">{tr("dccSummary.heading")}</h2>
+        <p className="text-xs">{tr("dccSummary.loadFailed")}</p>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Try again
+          {tr("dccSummary.retry")}
         </Button>
       </section>
     );
@@ -110,8 +114,8 @@ export const DccSummaryView: React.FC<ViewProps> = ({
   if (!ready) {
     return (
       <section className="space-y-2 rounded-lg border bg-card p-4">
-        <h2 className="text-sm font-semibold">DCC checklist</h2>
-        <p className="text-xs text-muted-foreground">Loading…</p>
+        <h2 className="text-sm font-semibold">{tr("dccSummary.heading")}</h2>
+        <p className="text-xs text-muted-foreground">{tr("dccSummary.loading")}</p>
       </section>
     );
   }
@@ -119,9 +123,9 @@ export const DccSummaryView: React.FC<ViewProps> = ({
   if (mode !== "server") {
     return (
       <section className="space-y-2 rounded-lg border bg-card p-4">
-        <h2 className="text-sm font-semibold">DCC checklist</h2>
+        <h2 className="text-sm font-semibold">{tr("dccSummary.heading")}</h2>
         <p className="text-xs text-muted-foreground">
-          The researcher&apos;s checklist answers aren&apos;t on the server yet.
+          {tr("dccSummary.notOnServer")}
         </p>
       </section>
     );
@@ -129,7 +133,7 @@ export const DccSummaryView: React.FC<ViewProps> = ({
 
   return (
     <section className="space-y-3 rounded-lg border bg-card p-4">
-      <h2 className="text-sm font-semibold">DCC checklist</h2>
+      <h2 className="text-sm font-semibold">{tr("dccSummary.heading")}</h2>
       {DCC_SECTIONS.map(({ section, title }) => {
         const items = DCC_CHECKLIST.filter((i) => i.section === section);
         const given = items.filter((i) => mine[i.id]);
@@ -139,7 +143,7 @@ export const DccSummaryView: React.FC<ViewProps> = ({
             <h3 className="text-xs font-semibold">{t(title)}</h3>
             {sectionStatus(mine, section) === "empty" ? (
               <p className="text-xs text-muted-foreground">
-                {unanswered} not answered
+                {tr("dccSummary.notAnswered", { count: unanswered })}
               </p>
             ) : (
               <ul className="space-y-1 text-xs">
@@ -152,7 +156,7 @@ export const DccSummaryView: React.FC<ViewProps> = ({
                       </span>
                       <br />
                       {a.status === "skipped" ? (
-                        <em>Skipped</em>
+                        <em>{tr("dccSummary.skipped")}</em>
                       ) : (
                         <span>{chosenText(a, suggestions)}</span>
                       )}
@@ -161,7 +165,7 @@ export const DccSummaryView: React.FC<ViewProps> = ({
                 })}
                 {unanswered > 0 && (
                   <li className="text-muted-foreground">
-                    {unanswered} not answered
+                    {tr("dccSummary.notAnswered", { count: unanswered })}
                   </li>
                 )}
               </ul>

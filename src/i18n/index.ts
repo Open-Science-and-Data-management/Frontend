@@ -5,6 +5,7 @@ import { storageKey } from "@/store/persist";
 import { messages, type MessageKey } from "./messages";
 
 export type { MessageKey } from "./messages";
+export { messages } from "./messages";
 
 export type Locale = "th" | "en";
 

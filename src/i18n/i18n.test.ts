@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { messages } from "./messages";
+import { messageGroups, messages } from "./messages";
 import {
   DEFAULT_LOCALE,
   LOCALE_STORAGE_KEY,
@@ -49,6 +49,17 @@ describe("translate", () => {
 });
 
 describe("every message", () => {
+  it("has a key no other part of the app uses", () => {
+    const seen = new Map<string, string>();
+    const clashes: string[] = [];
+    for (const [group, table] of Object.entries(messageGroups))
+      for (const key of Object.keys(table)) {
+        if (seen.has(key)) clashes.push(`${key} (${seen.get(key)}, ${group})`);
+        seen.set(key, group);
+      }
+    expect(clashes).toEqual([]);
+  });
+
   it("has both a Thai and an English text", () => {
     const empty = Object.entries(messages)
       .filter(([, m]) => !m.th.trim() || !m.en.trim())

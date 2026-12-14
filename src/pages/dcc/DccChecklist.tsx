@@ -15,6 +15,7 @@ import { DccItemCard, useConfirmWrite } from "@/components/dcc/DccItemCard";
 import { DccSectionTabs } from "@/components/dcc/DccSectionTabs";
 import { DCC_CHECKLIST, DCC_SECTIONS } from "@/config/dcc";
 import { t } from "@/config/dcc/types";
+import { translate as tr } from "@/i18n";
 import { answeredCount } from "@/config/dcc/progress";
 import { aiButtonHint } from "@/config/dcc/aiHint";
 import { answersToDirection } from "@/config/dcc/direction";
@@ -159,8 +160,8 @@ export const DccChecklist: React.FC = () => {
       if (result && mounted.current) {
         setNote(
           result.proposals > 0
-            ? `AI เสนอการแก้ ${result.proposals} รายการ ดูและกดรับได้ในหน้าแก้ไข`
-            : "AI ไม่พบจุดที่ต้องปรับตามคำตอบเหล่านี้",
+            ? tr("dcc.ai.proposed", { count: result.proposals })
+            : tr("dcc.ai.nothingToAdjust"),
         );
       }
     } finally {
@@ -180,7 +181,7 @@ export const DccChecklist: React.FC = () => {
         replace: currentDmpId,
       });
       if (opened && !(await useDccStore.getState().reapplyAll(confirmWrite))) {
-        setNote("มีบางคำตอบที่ยังไม่ได้เขียนลงแผนร่างใหม่ เพราะคุณยกเลิกการเปลี่ยนค่า");
+        setNote(tr("dcc.ai.notReapplied"));
       }
     } catch (err) {
       reportAiError(err, { what: "redraft the plan", retry: () => void redraft() });
@@ -198,7 +199,7 @@ export const DccChecklist: React.FC = () => {
       const list = await dccApi.suggest(currentDmpId, controller.signal);
       if (controller.signal.aborted || useDccStore.getState().dmpId !== currentDmpId) return;
       useDccStore.getState().setSuggestions(list);
-      if (list.length === 0) setNote("AI ยังไม่มีตัวเลือกแนะนำสำหรับแผนนี้");
+      if (list.length === 0) setNote(tr("dcc.ai.noSuggestions"));
     } catch (err) {
       if (!controller.signal.aborted) {
         reportAiError(err, {
@@ -229,16 +230,16 @@ export const DccChecklist: React.FC = () => {
   return (
     <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-20 space-y-4 pb-10">
       <Helmet>
-        <title>เช็คตาม DCC Checklist v4</title>
+        <title>{tr("dcc.title")}</title>
       </Helmet>
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-2xl font-semibold">เช็คตาม DCC Checklist v4</h1>
+          <h1 className="text-2xl font-semibold">{tr("dcc.title")}</h1>
           <span className="text-sm text-muted-foreground">
-            ตอบแล้ว {count}/{total}
+            {tr("dcc.answeredCount", { count, total })}
           </span>
         </div>
-        <ProgressBar value={count} max={total} label="ความคืบหน้า DCC Checklist" />
+        <ProgressBar value={count} max={total} label={tr("dcc.progress")} />
       </div>
 
       {(mode === "local" || mode === "memory") && (
@@ -248,8 +249,8 @@ export const DccChecklist: React.FC = () => {
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            คำตอบเก็บไว้ในเครื่องนี้เท่านั้น จะไม่ตามไปเครื่องอื่น และกรรมการยังไม่เห็น
-            {mode === "memory" && " และจะหายเมื่อปิดหน้า"}
+            {tr("dcc.localOnly")}
+            {mode === "memory" && tr("dcc.memoryOnly")}
           </span>
         </div>
       )}
@@ -259,19 +260,19 @@ export const DccChecklist: React.FC = () => {
           role="status"
           className="rounded-md border bg-muted p-3 text-sm"
         >
-          แผนนี้รอการพิจารณาอยู่ แก้คำตอบไม่ได้จนกว่าจะมีคำตัดสิน
+          {tr("dcc.pendingPlan")}
         </div>
       )}
 
       {loadStatus === "error" ? (
         <div role="alert" className="space-y-2 rounded-md border p-4 text-sm">
-          <p>โหลดคำตอบไม่สำเร็จ</p>
+          <p>{tr("dcc.loadFailed")}</p>
           <Button size="sm" onClick={() => void load(currentDmpId)}>
-            ลองอีกครั้ง
+            {tr("dcc.retry")}
           </Button>
         </div>
       ) : loadStatus !== "ready" ? (
-        <p className="text-sm text-muted-foreground">กำลังโหลด...</p>
+        <p className="text-sm text-muted-foreground">{tr("dcc.loading")}</p>
       ) : (
         <div className="lg:grid lg:grid-cols-[15rem_1fr] lg:gap-6">
           <DccSectionTabs
@@ -291,25 +292,25 @@ export const DccChecklist: React.FC = () => {
 
             {/* Moving through the checklist is the page's main action. */}
             <nav
-              aria-label="เลื่อนไปหมวดอื่น"
+              aria-label={tr("dcc.sectionNav")}
               className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
             >
               {previous ? (
                 <Button variant="outline" onClick={() => openSection(previous.section)}>
                   <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
-                  หมวดก่อน
+                  {tr("dcc.previousSection")}
                 </Button>
               ) : (
                 <span />
               )}
               {next ? (
                 <Button onClick={() => openSection(next.section)}>
-                  หมวดถัดไป: {next.section}. {t(next.title)}
+                  {tr("dcc.nextSection", { section: next.section, title: t(next.title) })}
                   <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
                 </Button>
               ) : (
                 <Button onClick={goToEditor}>
-                  เสร็จแล้ว ไปหน้าแก้ไข
+                  {tr("dcc.finish")}
                   <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
@@ -323,14 +324,14 @@ export const DccChecklist: React.FC = () => {
 
             {/* Secondary tools: smaller, out of the way of the next step. */}
             <section
-              aria-label="เครื่องมือ"
+              aria-label={tr("dcc.tools")}
               className="space-y-2 rounded-md border bg-muted/40 p-3"
             >
-              <p className="text-xs font-medium text-muted-foreground">เครื่องมือ</p>
+              <p className="text-xs font-medium text-muted-foreground">{tr("dcc.tools")}</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {mode === "server" && (
                   <AiTool
-                    label="ขอตัวเลือกจาก AI"
+                    label={tr("dcc.ai.suggest")}
                     hint={suggestHint}
                     disabled={!editable || !idle || !hasTokensFor(suggestCost)}
                     loading={busy === "suggest"}
@@ -339,7 +340,7 @@ export const DccChecklist: React.FC = () => {
                 )}
                 {coverage === "low" && fresh && fileId && (
                   <AiTool
-                    label="ให้ AI ร่างใหม่ทั้งแผนด้วยคำตอบเหล่านี้"
+                    label={tr("dcc.ai.redraft")}
                     hint={redraftHint}
                     disabled={!editable || !idle || direction === "" || !hasTokensFor(redraftCost)}
                     loading={busy === "redraft"}
@@ -347,7 +348,7 @@ export const DccChecklist: React.FC = () => {
                   />
                 )}
                 <AiTool
-                  label="ให้ AI ปรับคำอธิบายตามคำตอบ"
+                  label={tr("dcc.ai.adjust")}
                   hint={adjustHint}
                   disabled={
                     !editable ||
@@ -367,7 +368,7 @@ export const DccChecklist: React.FC = () => {
                     onClick={goToEditor}
                   >
                     <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    ไปหน้าแก้ไข
+                    {tr("dcc.goToEditor")}
                   </Button>
                 </div>
               </div>

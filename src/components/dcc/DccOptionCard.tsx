@@ -3,19 +3,13 @@ import { Check } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { Chip } from "@/components/ui/chip";
 import { t, type DccOption } from "@/config/dcc/types";
+import { messages, translate as tr, type MessageKey } from "@/i18n";
 
-/** Short Thai names for the fields the registry writes to. */
-const FIELD_LABELS: Record<string, string> = {
-  access: "ระดับการเข้าถึง",
-  "distribution.license": "สัญญาอนุญาต",
-  personal_data_plan: "แผนจัดการข้อมูลส่วนบุคคล",
-  "preservation.statement": "ข้อความการเก็บรักษา",
-  "preservation.repository": "คลังข้อมูล",
-  "preservation.duration": "ระยะเวลาเก็บรักษา",
-  ethical_issues_exist: "มีประเด็นจริยธรรม",
+/** Short names for the plan fields the checklist shows or writes to. */
+export const fieldLabel = (field: string): string => {
+  const key = `dcc.field.${field}`;
+  return key in messages ? tr(key as MessageKey) : field;
 };
-
-export const fieldLabel = (field: string): string => FIELD_LABELS[field] ?? field;
 
 interface DccOptionCardProps {
   option: DccOption;
@@ -88,7 +82,7 @@ export const DccOptionCard: React.FC<DccOptionCardProps> = ({
           </div>
           {targets.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              → เขียนลง: {targets.join(", ")}
+              {tr("dcc.writesTo", { targets: targets.join(", ") })}
             </p>
           )}
         </div>
