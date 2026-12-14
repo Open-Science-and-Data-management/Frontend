@@ -298,7 +298,7 @@ export const section4: DccItem[] = [
           { th: "ผสมกับข้อมูลอื่นได้ง่ายที่สุด", en: "Easiest to combine with other data" },
         ],
         cons: [
-          { th: "ไม่มีข้อบังคับให้ให้เครดิต (แต่ยังมีธรรมเนียมการอ้างอิง)", en: "No legal duty to credit, though citing is still the norm" },
+          { th: "ไม่มีข้อบังคับเรื่องการให้เครดิต (แต่ยังมีธรรมเนียมการอ้างอิง)", en: "No legal duty to credit, though citing is still the norm" },
           { th: "สละสิทธิ์แล้วเรียกคืนไม่ได้", en: "The waiver cannot be taken back" },
         ],
         writes: [{ target: "dataset", field: "distribution.license", value: CC0 }],

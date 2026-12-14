@@ -9,6 +9,15 @@ describe("aiButtonHint", () => {
     });
   });
 
+  it("says the cost is a floor when it is one", () => {
+    expect(aiButtonHint({ cost: 1200, hasTokens: true, floor: true }).text).toBe(
+      "ปุ่มนี้ใช้ประมาณ 1,200 โทเค็นขึ้นไป",
+    );
+    expect(aiButtonHint({ cost: 500, hasTokens: false, floor: true }).text).toContain(
+      "500 โทเค็นขึ้นไป)",
+    );
+  });
+
   it("says why when there are no answers", () => {
     const h = aiButtonHint({ cost: 90, hasTokens: true, needsAnswers: true, hasAnswers: false });
     expect(h.warn).toBe(true);

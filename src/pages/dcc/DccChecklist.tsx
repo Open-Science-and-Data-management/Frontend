@@ -35,6 +35,7 @@ export const DccChecklist: React.FC = () => {
   const loadStatus = useDccStore((s) => s.status);
   const mode = useDccStore((s) => s.mode);
   const answers = useDccStore((s) => s.answers);
+  const suggestions = useDccStore((s) => s.suggestions);
   const coverage = useDmpStore((s) => s.coverage);
   // Re-render when the draft changes so the adjustable fields stay current.
   useDmpStore((s) => s.draft);
@@ -77,7 +78,8 @@ export const DccChecklist: React.FC = () => {
   const total = DCC_CHECKLIST.length;
   const items = DCC_CHECKLIST.filter((i) => i.section === section);
 
-  const direction = answersToDirection(answers);
+  // AI suggestions only count in server mode, as on the cards.
+  const direction = answersToDirection(answers, mode === "server" ? suggestions : {});
   const adjustTargets = useDmpStore
     .getState()
     .eligibleBatchTargets()
@@ -89,11 +91,13 @@ export const DccChecklist: React.FC = () => {
   const hasAnswers = direction !== "";
   const suggestHint = aiButtonHint({
     cost: suggestCost,
+    floor: true,
     hasTokens: hasTokensFor(suggestCost),
     editable,
   });
   const redraftHint = aiButtonHint({
     cost: redraftCost,
+    floor: true,
     hasTokens: hasTokensFor(redraftCost),
     needsAnswers: true,
     hasAnswers,

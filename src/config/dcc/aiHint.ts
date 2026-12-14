@@ -5,6 +5,8 @@
 export const aiButtonHint = (input: {
   cost: number;
   hasTokens: boolean;
+  /** The cost is a lower bound: the real call can use more. */
+  floor?: boolean;
   /** Needs at least one answer to work from. */
   needsAnswers?: boolean;
   hasAnswers?: boolean;
@@ -18,13 +20,11 @@ export const aiButtonHint = (input: {
     return { text: "ตอบอย่างน้อย 1 ข้อก่อน AI จึงจะมีข้อมูลให้ใช้", warn: true };
   if (input.noTargets)
     return { text: "ไม่มีช่องคำอธิบายที่ AI ปรับได้ในแผนนี้", warn: true };
+  const cost = `${input.cost.toLocaleString()} โทเค็น${input.floor ? "ขึ้นไป" : ""}`;
   if (!input.hasTokens)
     return {
-      text: `โทเค็นไม่พอ (ปุ่มนี้ใช้ประมาณ ${input.cost.toLocaleString()} โทเค็น) แต่ยังแก้แผนเองได้`,
+      text: `โทเค็นไม่พอ (ปุ่มนี้ใช้ประมาณ ${cost}) แต่ยังแก้แผนเองได้`,
       warn: true,
     };
-  return {
-    text: `ปุ่มนี้ใช้ประมาณ ${input.cost.toLocaleString()} โทเค็น`,
-    warn: false,
-  };
+  return { text: `ปุ่มนี้ใช้ประมาณ ${cost}`, warn: false };
 };
