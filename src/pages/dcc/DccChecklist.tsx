@@ -1,12 +1,20 @@
 import React from "react";
 import { Helmet } from "react-helmet-async";
 import { Navigate, useNavigate } from "react-router-dom";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Sparkles,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { DccItemCard, useConfirmWrite } from "@/components/dcc/DccItemCard";
 import { DccSectionTabs } from "@/components/dcc/DccSectionTabs";
-import { DCC_CHECKLIST } from "@/config/dcc";
+import { DCC_CHECKLIST, DCC_SECTIONS } from "@/config/dcc";
+import { t } from "@/config/dcc/types";
 import { answeredCount } from "@/config/dcc/progress";
 import { aiButtonHint } from "@/config/dcc/aiHint";
 import { answersToDirection } from "@/config/dcc/direction";
@@ -20,9 +28,35 @@ import { useProjectStore } from "@/store/projectStore";
 import { useQuotaStore } from "@/store/quotaStore";
 
 const HintLine: React.FC<{ hint: { text: string; warn: boolean } }> = ({ hint }) => (
-  <p className={`text-right text-xs ${hint.warn ? "text-warn" : "text-muted-foreground"}`}>
+  <p className={`text-xs ${hint.warn ? "text-warn" : "text-muted-foreground"}`}>
     {hint.text}
   </p>
+);
+
+/** A secondary AI action: a small button with its cost (or why it's off) under it. */
+const AiTool: React.FC<{
+  label: string;
+  hint: { text: string; warn: boolean };
+  disabled: boolean;
+  loading: boolean;
+  onClick: () => void;
+}> = ({ label, hint, disabled, loading, onClick }) => (
+  <div className="flex flex-col gap-1">
+    <Button
+      variant="ghost"
+      size="sm"
+      className="justify-start text-ai hover:text-ai"
+      disabled={disabled}
+      isLoading={loading}
+      onClick={onClick}
+    >
+      <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+      {label}
+    </Button>
+    <div className="pl-3">
+      <HintLine hint={hint} />
+    </div>
+  </div>
 );
 
 type Busy = "adjust" | "redraft" | "suggest" | null;
@@ -53,6 +87,7 @@ export const DccChecklist: React.FC = () => {
   const [note, setNote] = React.useState<string | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
   const mounted = React.useRef(true);
+  const topRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (currentDmpId) void load(currentDmpId);
@@ -182,8 +217,17 @@ export const DccChecklist: React.FC = () => {
     navigate("/dmp/create");
   };
 
+  const sectionIndex = DCC_SECTIONS.findIndex((s) => s.section === section);
+  const previous = DCC_SECTIONS[sectionIndex - 1];
+  const next = DCC_SECTIONS[sectionIndex + 1];
+  // Switching section starts the person at its first question.
+  const openSection = (n: number) => {
+    setSection(n);
+    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
-    <div className="mx-auto max-w-4xl space-y-4 pb-10">
+    <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-20 space-y-4 pb-10">
       <Helmet>
         <title>เช็คตาม DCC Checklist v4</title>
       </Helmet>
@@ -229,73 +273,108 @@ export const DccChecklist: React.FC = () => {
       ) : loadStatus !== "ready" ? (
         <p className="text-sm text-muted-foreground">กำลังโหลด...</p>
       ) : (
-        <>
-          <DccSectionTabs active={section} answers={answers} onChange={setSection} />
-          <div className="space-y-4">
-            {items.map((item) => (
-              <DccItemCard key={item.id} item={item} disabled={!editable} />
-            ))}
-          </div>
-        </>
-      )}
+        <div className="lg:grid lg:grid-cols-[15rem_1fr] lg:gap-6">
+          <DccSectionTabs
+            active={section}
+            answers={answers}
+            onChange={openSection}
+            // Below the app's sticky 4rem navbar (navbar.tsx), so it never hides under it.
+            className="sticky top-16 z-10 bg-background py-2 lg:top-20 lg:self-start lg:py-0"
+          />
 
-      {note && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {note}
-        </p>
-      )}
+          <div className="mt-2 min-w-0 space-y-4 lg:mt-0">
+            <div className="space-y-4">
+              {items.map((item) => (
+                <DccItemCard key={item.id} item={item} disabled={!editable} />
+              ))}
+            </div>
 
-      <div className="flex flex-wrap items-start justify-end gap-3">
-        {mode === "server" && (
-          <div className="flex max-w-56 flex-col items-end gap-1">
-            <Button
-              variant="ai"
-              disabled={!editable || !idle || !hasTokensFor(suggestCost)}
-              isLoading={busy === "suggest"}
-              onClick={() => void askSuggestions()}
+            {/* Moving through the checklist is the page's main action. */}
+            <nav
+              aria-label="เลื่อนไปหมวดอื่น"
+              className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
             >
-              <Sparkles className="mr-1.5 h-4 w-4" />
-              ขอตัวเลือกจาก AI
-            </Button>
-            <HintLine hint={suggestHint} />
-          </div>
-        )}
-        {coverage === "low" && fresh && fileId && (
-          <div className="flex max-w-56 flex-col items-end gap-1">
-            <Button
-              variant="ai"
-              disabled={!editable || !idle || direction === "" || !hasTokensFor(redraftCost)}
-              isLoading={busy === "redraft"}
-              onClick={() => void redraft()}
+              {previous ? (
+                <Button variant="outline" onClick={() => openSection(previous.section)}>
+                  <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+                  หมวดก่อน
+                </Button>
+              ) : (
+                <span />
+              )}
+              {next ? (
+                <Button onClick={() => openSection(next.section)}>
+                  หมวดถัดไป: {next.section}. {t(next.title)}
+                  <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button onClick={goToEditor}>
+                  เสร็จแล้ว ไปหน้าแก้ไข
+                  <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
+                </Button>
+              )}
+            </nav>
+
+            {note && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {note}
+              </p>
+            )}
+
+            {/* Secondary tools: smaller, out of the way of the next step. */}
+            <section
+              aria-label="เครื่องมือ"
+              className="space-y-2 rounded-md border bg-muted/40 p-3"
             >
-              <Sparkles className="mr-1.5 h-4 w-4" />
-              ให้ AI ร่างใหม่ทั้งแผนด้วยคำตอบเหล่านี้
-            </Button>
-            <HintLine hint={redraftHint} />
+              <p className="text-xs font-medium text-muted-foreground">เครื่องมือ</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {mode === "server" && (
+                  <AiTool
+                    label="ขอตัวเลือกจาก AI"
+                    hint={suggestHint}
+                    disabled={!editable || !idle || !hasTokensFor(suggestCost)}
+                    loading={busy === "suggest"}
+                    onClick={() => void askSuggestions()}
+                  />
+                )}
+                {coverage === "low" && fresh && fileId && (
+                  <AiTool
+                    label="ให้ AI ร่างใหม่ทั้งแผนด้วยคำตอบเหล่านี้"
+                    hint={redraftHint}
+                    disabled={!editable || !idle || direction === "" || !hasTokensFor(redraftCost)}
+                    loading={busy === "redraft"}
+                    onClick={() => void redraft()}
+                  />
+                )}
+                <AiTool
+                  label="ให้ AI ปรับคำอธิบายตามคำตอบ"
+                  hint={adjustHint}
+                  disabled={
+                    !editable ||
+                    !idle ||
+                    direction === "" ||
+                    adjustTargets.length === 0 ||
+                    !hasTokensFor(adjustCost)
+                  }
+                  loading={busy === "adjust"}
+                  onClick={() => void adjust()}
+                />
+                <div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="justify-start"
+                    onClick={goToEditor}
+                  >
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    ไปหน้าแก้ไข
+                  </Button>
+                </div>
+              </div>
+            </section>
           </div>
-        )}
-        <div className="flex max-w-56 flex-col items-end gap-1">
-          <Button
-            variant="ai"
-            disabled={
-              !editable ||
-              !idle ||
-              direction === "" ||
-              adjustTargets.length === 0 ||
-              !hasTokensFor(adjustCost)
-            }
-            isLoading={busy === "adjust"}
-            onClick={() => void adjust()}
-          >
-            <Sparkles className="mr-1.5 h-4 w-4" />
-            ให้ AI ปรับคำอธิบายตามคำตอบ
-          </Button>
-          <HintLine hint={adjustHint} />
         </div>
-        <Button variant="outline" onClick={goToEditor}>
-          ไปหน้าแก้ไข
-        </Button>
-      </div>
+      )}
     </div>
   );
 };

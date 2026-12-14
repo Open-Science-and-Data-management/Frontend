@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Tooltip } from "@/components/ui/tooltip";
 import {
   contributorFullName,
   isValidEmail,
@@ -43,19 +44,30 @@ export const ContributorList: React.FC = () => {
             Exactly one contributor must be the primary contact.
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2">
           {myUserId && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={alreadyListed}
-              title={alreadyListed ? "คุณอยู่ในรายชื่อแล้ว" : undefined}
-              onClick={addContributorFromProfile}
+            <Tooltip
+              content={
+                alreadyListed
+                  ? "คุณอยู่ในรายชื่อแล้ว"
+                  : "ใช้ข้อมูลจากโปรไฟล์ของฉัน"
+              }
             >
-              <User className="mr-1.5 h-3.5 w-3.5" />
-              ใช้ข้อมูลจากโปรไฟล์ของฉัน
-            </Button>
+              {/* A disabled button gets no pointer events; the span still shows the tip. */}
+              <span tabIndex={alreadyListed ? 0 : -1} className="inline-flex">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-9 w-9"
+                  aria-label="ใช้ข้อมูลจากโปรไฟล์ของฉัน"
+                  disabled={alreadyListed}
+                  onClick={addContributorFromProfile}
+                >
+                  <User className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </span>
+            </Tooltip>
           )}
           <Button
             type="button"
@@ -68,11 +80,6 @@ export const ContributorList: React.FC = () => {
           </Button>
         </div>
       </div>
-      {alreadyListed && (
-        <p className="text-right text-xs text-muted-foreground">
-          คุณอยู่ในรายชื่อแล้ว
-        </p>
-      )}
 
       {contributors.length === 0 && (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
