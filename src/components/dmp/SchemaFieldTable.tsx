@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { z } from "zod";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export const SchemaFieldTable: React.FC<SchemaFieldTableProps> = ({
                 <tr key={i} className="border-b last:border-0">
                   <td className="p-1.5">
                     <Input
-                      aria-label="Field name"
+                      aria-label={tr("schema.fieldName")}
                       value={field.name}
                       onChange={(e) => update(i, { name: e.target.value })}
                       className="h-8"
@@ -50,16 +51,16 @@ export const SchemaFieldTable: React.FC<SchemaFieldTableProps> = ({
                   </td>
                   <td className="p-1.5">
                     <Input
-                      aria-label="Field type"
+                      aria-label={tr("schema.fieldType")}
                       value={field.type}
                       onChange={(e) => update(i, { type: e.target.value })}
                       className="h-8"
-                      placeholder="e.g. string"
+                      placeholder={tr("schema.typePlaceholder")}
                     />
                   </td>
                   <td className="p-1.5">
                     <Input
-                      aria-label="Field description"
+                      aria-label={tr("schema.fieldDescription")}
                       value={field.description ?? ""}
                       onChange={(e) =>
                         update(i, { description: e.target.value })
@@ -74,7 +75,7 @@ export const SchemaFieldTable: React.FC<SchemaFieldTableProps> = ({
                       size="icon"
                       className="h-8 w-8 text-destructive hover:bg-destructive/10"
                       onClick={() => remove(i)}
-                      aria-label="Remove field"
+                      aria-label={tr("schema.removeField")}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -87,7 +88,7 @@ export const SchemaFieldTable: React.FC<SchemaFieldTableProps> = ({
       )}
       <Button type="button" variant="outline" size="sm" onClick={add}>
         <Plus className="mr-1.5 h-3.5 w-3.5" />
-        Add field
+        {tr("schema.addField")}
       </Button>
     </div>
   );

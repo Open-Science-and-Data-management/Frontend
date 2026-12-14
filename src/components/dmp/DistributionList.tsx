@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,14 +44,14 @@ export const DistributionList: React.FC<DistributionListProps> = ({
         >
           <Input
             id={`distribution-title-${datasetId}-${i}`}
-            aria-label="Distribution title"
-            placeholder="Title"
+            aria-label={tr("dist.title")}
+            placeholder={tr("field.title")}
             value={dist.title}
             onChange={(e) => update(i, { title: e.target.value })}
           />
           <Select
             id={`distribution-data_access-${datasetId}-${i}`}
-            aria-label="Access"
+            aria-label={tr("field.access")}
             value={dist.data_access}
             onChange={(e) =>
               update(i, {
@@ -61,36 +62,36 @@ export const DistributionList: React.FC<DistributionListProps> = ({
           >
             {DataAccess.options.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {tr(`enum.access.${option}`)}
               </option>
             ))}
           </Select>
           <Input
             id={`distribution-access_url-${datasetId}-${i}`}
-            aria-label="Access URL"
-            placeholder="Access URL"
+            aria-label={tr("dist.accessUrl")}
+            placeholder={tr("dist.accessUrl")}
             value={dist.access_url ?? ""}
             onChange={(e) => update(i, { access_url: e.target.value })}
           />
           <Input
             id={`distribution-download_url-${datasetId}-${i}`}
-            aria-label="Download URL"
-            placeholder="Download URL"
+            aria-label={tr("dist.downloadUrl")}
+            placeholder={tr("dist.downloadUrl")}
             value={dist.download_url ?? ""}
             onChange={(e) => update(i, { download_url: e.target.value })}
           />
           <Input
             id={`distribution-format-${datasetId}-${i}`}
-            aria-label="Format"
-            placeholder="Format (e.g. CSV)"
+            aria-label={tr("outputs.format")}
+            placeholder={tr("dist.formatPlaceholder")}
             value={dist.format ?? ""}
             onChange={(e) => update(i, { format: e.target.value })}
           />
           <div>
             <Input
               id={`distribution-license-${datasetId}-${i}`}
-              aria-label="License"
-              placeholder="License (e.g. CC-BY-4.0)"
+              aria-label={tr("field.license")}
+              placeholder={tr("dist.licensePlaceholder")}
               value={dist.license ?? ""}
               invalid={dist.data_access === "open" && !dist.license?.trim()}
               onChange={(e) => update(i, { license: e.target.value })}
@@ -98,7 +99,7 @@ export const DistributionList: React.FC<DistributionListProps> = ({
             {/* maDMP v3.0 requires a licence on open data. */}
             {dist.data_access === "open" && !dist.license?.trim() && (
               <p className="mt-1 text-xs text-destructive" role="alert">
-                Open data needs a licence.
+                {tr("dist.openNeedsLicence")}
               </p>
             )}
           </div>
@@ -111,14 +112,14 @@ export const DistributionList: React.FC<DistributionListProps> = ({
               onClick={() => remove(i)}
             >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              Remove distribution
+              {tr("dist.remove")}
             </Button>
           </div>
         </div>
       ))}
       <Button type="button" variant="outline" size="sm" onClick={add}>
         <Plus className="mr-1.5 h-3.5 w-3.5" />
-        Add distribution
+        {tr("dist.add")}
       </Button>
     </div>
   );

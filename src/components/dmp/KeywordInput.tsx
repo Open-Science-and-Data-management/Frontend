@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { X } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
@@ -61,7 +62,7 @@ export const KeywordInput: React.FC<KeywordInputProps> = ({
           }
         }}
         onBlur={commit}
-        placeholder="Type a keyword and press Enter"
+        placeholder={tr("keyword.placeholder")}
       />
     </div>
   );

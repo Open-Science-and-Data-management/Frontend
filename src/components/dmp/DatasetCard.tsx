@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { InlineSuggestion } from "@/components/dmp/InlineSuggestion";
@@ -55,15 +56,15 @@ const OtherScheme: React.FC<{
   <div className="grid grid-cols-1 gap-2">
     <Input
       id={`${id}-scheme`}
-      aria-label="Name of your classification scheme"
-      placeholder="Scheme, e.g. university policy"
+      aria-label={tr("outputs.schemeName")}
+      placeholder={tr("outputs.schemePlaceholder")}
       value={nomenclature}
       onChange={(e) => onChange(e.target.value, level)}
     />
     <Input
       id={`${id}-level`}
-      aria-label="Level within that scheme"
-      placeholder="Level within it"
+      aria-label={tr("outputs.schemeLevel")}
+      placeholder={tr("outputs.schemeLevelPlaceholder")}
       value={level}
       onChange={(e) => onChange(nomenclature, e.target.value)}
     />
@@ -132,9 +133,19 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
         (key) => profile.fields.find((f) => f.key === key)?.label ?? key,
       );
       const ok = await confirm({
-        title: `Clear ${names.length} ${profile.label} field${names.length === 1 ? "" : "s"}?`,
-        description: `${domainProfiles[next].label} has no place for ${names.join(", ")}, so switching clears ${names.length === 1 ? "it" : "them"}.`,
-        confirmLabel: "Switch domain",
+        title: tr(
+          names.length === 1
+            ? "outputs.switchDomain.title.one"
+            : "outputs.switchDomain.title",
+          { count: names.length, domain: profile.label },
+        ),
+        description: tr(
+          names.length === 1
+            ? "outputs.switchDomain.body.one"
+            : "outputs.switchDomain.body",
+          { next: domainProfiles[next].label, names: names.join(", ") },
+        ),
+        confirmLabel: tr("outputs.switchDomain.confirm"),
       });
       if (!ok) return;
     }
@@ -151,7 +162,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
     ].filter(Boolean);
     const statement = parts.length
       ? `${parts.join(" ")}.`
-      : "Add a repository, format, or duration above to compose a statement.";
+      : tr("outputs.composeEmpty");
     patch({ preservation: { ...dataset.preservation, statement } });
   };
 
@@ -165,7 +176,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
       >
         <div className="flex items-center gap-2">
           <span className="font-medium">
-            {dataset.title || "Untitled research output"}
+            {dataset.title || tr("outputs.untitled")}
           </span>
           <StatusBadge status="draft">{dataset.type}</StatusBadge>
           <span className="text-xs text-muted-foreground capitalize">
@@ -188,7 +199,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                 htmlFor={`type-${id}`}
                 className="mb-1 block text-xs font-medium text-muted-foreground"
               >
-                Output type
+                {tr("outputs.type")}
               </label>
               <Select
                 id={`type-${id}`}
@@ -200,7 +211,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               >
                 {DatasetType.options.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {tr(`enum.datasetType.${option}`)}
                   </option>
                 ))}
               </Select>
@@ -210,7 +221,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                 htmlFor={`status-${id}`}
                 className="mb-1 block text-xs font-medium text-muted-foreground"
               >
-                Status
+                {tr("field.status")}
               </label>
               <Select
                 id={`status-${id}`}
@@ -222,7 +233,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               >
                 {DatasetStatus.options.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {tr(`enum.datasetStatus.${option}`)}
                   </option>
                 ))}
               </Select>
@@ -232,7 +243,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                 htmlFor={`domain-${id}`}
                 className="mb-1 block text-xs font-medium text-muted-foreground"
               >
-                Research domain
+                {tr("outputs.domain")}
               </label>
               <Select
                 id={`domain-${id}`}
@@ -255,11 +266,11 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               onClick={async () => {
                 if (
                   await confirm({
-                    title: "Remove this research output?",
+                    title: tr("outputs.remove.title"),
                     description: planInForce
-                      ? "Removing an output is a major change, so it goes for sign-off. Its tasks keep running until then. Once the change is in force they're cancelled, not deleted."
-                      : "Its distributions and preservation details go with it.",
-                    confirmLabel: "Remove output",
+                      ? tr("outputs.remove.major")
+                      : tr("outputs.remove.body"),
+                    confirmLabel: tr("outputs.remove.confirm"),
                   })
                 ) {
                   // In a plan in force the removal is only proposed: the
@@ -270,16 +281,16 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               }}
             >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              Remove
+              {tr("common.remove")}
             </Button>
           </div>
 
           <FormField
             name={`title-${id}`}
-            label="Title"
+            label={tr("field.title")}
             policy={datasetFieldPolicy.title}
             required
-            {...rewrite("title", "Output title")}
+            {...rewrite("title", tr("outputs.outputTitle"))}
           >
             <Input
               id={`title-${id}`}
@@ -290,9 +301,9 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
 
           <FormField
             name={`description-${id}`}
-            label="Description"
+            label={tr("field.description")}
             policy={datasetFieldPolicy.description}
-            {...rewrite("description", "Output description")}
+            {...rewrite("description", tr("outputs.outputDescription"))}
           >
             <Textarea
               id={`description-${id}`}
@@ -304,7 +315,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
 
           <FormField
             name={`keyword-${id}`}
-            label="Keywords"
+            label={tr("field.keyword")}
             policy={datasetFieldPolicy.keyword}
           >
             <KeywordInput
@@ -315,14 +326,14 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
           </FormField>
 
           <section
-            aria-label="Domain details"
+            aria-label={tr("outputs.domainDetails")}
             className="space-y-3 rounded-lg border border-dashed p-3"
           >
             <div>
               <h4 className="text-sm font-medium">{profile.label} details</h4>
               <p className="text-xs text-muted-foreground">
                 {profile.key === "generic"
-                  ? "Core fields cover every domain."
+                  ? tr("outputs.coreFields")
                   : profile.description}
               </p>
             </div>
@@ -339,20 +350,20 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               htmlFor={`located-${id}`}
               className="mb-1 block text-sm font-medium"
             >
-              Located at
+              {tr("outputs.locatedAt")}
             </label>
             <Input
               id={`located-${id}`}
               value={dataset.located_at ?? ""}
               onChange={(e) => patch({ located_at: e.target.value })}
-              placeholder="Storage location or system"
+              placeholder={tr("outputs.locatedAtPlaceholder")}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <FormField
               name={`access-${id}`}
-              label="Access"
+              label={tr("field.access")}
               policy={datasetFieldPolicy.access}
               required
             >
@@ -365,7 +376,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               >
                 {DataAccess.options.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {tr(`enum.access.${option}`)}
                   </option>
                 ))}
               </Select>
@@ -373,7 +384,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
 
             <FormField
               name={`personal-${id}`}
-              label="Personal data?"
+              label={tr("outputs.personalData")}
               policy={datasetFieldPolicy.personal_data}
               required
             >
@@ -388,7 +399,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               >
                 {YesNoUnknown.options.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {tr(`enum.yesNoUnknown.${option}`)}
                   </option>
                 ))}
               </Select>
@@ -396,7 +407,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
 
             <FormField
               name={`sensitive-${id}`}
-              label="Sensitive data?"
+              label={tr("outputs.sensitiveData")}
               policy={datasetFieldPolicy.sensitive_data}
               required
             >
@@ -411,7 +422,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               >
                 {YesNoUnknown.options.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {tr(`enum.yesNoUnknown.${option}`)}
                   </option>
                 ))}
               </Select>
@@ -420,23 +431,23 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
 
           <FormField
             name={`personal-plan-${id}`}
-            label="Personal data handling plan"
+            label={tr("outputs.personalDataPlan")}
             policy={datasetFieldPolicy.personal_data_plan}
-            {...rewrite("personal_data_plan", "Personal data handling plan")}
+            {...rewrite("personal_data_plan", tr("outputs.personalDataPlan"))}
           >
             <Textarea
               id={`personal-plan-${id}`}
               rows={2}
               value={dataset.personal_data_plan ?? ""}
               onChange={(e) => patch({ personal_data_plan: e.target.value })}
-              placeholder="Leave blank if not applicable"
+              placeholder={tr("ethical.leaveBlank")}
             />
           </FormField>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField
               name={`protection-${id}`}
-              label="Protection level"
+              label={tr("field.protection_level")}
               policy={datasetFieldPolicy.protection_level}
               required
               hint={
@@ -452,7 +463,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                   onChange={(e) => patch({ protection_level: e.target.value })}
                 >
                   <option value="" disabled>
-                    Select…
+                    {tr("general.select")}
                   </option>
                   {PROTECTION_LEVELS.map((option) => (
                     <option key={option} value={option}>
@@ -484,7 +495,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
 
             <FormField
               name={`security-${id}`}
-              label="Security classification"
+              label={tr("outputs.security")}
               policy={datasetFieldPolicy.security_classification_level}
               required
             >
@@ -497,7 +508,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                   }
                 >
                   <option value="" disabled>
-                    Select…
+                    {tr("general.select")}
                   </option>
                   {SECURITY_CLASSIFICATION_LEVELS.map((option) => (
                     <option key={option} value={option}>
@@ -538,7 +549,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               htmlFor={`dqa-${id}`}
               className="mb-1 block text-sm font-medium"
             >
-              Data quality assurance
+              {tr("outputs.qa")}
             </label>
             <Textarea
               id={`dqa-${id}`}
@@ -547,7 +558,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               onChange={(e) =>
                 patch({ data_quality_assurance: e.target.value })
               }
-              placeholder="Leave blank if not applicable"
+              placeholder={tr("ethical.leaveBlank")}
             />
           </div>
 
@@ -582,7 +593,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                   htmlFor={`sw-version-${id}`}
                   className="mb-1 block text-sm font-medium"
                 >
-                  Software version
+                  {tr("outputs.softwareVersion")}
                 </label>
                 <Input
                   id={`sw-version-${id}`}
@@ -597,8 +608,8 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
             <h3 className="text-sm font-medium">Preservation</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Input
-                aria-label="Repository"
-                placeholder="Repository"
+                aria-label={tr("outputs.repository")}
+                placeholder={tr("outputs.repository")}
                 value={dataset.preservation?.repository ?? ""}
                 onChange={(e) =>
                   patch({
@@ -610,8 +621,8 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                 }
               />
               <Input
-                aria-label="Duration"
-                placeholder="Duration (e.g. 10 years)"
+                aria-label={tr("outputs.duration")}
+                placeholder={tr("outputs.durationPlaceholder")}
                 value={dataset.preservation?.duration ?? ""}
                 onChange={(e) =>
                   patch({
@@ -623,8 +634,8 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                 }
               />
               <Input
-                aria-label="Format"
-                placeholder="Format"
+                aria-label={tr("outputs.format")}
+                placeholder={tr("outputs.format")}
                 value={dataset.preservation?.format ?? ""}
                 onChange={(e) =>
                   patch({
@@ -648,14 +659,14 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                   })
                 }
               />
-              DOI requested
+              {tr("outputs.doi")}
             </label>
 
             <FormField
               name={`statement-${id}`}
-              label="Preservation statement"
+              label={tr("outputs.statement")}
               policy={datasetFieldPolicy["preservation.statement"]}
-              {...rewrite("preservation.statement", "Preservation statement")}
+              {...rewrite("preservation.statement", tr("outputs.statement"))}
             >
               <div className="space-y-2">
                 <Textarea
@@ -677,7 +688,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                   size="sm"
                   onClick={composeStatement}
                 >
-                  Compose from above
+                  {tr("outputs.compose")}
                 </Button>
               </div>
             </FormField>

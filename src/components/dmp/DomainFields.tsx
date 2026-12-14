@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { dayString, fromDayString } from "@/utils/calendarDate";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -142,7 +143,7 @@ export const DomainFields: React.FC<DomainFieldsProps> = ({
             value={asText(value)}
             onChange={(e) => set(field.key, e.target.value)}
           >
-            <option value="">Not specified</option>
+            <option value="">{tr("domain.notSpecified")}</option>
             {(field.options ?? []).map((option) => (
               <option key={option} value={option}>
                 {option}
