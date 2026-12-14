@@ -27,8 +27,11 @@ const html = (variant: "rail" | "review" | "committee") => {
       <DccSummaryView
         variant={variant}
         mode={s.mode}
+        status={s.status}
         answers={s.answers}
+        suggestions={s.suggestions}
         loaded={s.dmpId === "d1"}
+        onRetry={() => {}}
       />
     </MemoryRouter>,
   );
@@ -39,6 +42,7 @@ const seed = (mode: "server" | "local", answers: Record<string, DccAnswer>) =>
     dmpId: "d1",
     mode,
     answers,
+    suggestions: {},
     status: "ready",
     load: vi.fn().mockResolvedValue(undefined),
   });
@@ -77,5 +81,54 @@ describe("DccSummary", () => {
     expect(out).toContain(t(choiceItem.options![0].label));
     expect(out).toContain("Skipped");
     expect(out).not.toContain("aren&#x27;t on the server");
+  });
+
+  it("shows loading in every variant until the answers are ready", () => {
+    seed("server", { [choiceItem.id]: answer({}) });
+    useDccStore.setState({ status: "loading" });
+    expect(html("rail")).toContain("DCC checklist: …/33 answered");
+    expect(html("review")).toContain("…/33");
+    const out = html("committee");
+    expect(out).toContain("Loading…");
+    expect(out).not.toContain("aren&#x27;t on the server");
+    expect(out).not.toContain(t(choiceItem.prompt));
+  });
+
+  it("shows loading while another plan's answers are still in the store", () => {
+    seed("server", {});
+    useDccStore.setState({ dmpId: "other" });
+    expect(html("committee")).toContain("Loading…");
+    expect(html("rail")).toContain("…/33");
+  });
+
+  it("shows an error with a retry button when loading failed", () => {
+    seed("server", {});
+    useDccStore.setState({ status: "error" });
+    const out = html("committee");
+    expect(out).toContain("Couldn&#x27;t load the checklist");
+    expect(out).toContain("Try again");
+    expect(out).not.toContain("not answered");
+    expect(html("rail")).toContain("…/33");
+  });
+
+  it("names an AI-suggested option by its label", () => {
+    seed("server", { "3.1": answer({ item_id: "3.1", option_ids: ["ai-1"] }) });
+    useDccStore.setState({
+      suggestions: {
+        "3.1": {
+          item_id: "3.1",
+          options: [
+            {
+              id: "ai-1",
+              label: { th: "แบบฟอร์มของโครงการ", en: "Project form" },
+              summary: { th: "", en: "" },
+              pros: [],
+              cons: [],
+            },
+          ],
+        },
+      },
+    });
+    expect(html("committee")).toContain("แบบฟอร์มของโครงการ");
   });
 });

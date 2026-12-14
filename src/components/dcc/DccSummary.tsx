@@ -1,19 +1,24 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { DCC_CHECKLIST, DCC_SECTIONS, itemById } from "@/config/dcc";
+import { Button } from "@/components/ui/button";
+import { DCC_CHECKLIST, DCC_SECTIONS } from "@/config/dcc";
+import { optionLabel } from "@/config/dcc/options";
 import { answeredCount, sectionStatus } from "@/config/dcc/progress";
-import { t, type DccAnswer } from "@/config/dcc/types";
+import { t, type DccAnswer, type DccSuggestion } from "@/config/dcc/types";
 import type { DccMode } from "@/api/dccApi";
 import { useDccStore } from "@/store/dccStore";
 
 type Props = { dmpId: string; variant: "rail" | "review" | "committee" };
+type LoadStatus = "idle" | "loading" | "ready" | "error";
 
-const chosenText = (answer: DccAnswer): string => {
-  const item = itemById(answer.item_id);
+const chosenText = (
+  answer: DccAnswer,
+  suggestions: Record<string, DccSuggestion>,
+): string => {
   const labels = answer.option_ids
-    .map((id) => item?.options?.find((o) => o.id === id))
-    .filter((o) => o !== undefined)
-    .map((o) => t(o.label));
+    .map((id) => optionLabel(answer.item_id, id, suggestions))
+    .filter((label) => label !== undefined)
+    .map(t);
   if (answer.other_text) labels.push(answer.other_text);
   return labels.join(", ");
 };
@@ -21,9 +26,13 @@ const chosenText = (answer: DccAnswer): string => {
 type ViewProps = {
   variant: Props["variant"];
   mode: DccMode | null;
+  status: LoadStatus;
   /** Answers of this plan, empty until the store holds them. */
   answers: Record<string, DccAnswer>;
+  /** AI suggestions of this plan, used to name AI-suggested options. */
+  suggestions: Record<string, DccSuggestion>;
   loaded: boolean;
+  onRetry: () => void;
 };
 
 /**
@@ -36,6 +45,7 @@ export const DccSummary: React.FC<Props> = ({ dmpId, variant }) => {
   const status = useDccStore((s) => s.status);
   const mode = useDccStore((s) => s.mode);
   const answers = useDccStore((s) => s.answers);
+  const suggestions = useDccStore((s) => s.suggestions);
 
   React.useEffect(() => {
     if (storeDmpId !== dmpId || status === "idle") {
@@ -49,8 +59,11 @@ export const DccSummary: React.FC<Props> = ({ dmpId, variant }) => {
     <DccSummaryView
       variant={variant}
       mode={mode}
+      status={status}
       answers={loaded ? answers : {}}
+      suggestions={loaded && mode === "server" ? suggestions : {}}
       loaded={loaded}
+      onRetry={() => void useDccStore.getState().load(dmpId)}
     />
   );
 };
@@ -58,14 +71,19 @@ export const DccSummary: React.FC<Props> = ({ dmpId, variant }) => {
 export const DccSummaryView: React.FC<ViewProps> = ({
   variant,
   mode,
+  status,
   answers: mine,
+  suggestions,
   loaded,
+  onRetry,
 }) => {
+  const ready = loaded && status === "ready";
+
   if (variant !== "committee") {
     return (
       <div className="space-y-1 rounded-lg border bg-card p-4 text-sm">
         <p className="font-medium">
-          DCC checklist: {answeredCount(mine)}/{DCC_CHECKLIST.length} answered
+          DCC checklist: {ready ? answeredCount(mine) : "…"}/{DCC_CHECKLIST.length} answered
         </p>
         <Link
           to="/dmp/dcc"
@@ -77,7 +95,28 @@ export const DccSummaryView: React.FC<ViewProps> = ({
     );
   }
 
-  if (mode !== "server" || !loaded) {
+  if (loaded && status === "error") {
+    return (
+      <section className="space-y-2 rounded-lg border border-destructive/40 bg-card p-4">
+        <h2 className="text-sm font-semibold">DCC checklist</h2>
+        <p className="text-xs">Couldn&apos;t load the checklist.</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      </section>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <section className="space-y-2 rounded-lg border bg-card p-4">
+        <h2 className="text-sm font-semibold">DCC checklist</h2>
+        <p className="text-xs text-muted-foreground">Loading…</p>
+      </section>
+    );
+  }
+
+  if (mode !== "server") {
     return (
       <section className="space-y-2 rounded-lg border bg-card p-4">
         <h2 className="text-sm font-semibold">DCC checklist</h2>
@@ -115,7 +154,7 @@ export const DccSummaryView: React.FC<ViewProps> = ({
                       {a.status === "skipped" ? (
                         <em>Skipped</em>
                       ) : (
-                        <span>{chosenText(a)}</span>
+                        <span>{chosenText(a, suggestions)}</span>
                       )}
                     </li>
                   );
