@@ -1,13 +1,6 @@
 import { z } from "zod";
 import type { FieldPermission } from "@/config/field-policy";
 
-/**
- * Research domains a dataset can belong to.
- *
- * This is a different axis from `type`: `type` says what the output *is*
- * (raw / software / publication), `domain` says what field it comes from. One
- * dataset carries both — raw data from the life sciences, say.
- */
 export const DomainKeyEnum = z.enum([
   "generic",
   "life_sciences",
@@ -29,14 +22,8 @@ export interface DomainField {
   label: string;
   type: DomainFieldType;
   required?: boolean;
-  /** For `select`; the stored value must be one of these. */
   options?: string[];
-  /** Shown under the input. */
   help?: string;
-  /**
-   * Defaults to AI-draftable. A profile marks its own policy-bearing fields
-   * human-owned, so adding a domain never means editing field-policy too.
-   */
   permission?: FieldPermission;
 }
 
@@ -45,13 +32,10 @@ export interface DomainProfile {
   label: string;
   description: string;
   fields: DomainField[];
-  /** Strict: a value from another domain's profile is a validation failure. */
   schema: z.ZodType<Record<string, unknown>>;
 }
 
 const fieldSchema = (field: DomainField): z.ZodTypeAny => {
-  // A field left blank is reported by its own name, so the readiness list and
-  // the input's own error say the same recognisable thing.
   const required_error = `${field.label} is required`;
 
   switch (field.type) {
@@ -72,10 +56,6 @@ const fieldSchema = (field: DomainField): z.ZodTypeAny => {
   }
 };
 
-/**
- * The profile's schema is derived from its own field list, so the two can
- * never drift: declare a field and it is both rendered and validated.
- */
 const schemaFor = (fields: DomainField[]) =>
   z
     .object(

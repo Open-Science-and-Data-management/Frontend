@@ -21,7 +21,7 @@ const dmpBase = z.object({
   ethical_issues_report: z.string().url().or(z.literal("")).optional(),
   indigenous_considerations: z.string().optional(),
   // people & cost
-  contributor: z.array(contributorSchema).min(1, "ต้องมีผู้ร่วมอย่างน้อย 1"),
+  contributor: z.array(contributorSchema).min(1, "ต้องมีผู้ร่วมงานอย่างน้อย 1"),
   cost: z.array(costSchema).default([]),
   // data
   dataset: z.array(datasetSchema).min(1, "ต้องมีอย่างน้อย 1 dataset"),
@@ -41,7 +41,7 @@ export const dmpSchema = dmpBase.superRefine((d, ctx) => {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["ethical_issues_description"],
-      message: "ต้องอธิบายเมื่อมีประเด็นจริยธรรม",
+      message: "ต้องอธิบาย หากมีประเด็นจริยธรรม",
     });
   }
   const contacts = d.contributor.filter((c) => c.is_contact);
