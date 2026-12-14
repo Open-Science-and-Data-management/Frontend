@@ -64,10 +64,67 @@ interface List<T> {
  * does the coercion; a draft it can't fully read (an older or partial one)
  * is kept as it came rather than dropped.
  */
+type Item = Record<string, unknown>;
+
+/**
+ * Gives every item in a list an id under `key`, keeping ids it already has.
+ * Missing ids come from the item's position, so the same draft always reads
+ * the same way (version diffs match items by id) and the next save stores them.
+ */
+const withIds = (list: unknown, key: string, prefix: string): unknown => {
+  if (!Array.isArray(list)) return list;
+  const used = new Set(
+    list.map((item: Item) => item?.[key]).filter((id) => typeof id === "string"),
+  );
+  return list.map((item: Item, index) => {
+    if (!item || typeof item !== "object" || typeof item[key] === "string")
+      return item;
+    let id = `${prefix}-${index}`;
+    for (let n = 2; used.has(id); n++) id = `${prefix}-${index}-${n}`;
+    used.add(id);
+    return { ...item, [key]: id };
+  });
+};
+
+/**
+ * The editor finds contributors, costs, datasets and distributions by id. A
+ * draft from the AI or an older client can lack them, and then editing one
+ * item would edit every id-less one alike.
+ */
+const withListIds = (raw: Item): Item => {
+  const datasets = withIds(raw.dataset, "dataset_id", "dataset");
+  return {
+    ...raw,
+    ...(raw.contributor !== undefined && {
+      contributor: withIds(raw.contributor, "contributor_id", "contributor"),
+    }),
+    ...(raw.cost !== undefined && { cost: withIds(raw.cost, "cost_id", "cost") }),
+    ...(raw.dataset !== undefined && {
+      dataset: Array.isArray(datasets)
+        ? datasets.map((d: Item, i) =>
+            d && typeof d === "object"
+              ? {
+                  ...d,
+                  ...(d.distribution !== undefined && {
+                    distribution: withIds(
+                      d.distribution,
+                      "distribution_id",
+                      `distribution-${i}`,
+                    ),
+                  }),
+                }
+              : d,
+          )
+        : datasets,
+    }),
+  };
+};
+
 export const readDraft = (
   raw: Record<string, unknown> | undefined,
 ): DmpDraft => {
   if (!raw) return {};
+  raw = withListIds(raw);
   // Languages arrive as "eng" from the server and the AI; the form speaks
   // LANGUAGE_CODES ("en"). Read both sides of every diff the same way.
   const language = toLanguageCode(
