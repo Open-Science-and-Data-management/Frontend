@@ -1,8 +1,9 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
+import { translate as tr } from "@/i18n";
 import {
   DMP_SECTIONS,
-  SECTION_LABELS,
+  sectionLabel,
   type DmpSection,
   type ReadinessItem,
 } from "@/hooks/useDmpReadiness";
@@ -25,7 +26,7 @@ export const ReadyChecklist: React.FC<ReadyChecklistProps> = ({
 }) => {
   const groups = DMP_SECTIONS.map((id) => ({
     id,
-    label: SECTION_LABELS[id],
+    label: sectionLabel(id),
     outstanding: items.filter((item) => item.section === id && !item.done),
   })).filter((group) => group.outstanding.length > 0);
 
@@ -34,9 +35,9 @@ export const ReadyChecklist: React.FC<ReadyChecklistProps> = ({
   if (total === 0) {
     return (
       <div className="rounded-lg border bg-card p-4">
-        <h3 className="text-sm font-semibold text-ok">Ready to submit</h3>
+        <h3 className="text-sm font-semibold text-ok">{tr("ready.readyToSubmit")}</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Every required field is filled in.
+          {tr("ready.allFilled")}
         </p>
       </div>
     );
@@ -44,10 +45,14 @@ export const ReadyChecklist: React.FC<ReadyChecklistProps> = ({
 
   return (
     <div className="rounded-lg border bg-card p-4">
-      <h3 className="text-sm font-semibold">Before you submit</h3>
+      <h3 className="text-sm font-semibold">{tr("ready.beforeSubmit")}</h3>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        {total} {total === 1 ? "item" : "items"} left in {groups.length}{" "}
-        {groups.length === 1 ? "section" : "sections"}
+        {tr("ready.left", {
+          items: tr(total === 1 ? "ready.items.one" : "ready.items", { count: total }),
+          sections: tr(groups.length === 1 ? "ready.sections.one" : "ready.sections", {
+            count: groups.length,
+          }),
+        })}
       </p>
 
       <div className="mt-3 space-y-3">

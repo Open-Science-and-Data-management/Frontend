@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr, useLocale } from "@/i18n";
 import { Helmet } from "react-helmet-async";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
@@ -19,7 +20,7 @@ import { PlanChanges } from "@/components/dmp/PlanChanges";
 import { DccSummary } from "@/components/dcc/DccSummary";
 import {
   DMP_SECTIONS,
-  SECTION_LABELS,
+  sectionLabel,
   useDmpReadiness,
   type DmpSection,
 } from "@/hooks/useDmpReadiness";
@@ -35,7 +36,6 @@ type Section = DmpSection;
 const isSection = (value: string | null): value is Section =>
   SECTIONS.includes(value as Section);
 
-const SECTION_ITEMS = SECTIONS.map((id) => ({ id, label: SECTION_LABELS[id] }));
 
 export const CreateDmp: React.FC = () => {
   const navigate = useNavigate();
@@ -95,13 +95,17 @@ export const CreateDmp: React.FC = () => {
     return counts;
   }, [unmetItems]);
 
+  const locale = useLocale();
   const sectionItems = React.useMemo(
     () =>
-      SECTION_ITEMS.map((item) => ({
-        ...item,
-        outstanding: outstanding[item.id] ?? 0,
+      SECTIONS.map((id) => ({
+        id,
+        label: sectionLabel(id),
+        outstanding: outstanding[id] ?? 0,
       })),
-    [outstanding],
+    // The labels follow the language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [outstanding, locale],
   );
 
   const index = SECTIONS.indexOf(section);
@@ -111,7 +115,7 @@ export const CreateDmp: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Create DMP | DMP-Researcher</title>
+        <title>{tr("editor.pageTitle")}</title>
       </Helmet>
 
       <div className="space-y-6 py-6">
@@ -131,7 +135,7 @@ export const CreateDmp: React.FC = () => {
               size="sm"
               onClick={() => setDiscardOpen(true)}
             >
-              Cancel
+              {tr("editor.cancel")}
             </Button>
           </div>
         </div>
@@ -165,13 +169,13 @@ export const CreateDmp: React.FC = () => {
                   disabled={!canSubmit}
                   onClick={() => navigate("/dmp/review")}
                 >
-                  Review &amp; submit
+                  {tr("editor.reviewSubmit")}
                 </Button>
               )}
               {!planIsActive && !canSubmit && (
                 <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                   <Lock className="mt-0.5 h-3 w-3 shrink-0" />
-                  Complete the checklist above to unlock submission.
+                  {tr("editor.unlockHint")}
                 </p>
               )}
             </>
@@ -179,7 +183,7 @@ export const CreateDmp: React.FC = () => {
         >
           {section !== "dataset" && (
             <h1 className="text-2xl font-bold tracking-tight">
-              {SECTION_LABELS[section]}
+              {sectionLabel(section)}
             </h1>
           )}
           {section === "general" && <GeneralSection />}
@@ -200,7 +204,7 @@ export const CreateDmp: React.FC = () => {
               {previous ? (
                 <Button variant="outline" onClick={() => setSection(previous)}>
                   <ArrowLeft className="mr-1.5 h-4 w-4" />
-                  {SECTION_LABELS[previous]}
+                  {sectionLabel(previous)}
                 </Button>
               ) : (
                 <span />
@@ -212,12 +216,12 @@ export const CreateDmp: React.FC = () => {
 
             {next ? (
               <Button onClick={() => setSection(next)}>
-                {SECTION_LABELS[next]}
+                {sectionLabel(next)}
                 <ArrowRight className="ml-1.5 h-4 w-4" />
               </Button>
             ) : planIsActive ? (
               <span className="text-xs text-muted-foreground">
-                Changes are reviewed in the panel on the right.
+                {tr("editor.changesInPanel")}
               </span>
             ) : (
               <div className="flex items-center gap-2">
@@ -230,7 +234,7 @@ export const CreateDmp: React.FC = () => {
                   disabled={!canSubmit}
                   onClick={() => navigate("/dmp/review")}
                 >
-                  Review &amp; submit
+                  {tr("editor.reviewSubmit")}
                   <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Button>
               </div>
@@ -246,28 +250,30 @@ export const CreateDmp: React.FC = () => {
         // archived. Nothing here deletes a plan or its tasks.
         title={
           planIsActive || awaitingDecision
-            ? "Discard your changes?"
-            : "Set this draft aside?"
+            ? tr("editor.discard.title")
+            : tr("editor.archive.title")
         }
         description={
           planIsActive
-            ? "The plan in force, its tasks and evidence stay as they are. Only edits you haven't saved or submitted are dropped."
+            ? tr("editor.discard.active")
             : awaitingDecision
-              ? "The plan stays with your committee exactly as you submitted it. Only edits made since then are dropped."
-              : "It's archived, not deleted. You can bring it back from My DMPs."
+              ? tr("editor.discard.pending")
+              : tr("editor.archive.body")
         }
         confirmLabel={
-          planIsActive || awaitingDecision ? "Discard changes" : "Archive draft"
+          planIsActive || awaitingDecision
+            ? tr("editor.discard.confirm")
+            : tr("editor.archive.confirm")
         }
-        cancelLabel="Keep editing"
+        cancelLabel={tr("editor.keepEditing")}
         confirmVariant="destructive"
         onConfirm={async () => {
           const outcome = await closeDraft();
           if (outcome === "kept") return;
           if (outcome === "archived")
             toast({
-              title: "Draft archived",
-              description: "Find it under Archived in My DMPs.",
+              title: tr("editor.archived.title"),
+              description: tr("editor.archived.body"),
             });
           navigate("/");
         }}

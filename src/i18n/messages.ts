@@ -7,13 +7,15 @@
  * Thai drafts await review by a native speaker before release.
  */
 import { dccMessages } from "./messages/dcc";
+import { editorMessages } from "./messages/editor";
 import { shellMessages } from "./messages/shell";
 
-export const messageGroups = { shell: shellMessages, dcc: dccMessages } as const;
+export const messageGroups = { shell: shellMessages, dcc: dccMessages, editor: editorMessages } as const;
 
 export const messages = {
   ...shellMessages,
   ...dccMessages,
+  ...editorMessages,
 };
 
 export type MessageKey = keyof typeof messages;

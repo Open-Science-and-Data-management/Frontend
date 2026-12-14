@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { computeReadiness } from "@/hooks/useDmpReadiness";
+import { useLocaleStore } from "@/i18n";
+
+// The checks read the English labels; one test below covers Thai.
+beforeEach(() => useLocaleStore.setState({ locale: "en" }));
 import type { DmpDraft } from "@/types/dmp";
 
 const completeDraft = (): DmpDraft => ({
@@ -330,5 +334,14 @@ describe("each problem points at its own field", () => {
         fieldId: "contributor-user_id-c2",
       },
     ]);
+  });
+});
+
+describe("the checklist in Thai", () => {
+  it("names what's missing in Thai when Thai is chosen", () => {
+    useLocaleStore.setState({ locale: "th" });
+    const labels = computeReadiness({}).checklistItems.map((i) => i.label);
+    expect(labels).toContain("ใส่ชื่อแผน");
+    expect(labels).toContain("เพิ่มผลผลิตงานวิจัย");
   });
 });

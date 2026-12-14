@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { messages, translate as tr, type MessageKey } from "@/i18n";
 import { dmpSchema } from "@/schemas/dmp";
 import { useDmpStore } from "@/store/dmpStore";
 import type { DmpDraft } from "@/types/dmp";
@@ -17,13 +18,9 @@ export const DMP_SECTIONS = [
 
 export type DmpSection = (typeof DMP_SECTIONS)[number];
 
-export const SECTION_LABELS: Record<DmpSection, string> = {
-  general: "General",
-  dataset: "Research outputs",
-  ethical: "Ethical",
-  people: "People & cost",
-  system: "System info",
-};
+/** A section's name in the chosen language. */
+export const sectionLabel = (section: DmpSection): string =>
+  tr(`section.${section}` as MessageKey);
 
 export interface ReadinessItem {
   label: string;
@@ -97,49 +94,15 @@ const SECTION_OF: Record<string, DmpSection> = {
 };
 
 /** Field names as the forms label them, so an error points at something visible. */
-const FIELD_LABELS: Record<string, string> = {
-  title: "Title",
-  description: "Description",
-  language: "Language",
-  begin_date: "Begin date",
-  end_date: "End date",
-  alternate_identifier: "Alternate identifier",
-  ethical_issues_description: "Ethical issues description",
-  ethical_issues_report: "Ethical issues report URL",
-  name: "Name",
-  surname: "Surname",
-  role: "Role",
-  email: "Email",
-  orcid: "ORCID",
-  value: "Amount",
-  currency_code: "Currency",
-  type: "Type",
-  status: "Status",
-  access: "Access",
-  personal_data: "Personal data",
-  sensitive_data: "Sensitive data",
-  protection_level: "Protection level",
-  security_classification_level: "Security classification level",
-  keyword: "Keywords",
-  license: "Licence",
-  user_id: "Linked account",
-  domain: "Research domain",
-  domain_metadata: "Domain details",
-  preservation: "Preservation",
-  distribution: "Distribution",
-  schema_version: "Schema version",
-};
+const fieldName = (key: string): string | undefined =>
+  `field.${key}` in messages ? tr(`field.${key}` as MessageKey) : undefined;
 
 /** Repeating groups are numbered in the UI, so errors name the row. */
-const GROUP_NOUNS: Record<string, string> = {
-  dataset: "Research output",
-  contributor: "Contributor",
-  cost: "Cost item",
-  distribution: "Distribution",
-};
+const groupNoun = (key: string): string | undefined =>
+  `group.${key}` in messages ? tr(`group.${key}` as MessageKey) : undefined;
 
 const humanise = (key: string) =>
-  FIELD_LABELS[key] ??
+  fieldName(key) ??
   key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /**
@@ -153,13 +116,13 @@ const labelForPath = (path: (string | number)[]): string => {
     if (typeof segment === "number") return;
     const next = path[index + 1];
     parts.push(
-      typeof next === "number" && GROUP_NOUNS[segment]
-        ? `${GROUP_NOUNS[segment]} ${next + 1}`
+      typeof next === "number" && groupNoun(segment)
+        ? `${groupNoun(segment)} ${next + 1}`
         : humanise(segment),
     );
   });
 
-  if (parts.length === 0) return "Plan details";
+  if (parts.length === 0) return tr("path.planDetails");
   if (parts.length === 1) return parts[0];
   // "Research output 1, distribution 1: Licence": where, then what.
   const [field] = parts.slice(-1);
@@ -186,35 +149,35 @@ export const computeReadiness = (draft: DmpDraft) => {
   // uncovered failure is appended below rather than left invisible.
   const known: (ReadinessItem & { covers: string[] })[] = [
     {
-      label: "Add a title",
+      label: tr("ready.title"),
       done: Boolean(draft.title),
       section: "general",
       covers: ["title"],
       fieldId: "title",
     },
     {
-      label: "Add a description",
+      label: tr("ready.description"),
       done: Boolean(draft.description),
       section: "general",
       covers: ["description"],
       fieldId: "description",
     },
     {
-      label: "Choose a language",
+      label: tr("ready.language"),
       done: Boolean(draft.language),
       section: "general",
       covers: ["language"],
       fieldId: "language",
     },
     {
-      label: "Set begin & end dates",
+      label: tr("ready.dates"),
       done: Boolean(draft.begin_date && draft.end_date),
       section: "general",
       covers: ["begin_date", "end_date"],
       fieldId: draft.begin_date ? "end_date" : "begin_date",
     },
     {
-      label: "Answer the ethical issues question",
+      label: tr("ready.ethics"),
       done: draft.ethical_issues_exist !== undefined,
       section: "ethical",
       covers: ["ethical_issues_exist"],
@@ -223,7 +186,7 @@ export const computeReadiness = (draft: DmpDraft) => {
     ...(draft.ethical_issues_exist
       ? [
           {
-            label: "Describe the ethical issues",
+            label: tr("ready.ethicsDescription"),
             done: Boolean(draft.ethical_issues_description),
             section: "ethical" as DmpSection,
             covers: ["ethical_issues_description"],
@@ -232,19 +195,19 @@ export const computeReadiness = (draft: DmpDraft) => {
         ]
       : []),
     {
-      label: "Add a contributor",
+      label: tr("ready.contributor"),
       done: contributors.length > 0,
       section: "people",
       covers: ["contributor"],
     },
     {
-      label: "Mark exactly one primary contact",
+      label: tr("ready.oneContact"),
       done: contactCount === 1,
       section: "people",
       covers: ["contributor"],
     },
     {
-      label: "Add a research output",
+      label: tr("ready.dataset"),
       done: datasets.length > 0,
       section: "dataset",
       covers: ["dataset"],
@@ -253,8 +216,10 @@ export const computeReadiness = (draft: DmpDraft) => {
       // Names the outputs, so with several the reader knows which one.
       label:
         unprotected.length > 0 && unprotected.length < datasets.length
-          ? `Set protection & security on research output ${unprotected.map((i) => i + 1).join(", ")}`
-          : "Set protection & security on every research output",
+          ? tr("ready.protectionSome", {
+              numbers: unprotected.map((i) => i + 1).join(", "),
+            })
+          : tr("ready.protectionAll"),
       done: datasets.length > 0 && unprotected.length === 0,
       section: "dataset",
       // Only the fields it speaks for — claiming all of "dataset" hid every
@@ -289,7 +254,7 @@ export const computeReadiness = (draft: DmpDraft) => {
       );
       if (spokenFor) return;
 
-      const label = `${labelForPath(issue.path)} needs attention`;
+      const label = tr("path.needsAttention", { where: labelForPath(issue.path) });
       if (seen.has(label)) return;
       seen.add(label);
 
