@@ -98,9 +98,14 @@ test.describe("DCC checklist", () => {
   });
 
   // The entry path from spec §9: analyzing a proposal lands on the checklist.
-  // The backend runs its AI in mock mode, but embedding the proposal still
-  // takes about a minute.
+  // It needs a real AI model (a mock's canned answer isn't a draft, so no plan
+  // is created) and spends tokens, so it only runs with E2E_WITH_AI=1. Embedding
+  // the proposal takes about a minute.
   test("analyzing a proposal opens the checklist", async ({ page, request }) => {
+    test.skip(
+      process.env.E2E_WITH_AI !== "1",
+      "Set E2E_WITH_AI=1 to run this test (it calls the AI; see e2e/README.md)",
+    );
     test.setTimeout(240_000);
     const api = await apiAs(request, "researcher");
     const project = await api.post("/projects", {

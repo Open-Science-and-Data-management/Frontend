@@ -1,7 +1,7 @@
 # End-to-end tests
 
-These drive the real app against a real backend. Nothing is mocked, and they
-make no AI calls, so they cost no tokens.
+These drive the real app against a real backend. Nothing is mocked, and by
+default they make no AI calls, so they cost no tokens.
 
 ## Running
 
@@ -23,6 +23,18 @@ make no AI calls, so they cost no tokens.
 
 Without the accounts the tests are skipped, not failed, so CI stays green when
 no backend is available.
+
+One test analyzes a proposal with the AI and checks that the app opens the DCC
+checklist (`e2e/dcc.spec.ts`). It is skipped unless you opt in:
+
+```sh
+export E2E_WITH_AI=1
+```
+
+It needs the backend's real AI model (with `ai.mock = true` the canned answer
+isn't a plan draft, so no plan is created), it spends tokens, and embedding the
+proposal takes about a minute. On a machine without CUDA it also needs the
+backend's CPU fallback for embedding to work.
 
 ## What they do to the backend
 
