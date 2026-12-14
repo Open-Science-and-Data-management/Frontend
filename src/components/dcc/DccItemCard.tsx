@@ -5,12 +5,14 @@ import { Chip } from "@/components/ui/chip";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { draftMatch, itemStatus } from "@/config/dcc/progress";
+import { optionsFor } from "@/config/dcc/options";
 import { t, type DccItem } from "@/config/dcc/types";
 import type { WritePlan } from "@/config/dcc/writes";
 import { useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { DccOptionCard, fieldLabel } from "./DccOptionCard";
 import { canChooseOption } from "./canChooseOption";
+import { stillSet } from "./stillSet";
 
 type Obj = Record<string, unknown>;
 
@@ -21,26 +23,6 @@ const formatValue = (v: unknown): string => {
   if (Array.isArray(v)) return v.length === 0 ? "ว่าง" : v.map(formatValue).join(", ");
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
-};
-
-const readPath = (node: unknown, field: string): unknown => {
-  let cur = node;
-  for (const key of field.split(".")) {
-    if (cur == null || typeof cur !== "object") return undefined;
-    cur = (cur as Obj)[key];
-  }
-  return cur;
-};
-
-/** The value the draft holds now for a write's field, first dataset for dataset fields. */
-const currentValue = (draft: Obj, target: "plan" | "dataset", field: string): unknown => {
-  if (target === "plan") return draft[field];
-  const first = ((draft.dataset as Obj[] | undefined) ?? [])[0];
-  if (!first) return undefined;
-  if (field === "distribution.license") {
-    return ((first.distribution as Obj[] | undefined) ?? [])[0]?.license;
-  }
-  return readPath(first, field);
 };
 
 const CONFIRM_FIELDS: Record<string, { label: string; section: string }> = {
@@ -109,21 +91,27 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
   );
 
   const status = itemStatus(answers, item.id);
-  const options = item.options ?? [];
-  const datasets = ((draft.dataset as Obj[] | undefined) ?? []).filter(
-    (d) => typeof d.dataset_id === "string",
-  );
-  const hasDatasetWrite = options.some((o) =>
-    o.writes?.some((w) => w.target === "dataset"),
-  );
-  const noDataset =
-    hasDatasetWrite && ((draft.dataset as unknown[] | undefined) ?? []).length === 0;
-  const matched = draftMatch(item, draft as never);
   // AI suggestions only exist in server mode; local and memory never show them.
   const mode = useDccStore((s) => s.mode);
   const suggestion = useDccStore((s) => s.suggestions[item.id]);
   const aiSuggestion = mode === "server" ? suggestion : undefined;
-  const aiPick = aiSuggestion?.recommended_option_id;
+  // On items that write to the plan the registry's options always stay.
+  const options = optionsFor(item, aiSuggestion);
+  const registryShown = options === item.options;
+  const datasets = ((draft.dataset as Obj[] | undefined) ?? []).filter(
+    (d) => typeof d.dataset_id === "string",
+  );
+  const hasDatasetWrite = (item.options ?? []).some((o) =>
+    o.writes?.some((w) => w.target === "dataset"),
+  );
+  const noDataset =
+    hasDatasetWrite && ((draft.dataset as unknown[] | undefined) ?? []).length === 0;
+  // The draft can only match registry options.
+  const matched = registryShown ? draftMatch(item, draft as never) : undefined;
+  // A recommendation counts only when it names an option on screen.
+  const aiPick = options.some((o) => o.id === aiSuggestion?.recommended_option_id)
+    ? aiSuggestion?.recommended_option_id
+    : undefined;
   const selected = answer?.status === "answered" ? answer.option_ids : [];
 
   const run = async (fn: () => Promise<"saved" | "cancelled" | "error" | void>) => {
@@ -162,26 +150,12 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
     );
   };
 
-  const stillSetTo = (): string[] => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const w of options.flatMap((o) => o.writes ?? [])) {
-      const key = `${w.target}:${w.field}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(`${fieldLabel(w.field)}: ${formatValue(currentValue(draft, w.target, w.field))}`);
-    }
-    return out;
-  };
-
   const edit = (section: string, field?: string) =>
     navigate(
       `/dmp/create?section=${section}${field ? `&field=${encodeURIComponent(field)}` : ""}`,
     );
 
-  const showStillSet =
-    (answer?.status === "skipped" || (answer?.status === "answered" && answer.other_text)) &&
-    options.some((o) => o.writes?.length);
+  const stillSetLines = stillSet(item, answer, draft);
 
   return (
     <section
@@ -355,6 +329,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
               <Textarea
                 aria-label="อื่น ๆ (พิมพ์เอง)"
                 value={otherText}
+                maxLength={2000}
                 disabled={disabled}
                 onChange={(e) => setOtherText(e.target.value)}
               />
@@ -369,12 +344,26 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
             </div>
           )}
 
-          {showStillSet &&
-            stillSetTo().map((line) => (
-              <p key={line} className="text-sm text-muted-foreground">
-                แผนร่างยังตั้งไว้เป็น {line}
-              </p>
-            ))}
+          {stillSetLines.map((line) => (
+            <div
+              key={`${line.target}:${line.field}`}
+              className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+            >
+              <span>
+                แผนร่างยังตั้งไว้เป็น {fieldLabel(line.field)}: {formatValue(line.value)}
+              </span>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto p-0"
+                disabled={disabled}
+                onClick={() => edit(line.section, line.fieldId)}
+              >
+                แก้
+              </Button>
+            </div>
+          ))}
 
           {item.action === "go-to-costs" && (
             <Button
@@ -388,10 +377,24 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
             </Button>
           )}
 
-          {noDataset && answer?.status === "answered" && selected.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              บันทึกคำตอบแล้ว เพิ่มชุดข้อมูลในหน้าแก้ไขเพื่อให้ค่าถูกเขียนลงแผน
-            </p>
+          {noDataset && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span>
+                {answer?.status === "answered" && selected.length > 0
+                  ? "บันทึกคำตอบแล้ว แต่แผนยังไม่มีชุดข้อมูล ค่าจึงยังไม่ถูกเขียนลงแผน"
+                  : "แผนยังไม่มีชุดข้อมูล คำตอบข้อนี้จะบันทึกไว้แต่ยังไม่เขียนลงแผน"}
+              </span>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto p-0"
+                disabled={disabled}
+                onClick={() => edit("dataset")}
+              >
+                เพิ่มชุดข้อมูลในหน้าแก้ไข
+              </Button>
+            </div>
           )}
         </>
       )}
