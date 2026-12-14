@@ -1,4 +1,5 @@
 import * as React from "react";
+import { translate as tr } from "@/i18n";
 import { Lock } from "lucide-react";
 import { FieldStateChip } from "@/components/ui/field-state-chip";
 import { ConfidenceNote } from "@/components/ui/confidence-note";
@@ -71,10 +72,10 @@ export const FormField: React.FC<FormFieldProps> = ({
   const autoHint =
     permission === "locked" && editableBeforeApproval && !effectivelyLocked
       ? policy.isMajorTrigger
-        ? "You can change this; once approved, a change goes back for sign-off"
-        : "Editable until the plan is approved"
+        ? tr("hint.majorBeforeApproval")
+        : tr("hint.editableUntilApproved")
       : policy.isMajorTrigger
-        ? "Changing this after approval needs sign-off again"
+        ? tr("hint.majorAfterApproval")
         : undefined;
   const effectiveHint = hint ?? autoHint;
   const mode = regenerateMode(policy);
@@ -128,8 +129,8 @@ export const FormField: React.FC<FormFieldProps> = ({
       {isRegenerating && (
         <p className="text-xs text-ai" role="status">
           {mode === "polish"
-            ? "AI is polishing your wording…"
-            : "AI is rewriting this…"}
+            ? tr("hint.polishing")
+            : tr("hint.rewriting")}
         </p>
       )}
 
@@ -138,7 +139,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       )}
       {policy.noAiAssist && (
         <p className="text-xs text-muted-foreground">
-          Only you write this. The assistant won't draft or reword it.
+          {tr("hint.humanOnly")}
         </p>
       )}
       {error && (

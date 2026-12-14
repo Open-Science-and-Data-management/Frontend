@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import { MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/store/authStore";
@@ -72,7 +73,7 @@ export const PlanEditorLayout: React.FC<PlanEditorLayoutProps> = ({
                 onClick={() => setOpen(!open)}
               >
                 <MessageSquare className="mr-1.5 h-4 w-4" />
-                Ask AI
+                {tr("editor.askAi")}
               </Button>
             </div>
           )}

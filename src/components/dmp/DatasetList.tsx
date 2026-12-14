@@ -31,7 +31,7 @@ export const DatasetList: React.FC = () => {
           >
             {DatasetType.options.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {tr(`enum.datasetType.${option}`)}
               </option>
             ))}
           </Select>

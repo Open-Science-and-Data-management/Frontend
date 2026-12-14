@@ -210,7 +210,10 @@ export const CreateDmp: React.FC = () => {
                 <span />
               )}
               <span className="text-xs text-muted-foreground">
-                Section {index + 1} of {SECTIONS.length}
+                {tr("sectionNav.position", {
+                  index: index + 1,
+                  total: SECTIONS.length,
+                })}
               </span>
             </div>
 
@@ -227,7 +230,7 @@ export const CreateDmp: React.FC = () => {
               <div className="flex items-center gap-2">
                 {!canSubmit && (
                   <span className="text-xs text-muted-foreground">
-                    {unmetItems.length} still needed
+                    {tr("sectionNav.stillNeeded", { count: unmetItems.length })}
                   </span>
                 )}
                 <Button

@@ -26,14 +26,14 @@ export const SystemInfoSection: React.FC = () => {
         />
       </FormField>
       <p className="text-xs text-muted-foreground">
-        Exports validate against the{" "}
+        {tr("system.validates")}{" "}
         <a
           href={MADMP_SCHEMA_URI}
           target="_blank"
           rel="noreferrer"
           className="underline underline-offset-2 hover:text-foreground"
         >
-          published {MADMP_SCHEMA_VERSION} schema
+          {tr("system.publishedSchema", { version: MADMP_SCHEMA_VERSION })}
         </a>
         .
       </p>

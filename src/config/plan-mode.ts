@@ -42,8 +42,10 @@ export const activation = (mode: PlanMode): Activation =>
 export const statusLabel = (status: Status, mode: PlanMode): string => {
   if (isActive(status)) return activation(mode).activeLabel;
   if (isAwaitingDecision(status))
-    return mode === "independent" ? "Ready to finalize" : "Awaiting approval";
-  return "Draft";
+    return mode === "independent"
+      ? tr("status.readyToFinalize")
+      : tr("status.awaitingApproval");
+  return tr("status.draft");
 };
 
 /** The mode a plan inherits from the project that owns it. */
@@ -74,9 +76,9 @@ export const planModeOf = (
  * last stage is called what this plan's mode calls it.
  */
 export const planSteps = (mode: PlanMode) => [
-  { label: "Start" },
-  { label: "Review" },
-  { label: activation(mode).reviewed ? "Submit" : "Finalize" },
+  { label: tr("steps.start") },
+  { label: tr("steps.review") },
+  { label: tr(activation(mode).reviewed ? "steps.submit" : "steps.finalize") },
   { label: activation(mode).activeLabel },
 ];
 

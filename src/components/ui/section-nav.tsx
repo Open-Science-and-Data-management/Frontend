@@ -1,4 +1,5 @@
 import * as React from "react";
+import { translate as tr } from "@/i18n";
 import { Check } from "lucide-react";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/utils/cn";
@@ -35,7 +36,7 @@ export const SectionNav: React.FC<SectionNavProps> = ({
 
   return (
     <nav
-      aria-label="Plan sections"
+      aria-label={tr("sectionNav.label")}
       className={cn(
         horizontal ? "-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" : "space-y-1",
         className,
@@ -63,14 +64,14 @@ export const SectionNav: React.FC<SectionNavProps> = ({
             {item.outstanding !== undefined &&
               (item.outstanding > 0 ? (
                 <span
-                  title={`${item.outstanding} still needed`}
+                  title={tr("sectionNav.stillNeeded", { count: item.outstanding })}
                   className="rounded-full bg-warn-subtle px-1.5 text-[10px] font-semibold leading-4 text-warn"
                 >
                   {item.outstanding}
                 </span>
               ) : (
                 <Check
-                  aria-label="Section complete"
+                  aria-label={tr("sectionNav.complete")}
                   className="h-3.5 w-3.5 shrink-0 text-ok"
                 />
               ))}

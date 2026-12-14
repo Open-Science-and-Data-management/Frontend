@@ -1,4 +1,5 @@
 import * as React from "react";
+import { translate as tr } from "@/i18n";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import type { HeldItem } from "@/store/heldBack";
 
@@ -17,7 +18,7 @@ export const AutosaveIndicator: React.FC<{
     return (
       <span className={`${base} text-muted-foreground`} aria-live="polite">
         <Loader2 className="h-3 w-3 animate-spin" />
-        Saving…
+        {tr("save.saving")}
       </span>
     );
 
@@ -25,13 +26,13 @@ export const AutosaveIndicator: React.FC<{
     return (
       <span className={`${base} text-destructive`} aria-live="polite">
         <AlertTriangle className="h-3 w-3" />
-        Not saved
+        {tr("save.notSaved")}
         <button
           type="button"
           onClick={onRetry}
           className="font-medium underline underline-offset-2"
         >
-          Retry
+          {tr("save.retry")}
         </button>
       </span>
     );
@@ -46,8 +47,8 @@ export const AutosaveIndicator: React.FC<{
       >
         <AlertTriangle className="h-3 w-3 shrink-0" />
         <span>
-          Saved, except {first.label} ({first.reason})
-          {rest.length > 0 && ` and ${rest.length} more`}
+          {tr("save.savedExcept", { label: first.label, reason: first.reason })}
+          {rest.length > 0 && tr("save.andMore", { count: rest.length })}
         </span>
       </span>
     );
@@ -56,7 +57,7 @@ export const AutosaveIndicator: React.FC<{
   return (
     <span className={`${base} text-muted-foreground`} aria-live="polite">
       <Check className="h-3 w-3 text-ok" />
-      Saved
+      {tr("save.saved")}
     </span>
   );
 };

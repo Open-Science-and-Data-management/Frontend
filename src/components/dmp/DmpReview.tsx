@@ -1,4 +1,5 @@
 import React from "react";
+import { translate as tr } from "@/i18n";
 import {
   MADMP_SCHEMA_NAME,
   MADMP_SCHEMA_VERSION,
@@ -13,9 +14,8 @@ import { useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import type { DmpDraft } from "@/types/dmp";
 
-const EMPTY = "Not provided";
 
-const fmtDate = (d: Date | undefined) => (d ? format(d, "PP") : EMPTY);
+const fmtDate = (d: Date | undefined) => (d ? format(d, "PP") : tr("summary.notProvided"));
 
 const Section: React.FC<{
   title: string;
@@ -28,7 +28,7 @@ const Section: React.FC<{
       {onEdit && (
         <Button variant="ghost" size="sm" onClick={onEdit}>
           <Pencil className="mr-1.5 h-3.5 w-3.5" />
-          Edit
+          {tr("summary.edit")}
         </Button>
       )}
     </div>
@@ -42,7 +42,7 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({
 }) => (
   <div className="min-w-0">
     <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-    <dd className="mt-0.5 text-sm wrap-break-words">{children || EMPTY}</dd>
+    <dd className="mt-0.5 text-sm wrap-break-words">{children || tr("summary.notProvided")}</dd>
   </div>
 );
 
@@ -71,37 +71,37 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
 
   return (
     <div className="space-y-4">
-      <Section title="General" onEdit={edit("general")}>
+      <Section title={tr("section.general")} onEdit={edit("general")}>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Title">{draft.title}</Field>
-          <Field label="Language">{draft.language}</Field>
+          <Field label={tr("field.title")}>{draft.title}</Field>
+          <Field label={tr("field.language")}>{draft.language}</Field>
           <div className="sm:col-span-2">
-            <Field label="Description">{draft.description}</Field>
+            <Field label={tr("field.description")}>{draft.description}</Field>
           </div>
-          <Field label="Alternate identifier">
+          <Field label={tr("field.alternate_identifier")}>
             {draft.alternate_identifier?.identifier
               ? `${draft.alternate_identifier.type}: ${draft.alternate_identifier.identifier}`
-              : EMPTY}
+              : tr("summary.notProvided")}
           </Field>
-          <Field label="Timeline">
+          <Field label={tr("summary.timeline")}>
             {fmtDate(draft.begin_date)} → {fmtDate(draft.end_date)}
           </Field>
         </dl>
       </Section>
 
-      <Section title="Ethical" onEdit={edit("ethical")}>
+      <Section title={tr("section.ethical")} onEdit={edit("ethical")}>
         <dl className="grid grid-cols-1 gap-4">
-          <Field label="Ethical issues">
+          <Field label={tr("summary.ethicalIssues")}>
             {draft.ethical_issues_exist
-              ? "Yes, issues apply"
-              : "No ethical issues"}
+              ? tr("summary.issuesApply")
+              : tr("summary.noIssues")}
           </Field>
           {draft.ethical_issues_exist && (
             <>
-              <Field label="Description">
+              <Field label={tr("field.description")}>
                 {draft.ethical_issues_description}
               </Field>
-              <Field label="Report">
+              <Field label={tr("summary.report")}>
                 {draft.ethical_issues_report ? (
                   <a
                     href={draft.ethical_issues_report}
@@ -115,14 +115,14 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
               </Field>
             </>
           )}
-          <Field label="Indigenous data considerations">
-            {draft.indigenous_considerations || "Not applicable"}
+          <Field label={tr("ethical.indigenous")}>
+            {draft.indigenous_considerations || tr("summary.notApplicable")}
           </Field>
         </dl>
       </Section>
 
       <Section
-        title={`Research outputs (${datasets.length})`}
+        title={tr("summary.outputs", { count: datasets.length })}
         onEdit={edit("dataset")}
       >
         <div className="space-y-4">
@@ -133,7 +133,7 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
             >
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="font-medium">
-                  {d.title || "Untitled output"}
+                  {d.title || tr("summary.untitledOutput")}
                 </span>
                 <StatusBadge status="draft">{d.type}</StatusBadge>
                 <span className="text-xs text-muted-foreground capitalize">
@@ -141,25 +141,25 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                 </span>
               </div>
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Field label="Access">{d.access}</Field>
-                <Field label="Personal data">{d.personal_data}</Field>
-                <Field label="Sensitive data">{d.sensitive_data}</Field>
-                <Field label="Protection">
+                <Field label={tr("field.access")}>{d.access}</Field>
+                <Field label={tr("field.personal_data")}>{d.personal_data}</Field>
+                <Field label={tr("field.sensitive_data")}>{d.sensitive_data}</Field>
+                <Field label={tr("summary.protection")}>
                   {d.protection_level === "Other"
                     ? d.protection_level_other
                     : d.protection_level}
                 </Field>
-                <Field label="Security">
+                <Field label={tr("summary.security")}>
                   {d.security_classification_level === "Other"
                     ? d.security_classification_level_other
                     : d.security_classification_level}
                 </Field>
-                <Field label="Distributions">{d.distribution.length}</Field>
+                <Field label={tr("summary.distributions")}>{d.distribution.length}</Field>
                 {d.type === "raw" && (
-                  <Field label="Schema fields">{d.schema_fields.length}</Field>
+                  <Field label={tr("summary.schemaFields")}>{d.schema_fields.length}</Field>
                 )}
                 {d.type === "software" && (
-                  <Field label="Repository">{d.repository_url}</Field>
+                  <Field label={tr("outputs.repository")}>{d.repository_url}</Field>
                 )}
               </dl>
               {d.keyword.length > 0 && (
@@ -182,11 +182,11 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
         </div>
       </Section>
 
-      <Section title="People & cost" onEdit={edit("people")}>
+      <Section title={tr("section.people")} onEdit={edit("people")}>
         <div className="space-y-4">
           <div>
             <p className="mb-2 text-xs font-medium text-muted-foreground">
-              Contributors ({contributors.length})
+              {tr("summary.contributors", { count: contributors.length })}
             </p>
             <ul className="space-y-2">
               {contributors.map((c) => (
@@ -196,7 +196,7 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                 >
                   <div>
                     <p className="text-sm font-medium">
-                      {contributorFullName(c) || "Unnamed contributor"}
+                      {contributorFullName(c) || tr("summary.unnamed")}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {c.role}
@@ -204,7 +204,7 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                       {c.orcid ? ` · ORCID ${c.orcid}` : ""}
                     </p>
                   </div>
-                  {c.is_contact && <Chip variant="ok">Primary contact</Chip>}
+                  {c.is_contact && <Chip variant="ok">{tr("people.primaryContact")}</Chip>}
                 </li>
               ))}
             </ul>
@@ -212,10 +212,10 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
 
           <div>
             <p className="mb-2 text-xs font-medium text-muted-foreground">
-              Cost ({costs.length})
+              {tr("summary.cost", { count: costs.length })}
             </p>
             {costs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No cost items.</p>
+              <p className="text-sm text-muted-foreground">{tr("summary.noCost")}</p>
             ) : (
               <>
                 <ul className="space-y-1.5">
@@ -224,7 +224,7 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                       key={c.cost_id}
                       className="flex items-center justify-between gap-3 text-sm"
                     >
-                      <span>{c.title || "Untitled item"}</span>
+                      <span>{c.title || tr("summary.untitledItem")}</span>
                       <span className="tabular-nums">
                         {c.value.toLocaleString()} {c.currency_code}
                       </span>
@@ -232,7 +232,9 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                   ))}
                 </ul>
                 <p className="mt-2 border-t pt-2 text-right text-sm font-medium">
-                  Total: {costTotal.toLocaleString()} {costs[0]?.currency_code}
+                  {tr("summary.total", {
+                    amount: `${costTotal.toLocaleString()} ${costs[0]?.currency_code ?? ""}`,
+                  })}
                 </p>
               </>
             )}
@@ -240,12 +242,12 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
         </div>
       </Section>
 
-      <Section title="System info" onEdit={edit("system")}>
+      <Section title={tr("section.system")} onEdit={edit("system")}>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Schema version">
+          <Field label={tr("field.schema_version")}>
             {MADMP_SCHEMA_NAME} {MADMP_SCHEMA_VERSION}
           </Field>
-          <Field label="Project">
+          <Field label={tr("summary.project")}>
             {project?.project_name ?? draft.project_id}
           </Field>
         </dl>
