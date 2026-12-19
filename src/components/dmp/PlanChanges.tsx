@@ -11,6 +11,7 @@ import { countBy, diffPlans, editTypeOf, sameAt } from "@/config/plan-diff";
 import { cn } from "@/utils/cn";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { MajorEditList } from "@/components/dmp/EditApprovedPlan";
+import { useRoutePlanId } from "@/routes/planRoutes";
 
 /**
  * What the open draft would change about the plan in force, and the one action
@@ -23,17 +24,18 @@ export const PlanChanges: React.FC = () => {
   const changeText = useChangeText();
   const draft = useDmpStore((s) => s.draft);
   const dmps = useDmpStore((s) => s.dmps);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const saveMinorEdits = useDmpStore((s) => s.saveMinorEdits);
   const submitRevision = useDmpStore((s) => s.submitRevision);
   const finalize = useDmpStore((s) => s.finalize);
   const restoreVersion = useDmpStore((s) => s.restoreVersion);
+  const dmpId = useRoutePlanId();
   const restoredFrom = useDmpStore((s) => s.restoredFrom);
   const confirm = useConfirm();
   const toast = useToastStore((s) => s.toast);
   const route = activation(useOpenPlanMode());
 
-  const record = dmps.find((d) => d.dmp_id === currentDmpId);
+  const record = dmps.find((d) => d.dmp_id === openDmpId);
   const active = record?.versions.find(
     (v) => v.number === record.active_version,
   );
@@ -165,8 +167,8 @@ export const PlanChanges: React.FC = () => {
               onClick={async () => {
                 if (route.by === "self") {
                   // Nobody to wait on: the version is raised and decided at once.
-                  if (await finalize()) toast({ title: tr("changes.newVersionInForce") });
-                } else if (await submitRevision()) {
+                  if (await finalize(dmpId)) toast({ title: tr("changes.newVersionInForce") });
+                } else if (await submitRevision(dmpId)) {
                   toast({ title: tr("changes.revisionSubmitted") });
                 }
               }}
@@ -195,7 +197,7 @@ export const PlanChanges: React.FC = () => {
               variant="outline"
               className="w-full"
               onClick={async () => {
-                if (await saveMinorEdits()) toast({ title: tr("changes.saved") });
+                if (await saveMinorEdits(dmpId)) toast({ title: tr("changes.saved") });
               }}
             >
               <Check className="mr-2 h-4 w-4" />
@@ -225,7 +227,7 @@ export const PlanChanges: React.FC = () => {
                 confirmLabel: tr("editor.discard.confirm"),
               })
             ) {
-              if (await restoreVersion(active.number))
+              if (await restoreVersion(dmpId, active.number))
                 toast({ title: tr("changes.backTo", { number: active.number }) });
             }
           }}

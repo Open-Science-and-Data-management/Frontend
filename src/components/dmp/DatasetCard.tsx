@@ -37,6 +37,7 @@ import { regenerateFlag, useDmpStore } from "@/store/dmpStore";
 import type { RegenerateDirection } from "@/api/aiApi";
 import type { Dataset } from "@/types/dataset";
 import { cn } from "@/utils/cn";
+import { useRoutePlanId } from "@/routes/planRoutes";
 
 /** True for a stored value that isn't on the v3.0 list — kept, but flagged. */
 const legacy = (value: string, options: readonly string[]) =>
@@ -85,15 +86,16 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
     regenerateField,
     regeneratingFields,
   } = useDmpStore();
+  const dmpId = useRoutePlanId();
   const confirm = useConfirm();
 
   const id = dataset.dataset_id as string;
   const planInForce = useDmpStore(
     (s) =>
-      s.dmps.find((d) => d.dmp_id === s.currentDmpId)?.active_version !==
+      s.dmps.find((d) => d.dmp_id === s.openDmpId)?.active_version !==
       undefined,
   );
-  const patch = (p: Partial<Dataset>) => updateDataset(id, p);
+  const patch = (p: Partial<Dataset>) => updateDataset(dmpId, id, p);
   // The output's free text; FormField shows the control only where the
   // policy allows a rewrite, and for the researcher's own text, only once
   // there's something to polish.
@@ -108,7 +110,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
         : dataset[field];
     return {
       onRegenerate: (direction: RegenerateDirection) =>
-        regenerateField({ datasetId: id, field }, label, direction),
+        regenerateField(dmpId, { datasetId: id, field }, label, direction),
       isRegenerating:
         regeneratingFields[regenerateFlag({ datasetId: id, field })],
       hasText: Boolean(value?.trim()),
@@ -149,7 +151,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
       });
       if (!ok) return;
     }
-    changeDatasetDomain(id, next);
+    changeDatasetDomain(dmpId, id, next);
   };
 
   const composeStatement = () => {
@@ -206,7 +208,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                 className="w-40"
                 value={dataset.type}
                 onChange={(e) =>
-                  changeDatasetType(id, e.target.value as Dataset["type"])
+                  changeDatasetType(dmpId, id, e.target.value as Dataset["type"])
                 }
               >
                 {DatasetType.options.map((option) => (
@@ -276,7 +278,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                   // In a plan in force the removal is only proposed: the
                   // server cancels its tasks when the version that drops it
                   // takes effect. A plan not in force has no tasks yet.
-                  removeDataset(id);
+                  removeDataset(dmpId, id);
                 }
               }}
             >

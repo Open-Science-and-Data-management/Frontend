@@ -24,7 +24,9 @@ export const TaskDashboard: React.FC = () => {
   const dmps = useDmpStore((s) => s.dmps);
   const draft = useDmpStore((s) => s.draft);
   const dmpStatus = useDmpStore((s) => s.status);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
+  // The plan last worked on, kept across reloads: the board starts there.
+  const lastActiveDmpId = useDmpStore((s) => s.lastActiveDmpId);
   const draftCreatedAt = useDmpStore((s) => s.draftCreatedAt);
   const draftUpdatedAt = useDmpStore((s) => s.draftUpdatedAt);
   const tasksGenerated = useDmpStore((s) => s.tasksGenerated);
@@ -49,7 +51,7 @@ export const TaskDashboard: React.FC = () => {
         dmps,
         draft,
         status: dmpStatus,
-        currentDmpId,
+        openDmpId,
         draftCreatedAt,
         draftUpdatedAt,
         tasksGenerated,
@@ -58,7 +60,7 @@ export const TaskDashboard: React.FC = () => {
       dmps,
       draft,
       dmpStatus,
-      currentDmpId,
+      openDmpId,
       draftCreatedAt,
       draftUpdatedAt,
       tasksGenerated,
@@ -131,7 +133,7 @@ export const TaskDashboard: React.FC = () => {
   }, [plans, tasks, projects, projectSelected]);
 
   const [selected, setSelected] = React.useState<string>(
-    () => currentDmpId ?? tasks[0]?.dmp_id ?? ALL,
+    () => lastActiveDmpId ?? tasks[0]?.dmp_id ?? ALL,
   );
   React.useEffect(() => {
     if (selected !== ALL && !planOptions.some((p) => p.dmp_id === selected)) {
@@ -160,8 +162,8 @@ export const TaskDashboard: React.FC = () => {
   const targetDmpId =
     selected !== ALL
       ? selected
-      : currentDmpId && projectPlans.some((p) => p.dmp_id === currentDmpId)
-        ? currentDmpId
+      : lastActiveDmpId && projectPlans.some((p) => p.dmp_id === lastActiveDmpId)
+        ? lastActiveDmpId
         : projectPlans.length === 1
           ? projectPlans[0].dmp_id
           : undefined;

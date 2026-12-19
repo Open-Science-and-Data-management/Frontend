@@ -21,6 +21,7 @@ import { UpcomingTasks } from "@/components/dashboard/UpcomingTasks";
 import { PlanApprovals } from "@/components/dashboard/PlanApprovals";
 import { ProjectProgressList } from "@/components/dashboard/ProjectProgressList";
 import { useResearcherDashboard } from "@/hooks/useResearcherDashboard";
+import { useDmpLibrary } from "@/hooks/useDmpLibrary";
 import { draftHasContent, useDmpStore } from "@/store/dmpStore";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { useCurrentUser } from "@/store/authStore";
@@ -84,15 +85,19 @@ const Dashboard: React.FC<{
   const navigate = useNavigate();
   const plan = usePlanPath();
   const user = useCurrentUser();
-  const draft = useDmpStore((s) => s.draft);
-  const status = useDmpStore((s) => s.status);
+  // The plan last opened in this browser (kept across reloads), with the
+  // editor's live draft over it when it's the plan open in this tab.
+  const lastActiveDmpId = useDmpStore((s) => s.lastActiveDmpId);
+  const lastActive = useDmpLibrary().find((d) => d.dmp_id === lastActiveDmpId);
   const quota = useQuotaStore((s) => s.quota);
   const tokensLeft = useQuotaStore((s) => s.tokensLeft());
 
   const now = new Date();
-  // A draft still in the editor is the most likely thing to pick back up.
+  // A draft still being written is the most likely thing to pick back up.
   const openDraft =
-    status === "draft" && draftHasContent(draft) ? draft : undefined;
+    lastActive?.status === "draft" && draftHasContent(lastActive.draft)
+      ? lastActive.draft
+      : undefined;
 
   const summary = [
     data.dueThisWeek.length > 0 &&

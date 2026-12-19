@@ -32,7 +32,7 @@ export const ProjectTasks: React.FC<{
   const dmps = useDmpStore((s) => s.dmps);
   const draft = useDmpStore((s) => s.draft);
   const status = useDmpStore((s) => s.status);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const draftCreatedAt = useDmpStore((s) => s.draftCreatedAt);
   const draftUpdatedAt = useDmpStore((s) => s.draftUpdatedAt);
   const tasksGenerated = useDmpStore((s) => s.tasksGenerated);
@@ -45,7 +45,7 @@ export const ProjectTasks: React.FC<{
         dmps,
         draft,
         status,
-        currentDmpId,
+        openDmpId,
         draftCreatedAt,
         draftUpdatedAt,
         tasksGenerated,
@@ -54,7 +54,7 @@ export const ProjectTasks: React.FC<{
       dmps,
       draft,
       status,
-      currentDmpId,
+      openDmpId,
       draftCreatedAt,
       draftUpdatedAt,
       tasksGenerated,

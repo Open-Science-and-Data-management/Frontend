@@ -13,12 +13,12 @@ import { STATUS_LABELS } from "@/components/task/TaskMeta";
  * output as it returned.
  */
 export const ReopenTasksPrompt: React.FC = () => {
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const offers = useTaskStore((s) => s.reopenOffers);
   const reopenFromOffer = useTaskStore((s) => s.reopenFromOffer);
   const dismiss = useTaskStore((s) => s.dismissReopenOffer);
   const toast = useToastStore((s) => s.toast);
-  const offer = offers.find((o) => o.dmp_id === currentDmpId);
+  const offer = offers.find((o) => o.dmp_id === openDmpId);
   const [chosen, setChosen] = React.useState<string[]>([]);
 
   if (!offer) return null;

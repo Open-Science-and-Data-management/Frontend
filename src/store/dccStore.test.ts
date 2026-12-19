@@ -50,7 +50,7 @@ const setPlan = (
   draft: DmpDraft,
   status: "draft" | "pending" | "approved" = "draft",
 ) => {
-  useDmpStore.setState({ draft, currentDmpId: "p1", status });
+  useDmpStore.setState({ draft, openDmpId: "p1", status });
 };
 
 const dataset = () =>
@@ -270,7 +270,7 @@ describe("dccStore", () => {
   });
 
   it("does nothing when the plan store holds a different plan", async () => {
-    useDmpStore.setState({ currentDmpId: "other" });
+    useDmpStore.setState({ openDmpId: "other" });
     const setField = vi.spyOn(useDmpStore.getState(), "setField");
     const update = vi.spyOn(useDmpStore.getState(), "updateDataset");
     const confirm = vi.fn(async () => true);

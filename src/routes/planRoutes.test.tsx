@@ -99,7 +99,8 @@ beforeEach(() => {
     plan(id, id === "dmp-a" ? "Plan A" : "Plan B"),
   );
   useDmpStore.setState({
-    currentDmpId: null,
+    openDmpId: null,
+    lastActiveDmpId: null,
     draft: {},
     dmps: [],
     opening: false,
@@ -132,15 +133,15 @@ describe("plan paths (F5)", () => {
 describe("PlanRoute (F5)", () => {
   it("opens the plan the URL names before showing the screen", async () => {
     await render("/dmp/dmp-a/edit");
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-a");
+    expect(useDmpStore.getState().openDmpId).toBe("dmp-a");
     expect(text()).toContain("Editing Plan A");
   });
 
   it("follows the URL, not the plan another tab left in localStorage", async () => {
     // Another tab opened plan B last; this tab reloads on plan A.
-    useDmpStore.setState({ currentDmpId: "dmp-b" });
+    useDmpStore.setState({ openDmpId: "dmp-b" });
     await render("/dmp/dmp-a/edit");
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-a");
+    expect(useDmpStore.getState().openDmpId).toBe("dmp-a");
     expect(text()).toContain("Editing Plan A");
     expect(text()).not.toContain("Plan B");
   });
@@ -149,10 +150,10 @@ describe("PlanRoute (F5)", () => {
     await render("/dmp/dmp-a/edit");
     const open = vi.spyOn(useDmpStore.getState(), "openDmp");
     await act(async () => {
-      useDmpStore.setState({ currentDmpId: null });
+      useDmpStore.setState({ openDmpId: null });
     });
     expect(open).not.toHaveBeenCalled();
-    expect(useDmpStore.getState().currentDmpId).toBeNull();
+    expect(useDmpStore.getState().openDmpId).toBeNull();
     expect(text()).toContain("This plan is closed");
     expect(text()).not.toContain("Editing");
   });
@@ -162,7 +163,7 @@ describe("PlanRoute (F5)", () => {
     expect(text()).toContain("Editing Plan B");
     await act(async () => go(-1));
     await settle();
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-a");
+    expect(useDmpStore.getState().openDmpId).toBe("dmp-a");
     expect(text()).toContain("Editing Plan A");
     await act(async () => go(1));
     await settle();
@@ -188,7 +189,7 @@ describe("a late answer from the plan left behind (F5, review A)", () => {
     await act(async () => answerA(plan("dmp-a", "Plan A")));
     await settle();
     const state = useDmpStore.getState();
-    expect(state.currentDmpId).toBe("dmp-b");
+    expect(state.openDmpId).toBe("dmp-b");
     expect(state.draft.title).toBe("Plan B");
     expect(state.opening).toBe(false);
     expect(text()).toContain("Editing Plan B");
@@ -238,7 +239,7 @@ describe("a late answer from the plan left behind (F5, review A)", () => {
 
 describe("a plan that can't be opened (F5, review C)", () => {
   it("says not found, and doesn't show another plan instead", async () => {
-    useDmpStore.setState({ currentDmpId: "dmp-b" });
+    useDmpStore.setState({ openDmpId: "dmp-b" });
     vi.mocked(dmpsApi.get).mockRejectedValue(
       new ApiError({ status: 404, code: "dmp_not_found", message: "x" }),
     );
@@ -283,7 +284,7 @@ describe("an archived plan (F5, review B)", () => {
     expect(text()).toContain("This plan is archived");
     expect(text()).not.toContain("Editing");
     // Let go of, so nothing autosaves into it.
-    expect(useDmpStore.getState().currentDmpId).toBeNull();
+    expect(useDmpStore.getState().openDmpId).toBeNull();
   });
 
   it("notices an archive from another tab when this one is looked at again", async () => {
@@ -297,7 +298,7 @@ describe("an archived plan (F5, review B)", () => {
     });
     await settle();
     expect(text()).toContain("This plan is archived");
-    expect(useDmpStore.getState().currentDmpId).toBeNull();
+    expect(useDmpStore.getState().openDmpId).toBeNull();
   });
 
   it("keeps unsaved edits made in this tab when another archived it", async () => {
@@ -314,20 +315,20 @@ describe("an archived plan (F5, review B)", () => {
     await settle();
     expect(text()).toContain("This plan is archived");
     expect(text()).toContain("Unsaved changes in this tab are still kept");
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-a");
+    expect(useDmpStore.getState().openDmpId).toBe("dmp-a");
     expect(useDmpStore.getState().draft.title).toBe("Mine");
   });
 });
 
 describe("old plan URLs (F5)", () => {
   it("go to the same screen of the plan last open, keeping the query", async () => {
-    useDmpStore.setState({ currentDmpId: "dmp-a" });
+    useDmpStore.setState({ lastActiveDmpId: "dmp-a" });
     await render("/dmp/create?section=dataset");
     expect(text()).toContain("/dmp/dmp-a/edit?section=dataset");
   });
 
   it("keep several query parameters and the hash", async () => {
-    useDmpStore.setState({ currentDmpId: "dmp-a" });
+    useDmpStore.setState({ lastActiveDmpId: "dmp-a" });
     await render("/dmp/create?section=dataset&field=title#notes");
     expect(text()).toContain("/dmp/dmp-a/edit?section=dataset&field=title#notes");
     expect(text()).not.toContain("/dmp/create");

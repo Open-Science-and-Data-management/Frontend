@@ -7,7 +7,7 @@ import { useConfirm } from "@/components/ui/confirm-provider";
 import { useDmpStore, type PlanVersion } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
-import { usePlanPath } from "@/routes/planRoutes";
+import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
 
 const STATE: Record<
   "in_force" | "superseded" | "rejected" | "pending",
@@ -45,8 +45,9 @@ export const VersionHistory: React.FC = () => {
   const confirm = useConfirm();
   const toast = useToastStore((s) => s.toast);
   const restoreVersion = useDmpStore((s) => s.restoreVersion);
+  const dmpId = useRoutePlanId();
   const record = useDmpStore((s) =>
-    s.dmps.find((d) => d.dmp_id === s.currentDmpId),
+    s.dmps.find((d) => d.dmp_id === s.openDmpId),
   );
   if (!record || record.versions.length === 0) return null;
 
@@ -62,7 +63,7 @@ export const VersionHistory: React.FC = () => {
         : `Its content replaces your working draft. If that differs from version ${active} in a way that needs sign-off, it goes back for approval like any other change. Unsubmitted edits are replaced.`,
       confirmLabel: `Restore version ${v.number}`,
     });
-    if (!ok || !(await restoreVersion(v.number))) return;
+    if (!ok || !(await restoreVersion(dmpId, v.number))) return;
     toast({
       title: `Version ${v.number} loaded into the editor`,
       description: "Review the changes, then save or submit them.",

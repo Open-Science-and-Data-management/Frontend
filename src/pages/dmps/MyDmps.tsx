@@ -42,7 +42,8 @@ export const MyDmps: React.FC = () => {
   const dmps = useDmpStore((s) => s.dmps);
   const draft = useDmpStore((s) => s.draft);
   const status = useDmpStore((s) => s.status);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
+  const lastActiveDmpId = useDmpStore((s) => s.lastActiveDmpId);
   const draftCreatedAt = useDmpStore((s) => s.draftCreatedAt);
   const draftUpdatedAt = useDmpStore((s) => s.draftUpdatedAt);
   const tasksGenerated = useDmpStore((s) => s.tasksGenerated);
@@ -69,7 +70,7 @@ export const MyDmps: React.FC = () => {
         dmps,
         draft,
         status,
-        currentDmpId,
+        openDmpId,
         draftCreatedAt,
         draftUpdatedAt,
         tasksGenerated,
@@ -78,7 +79,7 @@ export const MyDmps: React.FC = () => {
       dmps,
       draft,
       status,
-      currentDmpId,
+      openDmpId,
       draftCreatedAt,
       draftUpdatedAt,
       tasksGenerated,
@@ -263,7 +264,7 @@ export const MyDmps: React.FC = () => {
                 key={dmp.dmp_id}
                 dmp={dmp}
                 projectName={projectName(dmp.project_id)}
-                isCurrent={dmp.dmp_id === currentDmpId}
+                isCurrent={dmp.dmp_id === lastActiveDmpId}
                 onOpen={handleOpen}
               />
             ))}

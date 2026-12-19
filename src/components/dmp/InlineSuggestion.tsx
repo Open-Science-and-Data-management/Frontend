@@ -38,9 +38,9 @@ export const InlineSuggestion: React.FC<{
   /** What the field holds now, to tell a suggestion that's gone out of date. */
   currentValue: unknown;
 }> = ({ match, currentValue }) => {
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const entries = useAiThread(
-    (s) => s.threads[scopeKey(currentDmpId)] ?? NO_ENTRIES,
+    (s) => s.threads[scopeKey(openDmpId)] ?? NO_ENTRIES,
   );
   const acceptProposal = useChatStore((s) => s.acceptProposal);
   const rejectProposal = useChatStore((s) => s.rejectProposal);

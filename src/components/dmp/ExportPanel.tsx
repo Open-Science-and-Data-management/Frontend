@@ -20,11 +20,11 @@ export const ExportPanel: React.FC = () => {
   const draft = useDmpStore((s) => s.draft);
   const status = useDmpStore((s) => s.status);
   const dmps = useDmpStore((s) => s.dmps);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const projects = useProjectStore((s) => s.projects);
   const toast = useToastStore((s) => s.toast);
   const planMode = useOpenPlanMode();
-  const record = dmps.find((d) => d.dmp_id === currentDmpId);
+  const record = dmps.find((d) => d.dmp_id === openDmpId);
   const { plan, version } = exportSource({ draft, record });
   const canExport = dmpSchema.safeParse(plan).success;
   // Edits since the version in force, which the file deliberately leaves out.
@@ -39,7 +39,7 @@ export const ExportPanel: React.FC = () => {
       draft,
       status,
       record,
-      dmpId: currentDmpId ?? "unsaved-dmp",
+      dmpId: openDmpId ?? "unsaved-dmp",
       planMode,
       projectName,
     });

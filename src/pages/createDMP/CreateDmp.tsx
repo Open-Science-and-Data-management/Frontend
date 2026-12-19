@@ -28,7 +28,7 @@ import { useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { isActive, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
-import { usePlanPath } from "@/routes/planRoutes";
+import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
 import { ConflictPanel } from "@/components/dmp/ConflictPanel";
 
 // One list of sections, shared with the readiness checklist.
@@ -42,11 +42,12 @@ const isSection = (value: string | null): value is Section =>
 export const CreateDmp: React.FC = () => {
   const navigate = useNavigate();
   const plan = usePlanPath();
+  const dmpId = useRoutePlanId();
   const [searchParams, setSearchParams] = useSearchParams();
   const { closeDraft } = useDmpStore();
   const toast = useToastStore((s) => s.toast);
   const status = useDmpStore((s) => s.status);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const saveState = useDmpStore((s) => s.saveState);
   const hasConflict = useDmpStore((s) => s.conflict !== null);
   const heldBack = useDmpStore((s) => s.heldBack);
@@ -132,7 +133,7 @@ export const CreateDmp: React.FC = () => {
             <AutosaveIndicator
               state={saveState}
               heldBack={heldBack}
-              onRetry={() => void flushDraft()}
+              onRetry={() => void flushDraft(dmpId)}
               waitingOnChoices={hasConflict}
             />
             <Button
@@ -167,8 +168,8 @@ export const CreateDmp: React.FC = () => {
             <>
               <PlanChanges />
               <ReadyChecklist items={checklistItems} onNavigate={setSection} />
-              {currentDmpId && (
-                <DccSummary dmpId={currentDmpId} variant="rail" />
+              {openDmpId && (
+                <DccSummary dmpId={openDmpId} variant="rail" />
               )}
               {!planIsActive && (
                 <Button
@@ -278,7 +279,7 @@ export const CreateDmp: React.FC = () => {
         cancelLabel={tr("editor.keepEditing")}
         confirmVariant="destructive"
         onConfirm={async () => {
-          const outcome = await closeDraft();
+          const outcome = await closeDraft(dmpId);
           if (outcome === "kept") return;
           if (outcome === "archived")
             toast({

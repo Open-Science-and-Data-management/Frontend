@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.spyOn(dmpsApi, "list").mockResolvedValue([] as never);
   refresh = vi.fn();
   useDmpStore.setState({
-    currentDmpId: "dmp-a",
+    lastActiveDmpId: "dmp-a",
     opening: false,
     refreshDmp: refresh as never,
   });
@@ -50,7 +50,7 @@ describe("loadAccountData and the plan last open", () => {
     );
     await loadAccountData();
     expect(refresh).toHaveBeenCalledWith("dmp-a");
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-a");
+    expect(useDmpStore.getState().lastActiveDmpId).toBe("dmp-a");
   });
 
   it("lets go of a plan the server says is gone", async () => {
@@ -58,23 +58,37 @@ describe("loadAccountData and the plan last open", () => {
       new ApiError({ status: 404, code: "dmp_not_found", message: "gone" }),
     );
     await loadAccountData();
-    expect(useDmpStore.getState().currentDmpId).toBeNull();
+    expect(useDmpStore.getState().lastActiveDmpId).toBeNull();
   });
 
   it("doesn't let go of a plan another screen opened meanwhile", async () => {
     refresh.mockImplementation(async () => {
       // A tab moves to plan B while A's refresh is out.
-      useDmpStore.setState({ currentDmpId: "dmp-b" });
+      useDmpStore.setState({ lastActiveDmpId: "dmp-b" });
       throw new ApiError({ status: 404, code: "dmp_not_found", message: "gone" });
     });
     await loadAccountData();
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-b");
+    expect(useDmpStore.getState().lastActiveDmpId).toBe("dmp-b");
   });
 
   it("leaves a plan screen that's opening its plan to do it", async () => {
     useDmpStore.setState({ opening: true });
     await loadAccountData();
     expect(refresh).not.toHaveBeenCalled();
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-a");
+    expect(useDmpStore.getState().lastActiveDmpId).toBe("dmp-a");
+  });
+});
+
+describe("the plan last opened vs the plan open here (F5 layer 2)", () => {
+  it("a gone last-opened plan doesn't close the editor's plan", async () => {
+    useDmpStore.setState({ openDmpId: "dmp-a" });
+    refresh.mockRejectedValue(
+      new ApiError({ status: 404, code: "dmp_not_found", message: "gone" }),
+    );
+    await loadAccountData();
+    expect(useDmpStore.getState().lastActiveDmpId).toBeNull();
+    // The plan screen shows "not found" itself (PlanRoute).
+    expect(useDmpStore.getState().openDmpId).toBe("dmp-a");
+    useDmpStore.setState({ openDmpId: null });
   });
 });

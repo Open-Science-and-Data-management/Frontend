@@ -29,7 +29,7 @@ import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 import { activation, isActive } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
-import { usePlanPath } from "@/routes/planRoutes";
+import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
 
 const TRACKER_STAGES = ["Submitted", "Under review", "Decision"];
 /** Independent plans never queue for anyone, so they have no review step. */
@@ -40,19 +40,20 @@ const GENERATE_STEPS = ["Drafting tasks with AI", "Saving them to the plan"];
 
 export const Status: React.FC = () => {
   const plan = usePlanPath();
+  const dmpId = useRoutePlanId();
   const changeText = useChangeText();
   const navigate = useNavigate();
   const { status, tasksGenerated, finalize, markTasksGenerated } =
     useDmpStore();
   const hasTokensFor = useQuotaStore((s) => s.hasTokensFor);
   const tokensLeft = useQuotaStore((s) => s.tokensLeft);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const addGeneratedTasks = useTaskStore((s) => s.addGeneratedTasks);
   const toast = useToastStore((s) => s.toast);
 
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const dmps = useDmpStore((s) => s.dmps);
-  const record = dmps.find((d) => d.dmp_id === currentDmpId);
+  const record = dmps.find((d) => d.dmp_id === openDmpId);
   // Who approved the version in force, as recorded when they did.
   const decider = record?.versions.find(
     (v) => v.number === record.active_version,
@@ -84,7 +85,7 @@ export const Status: React.FC = () => {
   const stageIndex = isApproved ? stages.length - 1 : route.reviewed ? 1 : 0;
 
   const runGeneration = async () => {
-    if (!currentDmpId) {
+    if (!openDmpId) {
       toast({ title: "Open a plan first", variant: "destructive" });
       return;
     }
@@ -92,7 +93,7 @@ export const Status: React.FC = () => {
     setStep(0);
     try {
       // Drafted by the server from the version in force, then saved.
-      const { tasks, result } = await draftTasks(currentDmpId, {
+      const { tasks, result } = await draftTasks(openDmpId, {
         datasetIds: outputs.map((d) => d.dataset_id as string),
       });
       if (tasks.length === 0) {
@@ -104,15 +105,15 @@ export const Status: React.FC = () => {
         return;
       }
       setStep(1);
-      if (!(await addGeneratedTasks(currentDmpId, tasks))) return;
-      markTasksGenerated(currentDmpId);
+      if (!(await addGeneratedTasks(openDmpId, tasks))) return;
+      markTasksGenerated(openDmpId);
       toast({
         title: `${tasks.length} tasks generated`,
         description: `Used ${totalTokens(result.usage).toLocaleString()} tokens.`,
       });
       // The tasks belong to the plan they were made for, wherever the person
       // is now; only take them to the board if they're still on that plan.
-      if (useDmpStore.getState().currentDmpId === currentDmpId)
+      if (useDmpStore.getState().openDmpId === openDmpId)
         navigate("/tasks");
     } catch (err) {
       reportAiError(err, { what: "generate tasks", retry: runGeneration });
@@ -126,15 +127,15 @@ export const Status: React.FC = () => {
   // whether this plan has any rather than remembering it here.
   const loadTasks = useTaskStore((s) => s.loadForPlans);
   const planHasTasks = useTaskStore((s) =>
-    s.tasks.some((t) => t.dmp_id === currentDmpId),
+    s.tasks.some((t) => t.dmp_id === openDmpId),
   );
   React.useEffect(() => {
-    if (currentDmpId && isApproved)
-      void loadTasks([currentDmpId]).catch(() => undefined);
-  }, [currentDmpId, isApproved, loadTasks]);
+    if (openDmpId && isApproved)
+      void loadTasks([openDmpId]).catch(() => undefined);
+  }, [openDmpId, isApproved, loadTasks]);
   React.useEffect(() => {
-    if (planHasTasks && currentDmpId) markTasksGenerated(currentDmpId);
-  }, [planHasTasks, currentDmpId, markTasksGenerated]);
+    if (planHasTasks && openDmpId) markTasksGenerated(openDmpId);
+  }, [planHasTasks, openDmpId, markTasksGenerated]);
 
   if (returned) {
     return (
@@ -228,7 +229,7 @@ export const Status: React.FC = () => {
                 className="mt-4"
                 size="sm"
                 onClick={async () => {
-                  if (await finalize())
+                  if (await finalize(dmpId))
                     toast({
                       title: `Version ${revision.number} is now in force`,
                     });
@@ -362,7 +363,7 @@ export const Status: React.FC = () => {
               className="mt-2"
               size="sm"
               onClick={async () => {
-                if (await finalize()) toast({ title: "Plan finalized" });
+                if (await finalize(dmpId)) toast({ title: "Plan finalized" });
               }}
             >
               {route.action}

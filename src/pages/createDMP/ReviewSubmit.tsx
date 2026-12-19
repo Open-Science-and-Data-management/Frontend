@@ -14,13 +14,14 @@ import { useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { activation, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
-import { usePlanPath } from "@/routes/planRoutes";
+import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
 
 export const ReviewSubmit: React.FC = () => {
   const navigate = useNavigate();
   const plan = usePlanPath();
+  const dmpId = useRoutePlanId();
   const draft = useDmpStore((s) => s.draft);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const submitForApproval = useDmpStore((s) => s.submitForApproval);
   const finalize = useDmpStore((s) => s.finalize);
   const mode = useOpenPlanMode();
@@ -32,7 +33,7 @@ export const ReviewSubmit: React.FC = () => {
   // The server takes a plan's first submission once. After that, changes
   // go through revisions from the editor, which need a version in force.
   const versions = useDmpStore(
-    (s) => s.dmps.find((d) => d.dmp_id === s.currentDmpId)?.versions,
+    (s) => s.dmps.find((d) => d.dmp_id === s.openDmpId)?.versions,
   );
   const submitted = (versions?.length ?? 0) > 0;
   // Every version sent back and none in force: the server has no way to take
@@ -85,7 +86,7 @@ export const ReviewSubmit: React.FC = () => {
     setConfirmOpen(false);
     // The server checks the plan again and may refuse; the store says why.
     const ok =
-      route.by === "self" ? await finalize() : await submitForApproval();
+      route.by === "self" ? await finalize(dmpId) : await submitForApproval(dmpId);
     if (!ok) return;
     toast({
       title:
@@ -134,7 +135,7 @@ export const ReviewSubmit: React.FC = () => {
 
           <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
             <ReadyChecklist items={checklistItems} onNavigate={goToSection} />
-            {currentDmpId && <DccSummary dmpId={currentDmpId} variant="review" />}
+            {openDmpId && <DccSummary dmpId={openDmpId} variant="review" />}
 
             {canSubmit ? (
               <>

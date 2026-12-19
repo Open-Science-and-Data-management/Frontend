@@ -10,6 +10,7 @@ import { dmpFieldPolicy } from "@/config/field-policy";
 import { IdentifierType, LANGUAGE_CODES } from "@/schemas/shared";
 import { useDmpStore } from "@/store/dmpStore";
 import type { RegenerateDirection } from "@/api/aiApi";
+import { useRoutePlanId } from "@/routes/planRoutes";
 
 const toDateInputValue = (d: Date | undefined) => dayString(d);
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
@@ -30,6 +31,7 @@ const LANGUAGE_CHOICES = LANGUAGE_CODES.flatMap((code) => {
 export const GeneralSection: React.FC = () => {
   const { draft, regeneratingFields, setField, regenerateField } =
     useDmpStore();
+  const dmpId = useRoutePlanId();
   // Only what the analysis reported. Absent, the fields make no claim about
   // where their values came from.
   const provenance = useDmpStore((s) => s.provenance);
@@ -37,7 +39,7 @@ export const GeneralSection: React.FC = () => {
   const runRegenerate =
     (key: "title" | "description", label: string) =>
     (direction: RegenerateDirection) =>
-      regenerateField(key, label, direction);
+      regenerateField(dmpId, key, label, direction);
 
   return (
     <div className="space-y-6">
@@ -59,7 +61,7 @@ export const GeneralSection: React.FC = () => {
         <Input
           id="title"
           value={draft.title ?? ""}
-          onChange={(e) => setField("title", e.target.value)}
+          onChange={(e) => setField(dmpId, "title", e.target.value)}
           placeholder={tr("general.titlePlaceholder")}
         />
       </FormField>
@@ -83,7 +85,7 @@ export const GeneralSection: React.FC = () => {
           id="description"
           rows={4}
           value={draft.description ?? ""}
-          onChange={(e) => setField("description", e.target.value)}
+          onChange={(e) => setField(dmpId, "description", e.target.value)}
           placeholder={tr("general.descriptionPlaceholder")}
         />
       </FormField>
@@ -100,7 +102,7 @@ export const GeneralSection: React.FC = () => {
           id="language"
           className="max-w-64"
           value={draft.language ?? ""}
-          onChange={(e) => setField("language", e.target.value)}
+          onChange={(e) => setField(dmpId, "language", e.target.value)}
         >
           <option value="" disabled>
             {tr("general.select")}
@@ -130,7 +132,7 @@ export const GeneralSection: React.FC = () => {
             placeholder={tr("general.identifierValue")}
             value={draft.alternate_identifier?.identifier ?? ""}
             onChange={(e) =>
-              setField("alternate_identifier", {
+              setField(dmpId, "alternate_identifier", {
                 type: draft.alternate_identifier?.type ?? "doi",
                 identifier: e.target.value,
               })
@@ -141,7 +143,7 @@ export const GeneralSection: React.FC = () => {
             className="w-28"
             value={draft.alternate_identifier?.type ?? "doi"}
             onChange={(e) =>
-              setField("alternate_identifier", {
+              setField(dmpId, "alternate_identifier", {
                 identifier: draft.alternate_identifier?.identifier ?? "",
                 type: e.target.value as (typeof IdentifierType.options)[number],
               })
@@ -169,7 +171,7 @@ export const GeneralSection: React.FC = () => {
             type="date"
             value={toDateInputValue(draft.begin_date)}
             onChange={(e) =>
-              setField("begin_date", fromDayString(e.target.value))
+              setField(dmpId, "begin_date", fromDayString(e.target.value))
             }
           />
         </FormField>
@@ -186,7 +188,7 @@ export const GeneralSection: React.FC = () => {
             type="date"
             value={toDateInputValue(draft.end_date)}
             onChange={(e) =>
-              setField("end_date", fromDayString(e.target.value))
+              setField(dmpId, "end_date", fromDayString(e.target.value))
             }
           />
         </FormField>

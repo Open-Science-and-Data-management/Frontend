@@ -252,14 +252,14 @@ export const buildDmpList = (state: {
   dmps: DmpRecord[];
   draft: DmpDraft;
   status: DmpStatus;
-  currentDmpId: string | null;
+  openDmpId: string | null;
   draftCreatedAt: Date;
   draftUpdatedAt: Date;
   tasksGenerated: boolean;
   includeArchived?: boolean;
 }): DmpRecord[] => {
   const list = state.dmps.map((record) =>
-    record.dmp_id === state.currentDmpId && draftHasContent(state.draft)
+    record.dmp_id === state.openDmpId && draftHasContent(state.draft)
       ? {
           ...record,
           title: state.draft.title?.trim() || record.title,
@@ -395,7 +395,17 @@ interface DmpDraftState {
   dmps: DmpRecord[];
   /** Whether the library has been loaded from the server this session. */
   libraryStatus: "idle" | "loading" | "ready" | "error";
-  currentDmpId: string | null;
+  /**
+   * The plan whose editor state the fields above hold, in this tab (F5).
+   * Never persisted: a reload or another tab starts with none, and opens a
+   * plan from its URL. Every editor action works on this plan only.
+   */
+  openDmpId: string | null;
+  /**
+   * The plan last opened in this browser, for Home's "continue" and old
+   * plan URLs. Persisted. Never a fallback for a change to a plan.
+   */
+  lastActiveDmpId: string | null;
   /** The open plan is being fetched. */
   opening: boolean;
   /**
@@ -428,8 +438,11 @@ interface DmpDraftState {
    * found archived. Only when nothing in it is unsaved; true if released.
    */
   releasePlan: (id: string) => boolean;
-  /** Saves any pending edits to the server now. */
-  flushDraft: () => Promise<boolean>;
+  /**
+   * Saves the plan's pending edits now. False, and nothing saved, unless
+   * `dmpId` is the plan open in the editor (F5 layer 2).
+   */
+  flushDraft: (dmpId: string | null) => Promise<boolean>;
   /** Saves every plan with edits, open or not. False if any are left. */
   flushAll: () => Promise<boolean>;
   /** Drops every unsaved edit, e.g. when signing out anyway. */
@@ -457,10 +470,12 @@ interface DmpDraftState {
   pendingVersion: () => PlanVersion | undefined;
   /** What the open draft changes, against the content the server shares. */
   pendingChanges: () => FieldChange[];
-  saveMinorEdits: () => Promise<boolean>;
-  submitRevision: () => Promise<boolean>;
-  restoreVersion: (number: number) => Promise<boolean>;
-  submitForApproval: () => Promise<boolean>;
+  // Workflow actions on a plan. Each refuses (false, nothing sent) unless
+  // `dmpId` is the plan open in the editor.
+  saveMinorEdits: (dmpId: string | null) => Promise<boolean>;
+  submitRevision: (dmpId: string | null) => Promise<boolean>;
+  restoreVersion: (dmpId: string | null, number: number) => Promise<boolean>;
+  submitForApproval: (dmpId: string | null) => Promise<boolean>;
   /** Committee and chief: decide the version of `dmpId` that's waiting. */
   approveDmp: (
     dmpId: string,
@@ -472,31 +487,58 @@ interface DmpDraftState {
     approver: Approver,
     note: string,
   ) => Promise<boolean>;
-  finalize: () => Promise<boolean>;
-  /** Marks the plan the tasks were generated for — the open one by default. */
-  markTasksGenerated: (dmpId?: string | null) => void;
+  finalize: (dmpId: string | null) => Promise<boolean>;
+  /**
+   * Marks the plan the tasks were generated for. Any plan, open or not: the
+   * tasks belong to it wherever the person is now. Library state only, not
+   * the plan's content.
+   */
+  markTasksGenerated: (dmpId: string) => void;
 
-  setField: <K extends keyof DmpDraft>(key: K, value: DmpDraft[K]) => void;
-  addContributor: () => void;
+  // Editor actions. Each takes the plan it's for, and is ignored unless
+  // that plan is the one open in the editor (F5 layer 2): a callback from a
+  // screen, dialog or store working on another plan changes nothing.
+  setField: <K extends keyof DmpDraft>(
+    dmpId: string | null,
+    key: K,
+    value: DmpDraft[K],
+  ) => void;
+  addContributor: (dmpId: string | null) => void;
   /**
    * Adds the signed-in person from their own profile, linked to their account.
    * False (and nothing added) when nobody is signed in or they're already in
    * the plan: one account, one contributor.
    */
-  addContributorFromProfile: () => boolean;
-  updateContributor: (id: string, patch: Partial<Contributor>) => void;
-  removeContributor: (id: string) => void;
-  setPrimaryContact: (id: string) => void;
-  addCost: () => void;
-  updateCost: (id: string, patch: Partial<Cost>) => void;
-  removeCost: (id: string) => void;
-  addDataset: (type: Dataset["type"]) => void;
-  updateDataset: (id: string, patch: Partial<Dataset>) => void;
+  addContributorFromProfile: (dmpId: string | null) => boolean;
+  updateContributor: (
+    dmpId: string | null,
+    id: string,
+    patch: Partial<Contributor>,
+  ) => void;
+  removeContributor: (dmpId: string | null, id: string) => void;
+  setPrimaryContact: (dmpId: string | null, id: string) => void;
+  addCost: (dmpId: string | null) => void;
+  updateCost: (dmpId: string | null, id: string, patch: Partial<Cost>) => void;
+  removeCost: (dmpId: string | null, id: string) => void;
+  addDataset: (dmpId: string | null, type: Dataset["type"]) => void;
+  updateDataset: (
+    dmpId: string | null,
+    id: string,
+    patch: Partial<Dataset>,
+  ) => void;
   /** False once an output has been dropped from the version in force. */
   datasetExists: (dmpId: string, datasetId: string) => boolean;
-  removeDataset: (id: string) => void;
-  changeDatasetType: (id: string, type: Dataset["type"]) => void;
-  changeDatasetDomain: (id: string, domain: Dataset["domain"]) => void;
+  removeDataset: (dmpId: string | null, id: string) => void;
+  changeDatasetType: (
+    dmpId: string | null,
+    id: string,
+    type: Dataset["type"],
+  ) => void;
+  changeDatasetDomain: (
+    dmpId: string | null,
+    id: string,
+    domain: Dataset["domain"],
+  ) => void;
 
   /** A plan's working copy by thread scope — the open one, or its record. */
   draftFor: (scope: string) => DmpDraft | undefined;
@@ -516,6 +558,7 @@ interface DmpDraftState {
   startManual: (projectId?: string) => Promise<string | undefined>;
   /** AI rewrite of one free-text field, kept as a suggestion to accept. */
   regenerateField: (
+    dmpId: string | null,
     target: RegenerateTarget,
     label: string,
     direction: RegenerateDirection,
@@ -525,7 +568,9 @@ interface DmpDraftState {
    * Leaves the editor. A submitted plan only loses unsubmitted edits; one
    * never submitted is archived. Nothing is deleted.
    */
-  closeDraft: () => Promise<"discarded" | "kept" | "archived" | "cleared">;
+  closeDraft: (
+    dmpId: string | null,
+  ) => Promise<"discarded" | "kept" | "archived">;
 }
 
 const emptyDraft: DmpDraft = {};
@@ -750,6 +795,34 @@ const takeUnsaved = (
   }
 };
 
+/**
+ * A plan id as stored, or null: plan ids are UUIDs, but anything shaped
+ * like an id passes (tests use short ones); junk, empty or overlong values
+ * don't.
+ */
+export const planIdOrNull = (value: unknown): string | null =>
+  typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(value)
+    ? value
+    : null;
+
+/**
+ * Stored state from an older version. Version 4 kept `currentDmpId`, which
+ * meant both "open here" and "last opened": it carries over as the last
+ * opened only. Anything older, newer or unreadable starts with none.
+ */
+export const migrateDmpsState = (
+  persisted: unknown,
+  version: number,
+): { lastActiveDmpId: string | null } => ({
+  lastActiveDmpId:
+    version === 4
+      ? planIdOrNull(
+          (persisted as { currentDmpId?: unknown } | null | undefined)
+            ?.currentDmpId,
+        )
+      : null,
+});
+
 /** Numbers each openDmp, so a late answer can tell it was overtaken. */
 let openGeneration = 0;
 
@@ -768,15 +841,19 @@ export const useDmpStore = create<DmpDraftState>()(
         }, SAVE_DELAY_MS);
       };
 
-      const touch = () => {
+      /** Whether `dmpId` is the plan the editor holds: no other is changed. */
+      const owns = (dmpId: string | null): dmpId is string =>
+        dmpId !== null && get().openDmpId === dmpId;
+
+      /** Marks the open plan's draft changed and schedules its save. */
+      const touch = (dmpId: string) => {
         set({ saveState: "unsaved", draftUpdatedAt: new Date() });
-        const id = get().currentDmpId;
-        if (id) schedule(sessionOf(id));
+        schedule(sessionOf(dmpId));
       };
 
       /** Shows the plan's clashes, if it's the open one. */
       const showConflict = (session: EditorSession) => {
-        if (get().currentDmpId === session.dmpId && !session.closed)
+        if (get().openDmpId === session.dmpId && !session.closed)
           set({ conflict: conflictView(session) });
       };
 
@@ -804,14 +881,14 @@ export const useDmpStore = create<DmpDraftState>()(
       const editorOf = (session: EditorSession) =>
         session.parked
           ? { draft: session.parked.draft, revision: session.parked.revision }
-          : get().currentDmpId === session.dmpId && !session.closed
+          : get().openDmpId === session.dmpId && !session.closed
             ? { draft: get().draft, revision: get().draftRevision }
             : null;
 
       const isDirty = (session: EditorSession) =>
         session.parked
           ? session.parked.dirty
-          : get().currentDmpId === session.dmpId &&
+          : get().openDmpId === session.dmpId &&
             get().saveState !== "saved";
 
       /** Writes to the plan's own editor state, wherever it lives now. */
@@ -845,7 +922,7 @@ export const useDmpStore = create<DmpDraftState>()(
             }));
           return;
         }
-        if (get().currentDmpId !== session.dmpId) return;
+        if (get().openDmpId !== session.dmpId) return;
         set({
           ...(patch.draft ? { draft: patch.draft } : {}),
           ...(patch.revision !== undefined
@@ -987,12 +1064,18 @@ export const useDmpStore = create<DmpDraftState>()(
         return run;
       };
 
-      /** Applies a change to the open draft and schedules the save. */
+      /**
+       * Applies a change to `dmpId`'s draft and schedules the save, only if
+       * it's the plan open in the editor. True if applied.
+       */
       const edit = (
+        dmpId: string | null,
         update: (state: DmpDraftState) => Partial<DmpDraftState>,
       ) => {
+        if (!owns(dmpId)) return false;
         set(update);
-        touch();
+        touch(dmpId);
+        return true;
       };
 
       const putRecord = (record: DmpRecord) =>
@@ -1009,7 +1092,7 @@ export const useDmpStore = create<DmpDraftState>()(
           get().dmps.find((d) => d.dmp_id === plan.dmp_id)?.tasks_generated,
         );
         putRecord(record);
-        if (get().currentDmpId === plan.dmp_id && plan.draft) {
+        if (get().openDmpId === plan.dmp_id && plan.draft) {
           set({
             status: record.status,
             draftCreatedAt: record.created_at,
@@ -1018,7 +1101,7 @@ export const useDmpStore = create<DmpDraftState>()(
           const session = sessionOf(plan.dmp_id);
           const revision = plan.draft_revision ?? 0;
           const take = () => {
-            if (get().currentDmpId !== plan.dmp_id || session.closed) return;
+            if (get().openDmpId !== plan.dmp_id || session.closed) return;
             if (revision < get().draftRevision) {
               // An older answer than one already applied (the plan was
               // reopened, or saved, since this was asked): ignore it.
@@ -1066,7 +1149,7 @@ export const useDmpStore = create<DmpDraftState>()(
               );
               set({ draft: recovered.merged });
               showConflict(session);
-              touch();
+              touch(plan.dmp_id);
               useToastStore.getState().toast({
                 title: "Unsaved changes recovered",
                 description:
@@ -1082,14 +1165,18 @@ export const useDmpStore = create<DmpDraftState>()(
         return record;
       };
 
-      /** Runs a workflow action on the open plan with a fresh revision. */
+      /**
+       * Runs a workflow action on `dmpId` with a fresh revision; refused
+       * unless it's the plan open in the editor.
+       */
       const act = async (
+        dmpId: string | null,
         label: string,
         run: (id: string, revision: number) => Promise<unknown>,
       ) => {
-        const id = get().currentDmpId;
-        if (!id) return false;
-        if (!(await get().flushDraft())) return false;
+        if (!owns(dmpId)) return false;
+        const id = dmpId;
+        if (!(await get().flushDraft(id))) return false;
         try {
           await run(id, get().draftRevision);
           await get().refreshDmp(id);
@@ -1111,7 +1198,8 @@ export const useDmpStore = create<DmpDraftState>()(
         tasksGenerated: false,
         dmps: [],
         libraryStatus: "idle",
-        currentDmpId: null,
+        openDmpId: null,
+        lastActiveDmpId: null,
         opening: false,
         openError: null,
         conflict: null,
@@ -1160,7 +1248,7 @@ export const useDmpStore = create<DmpDraftState>()(
 
         openDmp: (id) => {
           if (
-            get().currentDmpId === id &&
+            get().openDmpId === id &&
             !get().opening &&
             get().openError?.dmpId !== id
           )
@@ -1171,7 +1259,7 @@ export const useDmpStore = create<DmpDraftState>()(
           const generation = ++openGeneration;
           const cached = get().dmps.find((d) => d.dmp_id === id);
           // The plan being left keeps its edits, and saves them now (F1).
-          const leaving = get().currentDmpId;
+          const leaving = get().openDmpId;
           if (leaving && leaving !== id) {
             const left = sessionOf(leaving);
             const dirty = get().saveState !== "saved";
@@ -1188,7 +1276,8 @@ export const useDmpStore = create<DmpDraftState>()(
           session.parked = undefined;
           if (!parked) session.lastSaved = cached?.draft ?? {};
           set({
-            currentDmpId: id,
+            openDmpId: id,
+            lastActiveDmpId: id,
             opening: true,
             draft: parked?.draft ?? cached?.draft ?? emptyDraft,
             status: cached?.status ?? "draft",
@@ -1229,15 +1318,16 @@ export const useDmpStore = create<DmpDraftState>()(
         releasePlan: (id) => {
           const session = sessions.get(id);
           if (
-            get().currentDmpId !== id ||
+            get().openDmpId !== id ||
             get().saveState !== "saved" ||
             (session && (session.busy > 0 || session.timer !== null))
           )
             return false;
           endSession(id);
-          set({
+          set((state) => ({
+            ...(state.lastActiveDmpId === id ? { lastActiveDmpId: null } : {}),
             conflict: null,
-            currentDmpId: null,
+            openDmpId: null,
             draft: emptyDraft,
             status: "draft",
             draftRevision: 0,
@@ -1246,14 +1336,13 @@ export const useDmpStore = create<DmpDraftState>()(
             provenance: null,
             restoredFrom: null,
             heldBack: [],
-          });
+          }));
           return true;
         },
 
-        flushDraft: async () => {
-          const id = get().currentDmpId;
-          if (!id) return true;
-          return flush(sessionOf(id));
+        flushDraft: async (dmpId) => {
+          if (!owns(dmpId)) return false;
+          return flush(sessionOf(dmpId));
         },
 
         flushAll: async () => {
@@ -1278,14 +1367,14 @@ export const useDmpStore = create<DmpDraftState>()(
         chooseConflict: (dmpId, key, choice) => {
           const session = sessions.get(dmpId);
           const item = session?.conflict?.items.get(key);
-          if (!session || !item || get().currentDmpId !== dmpId) return;
+          if (!session || !item || get().openDmpId !== dmpId) return;
           item.choice = choice ?? undefined;
           showConflict(session);
         },
 
         chooseAllConflicts: (dmpId, choice) => {
           const session = sessions.get(dmpId);
-          if (!session?.conflict || get().currentDmpId !== dmpId) return;
+          if (!session?.conflict || get().openDmpId !== dmpId) return;
           session.conflict.items.forEach((item) => {
             item.choice = choice;
           });
@@ -1295,7 +1384,7 @@ export const useDmpStore = create<DmpDraftState>()(
         applyConflicts: async (dmpId, revision) => {
           const session = sessions.get(dmpId);
           const pending = session?.conflict;
-          if (!session || !pending || get().currentDmpId !== dmpId)
+          if (!session || !pending || get().openDmpId !== dmpId)
             return "none";
           // Picks made against an older server copy don't apply to a newer.
           if (pending.revision !== revision) return "stale";
@@ -1333,7 +1422,7 @@ export const useDmpStore = create<DmpDraftState>()(
             putRecord(toRecord(await dmpsApi.unarchive(id)));
             // Still open here (it was archived from elsewhere): edits held
             // back while it was archived come back now, and save.
-            if (get().currentDmpId === id)
+            if (get().openDmpId === id)
               await get()
                 .refreshDmp(id)
                 .catch(() => {});
@@ -1344,39 +1433,39 @@ export const useDmpStore = create<DmpDraftState>()(
         },
 
         activeVersion: () => {
-          const { dmps, currentDmpId } = get();
-          const record = dmps.find((d) => d.dmp_id === currentDmpId);
+          const { dmps, openDmpId } = get();
+          const record = dmps.find((d) => d.dmp_id === openDmpId);
           return record?.versions.find(
             (v) => v.number === record.active_version,
           );
         },
 
         pendingVersion: () => {
-          const { dmps, currentDmpId } = get();
+          const { dmps, openDmpId } = get();
           return dmps
-            .find((d) => d.dmp_id === currentDmpId)
+            .find((d) => d.dmp_id === openDmpId)
             ?.versions.find((v) => v.status === "pending");
         },
 
         pendingChanges: () => {
-          const { dmps, currentDmpId, draft } = get();
-          const record = dmps.find((d) => d.dmp_id === currentDmpId);
+          const { dmps, openDmpId, draft } = get();
+          const record = dmps.find((d) => d.dmp_id === openDmpId);
           if (!record?.active_version || !record.review_snapshot) return [];
           return diffPlans(record.review_snapshot, draft);
         },
 
-        saveMinorEdits: () =>
-          act("Minor edits weren't saved", (id, rev) =>
+        saveMinorEdits: (dmpId) =>
+          act(dmpId, "Minor edits weren't saved", (id, rev) =>
             dmpsApi.saveMinorEdits(id, rev),
           ),
 
-        submitRevision: () =>
-          act("The revision wasn't submitted", (id, rev) =>
+        submitRevision: (dmpId) =>
+          act(dmpId, "The revision wasn't submitted", (id, rev) =>
             dmpsApi.submitRevision(id, rev),
           ),
 
-        restoreVersion: async (number) => {
-          const ok = await act("That version wasn't restored", (id, rev) =>
+        restoreVersion: async (dmpId, number) => {
+          const ok = await act(dmpId, "That version wasn't restored", (id, rev) =>
             dmpsApi.restore(id, number, rev),
           );
           if (ok)
@@ -1387,13 +1476,13 @@ export const useDmpStore = create<DmpDraftState>()(
           return ok;
         },
 
-        submitForApproval: () =>
-          act("The plan wasn't submitted", (id, rev) =>
+        submitForApproval: (dmpId) =>
+          act(dmpId, "The plan wasn't submitted", (id, rev) =>
             dmpsApi.submit(id, rev),
           ),
 
-        finalize: () =>
-          act("The plan wasn't finalized", (id, rev) =>
+        finalize: (dmpId) =>
+          act(dmpId, "The plan wasn't finalized", (id, rev) =>
             dmpsApi.finalize(id, rev),
           ),
 
@@ -1437,30 +1526,31 @@ export const useDmpStore = create<DmpDraftState>()(
           }
         },
 
-        markTasksGenerated: (dmpId = get().currentDmpId) =>
+        markTasksGenerated: (dmpId) =>
           set((state) => ({
             tasksGenerated:
-              dmpId === state.currentDmpId ? true : state.tasksGenerated,
+              dmpId === state.openDmpId ? true : state.tasksGenerated,
             dmps: state.dmps.map((d) =>
               d.dmp_id === dmpId ? { ...d, tasks_generated: true } : d,
             ),
           })),
 
-        setField: (key, value) =>
-          edit((state) => ({
+        setField: (dmpId, key, value) =>
+          edit(dmpId, (state) => ({
             draft: { ...state.draft, [key]: value },
             provenance: withoutProvenance(state.provenance, [String(key)]),
           })),
 
-        addContributor: () =>
-          edit((state) => {
+        addContributor: (dmpId) =>
+          edit(dmpId, (state) => {
             const list = state.draft.contributor ?? [];
             const next = createEmptyContributor();
             if (list.length === 0) next.is_contact = true;
             return { draft: { ...state.draft, contributor: [...list, next] } };
           }),
 
-        addContributorFromProfile: () => {
+        addContributorFromProfile: (dmpId) => {
+          if (!owns(dmpId)) return false;
           const user = useAuthStore.getState().user;
           if (!user?.user_id) return false;
           const list = get().draft.contributor ?? [];
@@ -1470,17 +1560,16 @@ export const useDmpStore = create<DmpDraftState>()(
             ...contributorFromUser(user),
             is_contact: !list.some((c) => c.is_contact),
           };
-          edit((state) => ({
+          return edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               contributor: [...(state.draft.contributor ?? []), next],
             },
           }));
-          return true;
         },
 
-        updateContributor: (id, patch) =>
-          edit((state) => ({
+        updateContributor: (dmpId, id, patch) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               contributor: (state.draft.contributor ?? []).map((c) =>
@@ -1489,8 +1578,8 @@ export const useDmpStore = create<DmpDraftState>()(
             },
           })),
 
-        removeContributor: (id) =>
-          edit((state) => ({
+        removeContributor: (dmpId, id) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               contributor: (state.draft.contributor ?? []).filter(
@@ -1499,8 +1588,8 @@ export const useDmpStore = create<DmpDraftState>()(
             },
           })),
 
-        setPrimaryContact: (id) =>
-          edit((state) => ({
+        setPrimaryContact: (dmpId, id) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               contributor: (state.draft.contributor ?? []).map((c) => ({
@@ -1510,16 +1599,16 @@ export const useDmpStore = create<DmpDraftState>()(
             },
           })),
 
-        addCost: () =>
-          edit((state) => ({
+        addCost: (dmpId) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               cost: [...(state.draft.cost ?? []), createEmptyCost()],
             },
           })),
 
-        updateCost: (id, patch) =>
-          edit((state) => ({
+        updateCost: (dmpId, id, patch) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               cost: (state.draft.cost ?? []).map((c) =>
@@ -1528,16 +1617,16 @@ export const useDmpStore = create<DmpDraftState>()(
             },
           })),
 
-        removeCost: (id) =>
-          edit((state) => ({
+        removeCost: (dmpId, id) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               cost: (state.draft.cost ?? []).filter((c) => c.cost_id !== id),
             },
           })),
 
-        addDataset: (type) =>
-          edit((state) => ({
+        addDataset: (dmpId, type) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               dataset: [
@@ -1554,14 +1643,14 @@ export const useDmpStore = create<DmpDraftState>()(
           // it, so an output removed in an unapproved edit still exists.
           const list = record?.active_version
             ? record.review_snapshot?.dataset
-            : state.currentDmpId === dmpId
+            : state.openDmpId === dmpId
               ? state.draft.dataset
               : record?.draft.dataset;
           return (list ?? []).some((d) => d.dataset_id === datasetId);
         },
 
-        updateDataset: (id, patch) =>
-          edit((state) => {
+        updateDataset: (dmpId, id, patch) =>
+          edit(dmpId, (state) => {
             const index = (state.draft.dataset ?? []).findIndex(
               (d) => d.dataset_id === id,
             );
@@ -1579,8 +1668,8 @@ export const useDmpStore = create<DmpDraftState>()(
             };
           }),
 
-        removeDataset: (id) =>
-          edit((state) => ({
+        removeDataset: (dmpId, id) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               dataset: (state.draft.dataset ?? []).filter(
@@ -1589,8 +1678,8 @@ export const useDmpStore = create<DmpDraftState>()(
             },
           })),
 
-        changeDatasetDomain: (id, domain) =>
-          edit((state) => ({
+        changeDatasetDomain: (dmpId, id, domain) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               dataset: (state.draft.dataset ?? []).map((d) => {
@@ -1613,8 +1702,8 @@ export const useDmpStore = create<DmpDraftState>()(
             },
           })),
 
-        changeDatasetType: (id, type) =>
-          edit((state) => ({
+        changeDatasetType: (dmpId, id, type) =>
+          edit(dmpId, (state) => ({
             draft: {
               ...state.draft,
               dataset: (state.draft.dataset ?? []).map((d) => {
@@ -1632,7 +1721,7 @@ export const useDmpStore = create<DmpDraftState>()(
 
         draftFor: (scope) => {
           const state = get();
-          if (scope === state.currentDmpId) return state.draft;
+          if (scope === state.openDmpId) return state.draft;
           return state.dmps.find((d) => d.dmp_id === scope)?.draft;
         },
 
@@ -1643,7 +1732,7 @@ export const useDmpStore = create<DmpDraftState>()(
           replace,
           signal,
         }) => {
-          const from = get().currentDmpId;
+          const from = get().openDmpId;
           // Redrafting the open plan replaces its draft on the server: save
           // what's typed first, and remember where the run started, so
           // anything typed while it runs goes on top of the AI's draft
@@ -1670,7 +1759,7 @@ export const useDmpStore = create<DmpDraftState>()(
             const dmpId = result.dmpId ?? replace;
             if (!dmpId) throw new Error("The analysis didn't produce a plan.");
             // Still where they started? Then take them to the new plan.
-            const opened = get().currentDmpId === from;
+            const opened = get().openDmpId === from;
             if (opened) get().openDmp(dmpId);
             const record = await get().refreshDmp(dmpId);
             // The server doesn't report coverage; a draft that leaves much of
@@ -1722,9 +1811,9 @@ export const useDmpStore = create<DmpDraftState>()(
           }
         },
 
-        regenerateField: async (target, label, direction) => {
-          const id = get().currentDmpId;
-          if (!id) return;
+        regenerateField: async (dmpId, target, label, direction) => {
+          if (!owns(dmpId)) return;
+          const id = dmpId;
           const field = fieldOf(get().draft, target);
           // Free text only; the researcher's own words only reworded.
           const mode = regenerateMode(field.policy);
@@ -1740,7 +1829,7 @@ export const useDmpStore = create<DmpDraftState>()(
             regeneratingFields: { ...s.regeneratingFields, [flag]: true },
           }));
           try {
-            if (!(await get().flushDraft())) return;
+            if (!(await get().flushDraft(id))) return;
             await runAiAction(id, "regenerate-field", {
               path: field.path,
               label,
@@ -1761,7 +1850,8 @@ export const useDmpStore = create<DmpDraftState>()(
           } catch (err) {
             reportAiError(err, {
               what: `regenerate ${label}`,
-              retry: () => void get().regenerateField(target, label, direction),
+              retry: () =>
+                void get().regenerateField(id, target, label, direction),
             });
           } finally {
             set((s) => ({
@@ -1821,14 +1911,17 @@ export const useDmpStore = create<DmpDraftState>()(
           return targets.filter((t) => t.value.trim().length > 0);
         },
 
-        closeDraft: async () => {
-          const id = get().currentDmpId;
+        closeDraft: async (dmpId) => {
+          // Only the plan open in the editor is closed from it.
+          if (!owns(dmpId)) return "kept";
+          const id = dmpId;
           const record = get().dmps.find((d) => d.dmp_id === id);
           const clear = () => {
-            if (id) endSession(id);
-            set({
+            endSession(id);
+            set((state) => ({
+              ...(state.lastActiveDmpId === id ? { lastActiveDmpId: null } : {}),
               conflict: null,
-              currentDmpId: null,
+              openDmpId: null,
               draft: emptyDraft,
               status: "draft",
               draftRevision: 0,
@@ -1836,12 +1929,8 @@ export const useDmpStore = create<DmpDraftState>()(
               coverage: null,
               provenance: null,
               restoredFrom: null,
-            });
+            }));
           };
-          if (!id) {
-            clear();
-            return "cleared";
-          }
           // Leaving the plan drops its unsaved edits, but a save already on
           // its way must land before the plan is discarded or archived.
           const session = sessionOf(id);
@@ -1869,10 +1958,21 @@ export const useDmpStore = create<DmpDraftState>()(
     {
       name: storageKey("dmps"),
       storage: jsonStorage,
-      version: 4,
-      // Only which plan was open: the server holds everything else.
-      partialize: (state) => ({ currentDmpId: state.currentDmpId }),
-      migrate: () => ({ currentDmpId: null }),
+      // 5: `currentDmpId` became `lastActiveDmpId` (F5 layer 2). The plan
+      // open in a tab is never persisted.
+      version: 5,
+      // Only the plan last opened: the server holds everything else.
+      partialize: (state) => ({ lastActiveDmpId: state.lastActiveDmpId }),
+      migrate: migrateDmpsState,
+      // Whatever is stored, only a well-formed id gets in, and nothing
+      // else stored there (an editor field, an open plan) is taken.
+      merge: (persisted, current) => ({
+        ...current,
+        lastActiveDmpId: planIdOrNull(
+          (persisted as { lastActiveDmpId?: unknown } | null | undefined)
+            ?.lastActiveDmpId,
+        ),
+      }),
     },
   ),
 );
@@ -1894,7 +1994,7 @@ export const saveBeforeSignOut = async (confirmDiscard: () => boolean) => {
 /** Edits not yet confirmed by the server, in any plan. */
 export const hasUnsavedEdits = () => {
   const state = useDmpStore.getState();
-  if (state.currentDmpId && state.saveState !== "saved") return true;
+  if (state.openDmpId && state.saveState !== "saved") return true;
   return [...sessions.values()].some(
     (session) =>
       session.busy > 0 || session.timer !== null || !!session.parked?.dirty,
@@ -1912,7 +2012,7 @@ onSessionChange(() => {
     sessions.forEach((session) => {
       const editor = session.parked
         ? session.parked
-        : state.currentDmpId === session.dmpId
+        : state.openDmpId === session.dmpId
           ? { draft: state.draft, dirty: state.saveState !== "saved" }
           : null;
       if (editor?.dirty && !session.closed)
@@ -1928,7 +2028,8 @@ onSessionChange(() => {
     conflict: null,
     dmps: [],
     libraryStatus: "idle",
-    currentDmpId: null,
+    openDmpId: null,
+    lastActiveDmpId: null,
     draft: emptyDraft,
     status: "draft",
     draftRevision: 0,

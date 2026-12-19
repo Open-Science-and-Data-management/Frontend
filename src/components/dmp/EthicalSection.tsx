@@ -8,6 +8,7 @@ import { InlineSuggestion } from "@/components/dmp/InlineSuggestion";
 import { dmpFieldPolicy } from "@/config/field-policy";
 import { useDmpStore } from "@/store/dmpStore";
 import { dmpDraftSchema } from "@/schemas/dmp";
+import { useRoutePlanId } from "@/routes/planRoutes";
 
 /** Empty is fine — the report is optional; anything else must parse as a URL. */
 const isValidReportUrl = (value: string | undefined) =>
@@ -16,6 +17,7 @@ const isValidReportUrl = (value: string | undefined) =>
 export const EthicalSection: React.FC = () => {
   const { draft, setField, regenerateField, regeneratingFields } =
     useDmpStore();
+  const dmpId = useRoutePlanId();
 
   return (
     <div className="space-y-6">
@@ -30,7 +32,7 @@ export const EthicalSection: React.FC = () => {
             id="ethical_issues_exist"
             checked={draft.ethical_issues_exist ?? false}
             onCheckedChange={(checked) =>
-              setField("ethical_issues_exist", checked)
+              setField(dmpId, "ethical_issues_exist", checked)
             }
           />
           <span className="text-sm text-muted-foreground">
@@ -48,7 +50,7 @@ export const EthicalSection: React.FC = () => {
             required
             hasText={Boolean(draft.ethical_issues_description?.trim())}
             onRegenerate={(direction) =>
-              regenerateField(
+              regenerateField(dmpId, 
                 "ethical_issues_description",
                 tr("field.ethical_issues_description"),
                 direction,
@@ -67,7 +69,7 @@ export const EthicalSection: React.FC = () => {
               rows={3}
               value={draft.ethical_issues_description ?? ""}
               onChange={(e) =>
-                setField("ethical_issues_description", e.target.value)
+                setField(dmpId, "ethical_issues_description", e.target.value)
               }
               placeholder={tr("ethical.descriptionPlaceholder")}
             />
@@ -85,7 +87,7 @@ export const EthicalSection: React.FC = () => {
               value={draft.ethical_issues_report ?? ""}
               invalid={!isValidReportUrl(draft.ethical_issues_report)}
               onChange={(e) =>
-                setField("ethical_issues_report", e.target.value)
+                setField(dmpId, "ethical_issues_report", e.target.value)
               }
               placeholder="https://ethics.university.edu/approvals/2025-041"
             />
@@ -108,7 +110,7 @@ export const EthicalSection: React.FC = () => {
           rows={2}
           value={draft.indigenous_considerations ?? ""}
           onChange={(e) =>
-            setField("indigenous_considerations", e.target.value)
+            setField(dmpId, "indigenous_considerations", e.target.value)
           }
           placeholder={tr("ethical.leaveBlank")}
         />

@@ -69,13 +69,13 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
     Boolean(s.draft.title || s.draft.description),
   );
   const planTitle = useDmpStore((s) => s.draft.title);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   // One thread per plan: whatever the AI did to this plan, wherever it was
   // triggered from, shows up here.
   const entries = useAiThread(
-    (s) => s.threads[scopeKey(currentDmpId)] ?? NO_ENTRIES,
+    (s) => s.threads[scopeKey(openDmpId)] ?? NO_ENTRIES,
   );
-  const paging = useAiThread((s) => s.paging[scopeKey(currentDmpId)]);
+  const paging = useAiThread((s) => s.paging[scopeKey(openDmpId)]);
   const loadThread = useAiThread((s) => s.load);
   const loadEarlier = useAiThread((s) => s.loadEarlier);
   const { pathname, search } = useLocation();
@@ -89,14 +89,14 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
   // A reply on its way for another plan is that plan's business; here it
   // only blocks a second request, which the store can't run alongside.
   const thinkingHere = useAiThread((s) =>
-    pendingTicket ? s.resolve(pendingTicket) === scopeKey(currentDmpId) : false,
+    pendingTicket ? s.resolve(pendingTicket) === scopeKey(openDmpId) : false,
   );
   const endRef = React.useRef<HTMLDivElement>(null);
 
   // The thread lives on the server; this plan's newest page comes in once.
   React.useEffect(() => {
-    void loadThread(currentDmpId);
-  }, [loadThread, currentDmpId]);
+    void loadThread(openDmpId);
+  }, [loadThread, openDmpId]);
 
   // Follows new entries only: older ones loaded above shouldn't yank the
   // view down to the bottom.
@@ -231,7 +231,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                 size="sm"
                 className="w-full text-muted-foreground"
                 isLoading={paging.loading}
-                onClick={() => void loadEarlier(currentDmpId)}
+                onClick={() => void loadEarlier(openDmpId)}
               >
                 Show earlier
               </Button>

@@ -74,7 +74,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
         : undefined;
   const draftProjectId = useDmpStore((s) => s.draft.project_id);
   const dmps = useDmpStore((s) => s.dmps);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const hasTokensFor = useQuotaStore((s) => s.hasTokensFor);
   const toast = useToastStore((s) => s.toast);
 
@@ -89,7 +89,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
 
   const plan = dmps.find((d) => d.dmp_id === task.dmp_id);
   const projectId =
-    (task.dmp_id === currentDmpId ? draftProjectId : undefined) ??
+    (task.dmp_id === openDmpId ? draftProjectId : undefined) ??
     plan?.project_id ??
     draftProjectId ??
     projects[0]?.project_id;

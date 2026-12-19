@@ -32,7 +32,7 @@ import { useDmpStore } from "@/store/dmpStore";
  * plan, so the identity split (openDmpId) changes one line here.
  */
 
-const openId = () => useDmpStore.getState().currentDmpId;
+const openId = () => useDmpStore.getState().openDmpId;
 const store = () => useDmpStore.getState();
 
 const deferred = <T,>() => {
@@ -80,7 +80,7 @@ const open = async (id: string) => {
 
 beforeEach(() => {
   localStorage.clear();
-  useDmpStore.setState({ currentDmpId: null, dmps: [], conflict: null, restoredFrom: null, coverage: null, regeneratingFields: {} });
+  useDmpStore.setState({ openDmpId: null, dmps: [], conflict: null, restoredFrom: null, coverage: null, regeneratingFields: {} });
   server = { "dmp-1": planA(), "dmp-2": planB() };
   vi.spyOn(dmpsApi, "get").mockImplementation(async (id) => server[id]);
   vi.spyOn(dmpsApi, "list").mockResolvedValue([]);
@@ -88,7 +88,7 @@ beforeEach(() => {
 
 afterEach(() => {
   store().abandonUnsaved();
-  useDmpStore.setState({ currentDmpId: null, conflict: null });
+  useDmpStore.setState({ openDmpId: null, conflict: null });
   vi.restoreAllMocks();
 });
 

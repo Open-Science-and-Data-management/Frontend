@@ -8,9 +8,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { CURRENCY_CODES } from "@/schemas/shared";
 import { useDmpStore } from "@/store/dmpStore";
+import { useRoutePlanId } from "@/routes/planRoutes";
 
 export const CostList: React.FC = () => {
   const { draft, addCost, updateCost, removeCost } = useDmpStore();
+  const dmpId = useRoutePlanId();
   const confirm = useConfirm();
   const costs = draft.cost ?? [];
   const total = costs.reduce((sum, c) => sum + (c.value || 0), 0);
@@ -25,7 +27,7 @@ export const CostList: React.FC = () => {
             {tr("cost.hint")}
           </p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={addCost}>
+        <Button type="button" variant="outline" size="sm" onClick={() => addCost(dmpId)}>
           <Plus className="mr-1.5 h-3.5 w-3.5" />
           {tr("cost.add")}
         </Button>
@@ -54,7 +56,7 @@ export const CostList: React.FC = () => {
                 id={`cost-title-${cost.cost_id}`}
                 value={cost.title}
                 onChange={(e) =>
-                  updateCost(cost.cost_id as string, { title: e.target.value })
+                  updateCost(dmpId, cost.cost_id as string, { title: e.target.value })
                 }
               />
             </div>
@@ -70,7 +72,7 @@ export const CostList: React.FC = () => {
                 rows={1}
                 value={cost.description ?? ""}
                 onChange={(e) =>
-                  updateCost(cost.cost_id as string, {
+                  updateCost(dmpId, cost.cost_id as string, {
                     description: e.target.value,
                   })
                 }
@@ -89,7 +91,7 @@ export const CostList: React.FC = () => {
                 min={0}
                 value={cost.value}
                 onChange={(e) =>
-                  updateCost(cost.cost_id as string, {
+                  updateCost(dmpId, cost.cost_id as string, {
                     value: Number(e.target.value) || 0,
                   })
                 }
@@ -106,7 +108,7 @@ export const CostList: React.FC = () => {
                 id={`cost-currency-${cost.cost_id}`}
                 value={cost.currency_code}
                 onChange={(e) =>
-                  updateCost(cost.cost_id as string, {
+                  updateCost(dmpId, cost.cost_id as string, {
                     currency_code: e.target.value,
                   })
                 }
@@ -130,7 +132,7 @@ export const CostList: React.FC = () => {
                     confirmLabel: tr("common.remove"),
                   })
                 )
-                  removeCost(cost.cost_id as string);
+                  removeCost(dmpId, cost.cost_id as string);
               }}
               aria-label={`Remove ${cost.title || "cost item"}`}
             >

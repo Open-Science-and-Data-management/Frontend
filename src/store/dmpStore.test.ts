@@ -37,7 +37,7 @@ const listState = (over: Partial<Parameters<typeof buildDmpList>[0]> = {}) => ({
   dmps: [record()],
   draft: {} as DmpDraft,
   status: "draft" as const,
-  currentDmpId: null,
+  openDmpId: null,
   draftCreatedAt: new Date("2025-02-01T00:00:00.000Z"),
   draftUpdatedAt: new Date("2025-02-02T00:00:00.000Z"),
   tasksGenerated: false,
@@ -49,7 +49,8 @@ beforeEach(() => {
   useDmpStore.setState({
     dmps: [record(), record({ dmp_id: "dmp-2", title: "Other plan" })],
     draft: {},
-    currentDmpId: null,
+    openDmpId: null,
+    lastActiveDmpId: null,
     status: "draft",
     tasksGenerated: false,
   });
@@ -73,7 +74,7 @@ describe("buildDmpList", () => {
     const list = buildDmpList(
       listState({
         draft: { title: "Renamed while editing" },
-        currentDmpId: "dmp-1",
+        openDmpId: "dmp-1",
       }),
     );
 
@@ -86,14 +87,14 @@ describe("buildDmpList", () => {
 
   it("lists only plans the server knows", () => {
     const list = buildDmpList(
-      listState({ draft: { title: "Brand new" }, currentDmpId: "dmp-new" }),
+      listState({ draft: { title: "Brand new" }, openDmpId: "dmp-new" }),
     );
 
     expect(list.map((d) => d.dmp_id)).toEqual(["dmp-1"]);
   });
 
   it("leaves the library alone when the draft is empty", () => {
-    const list = buildDmpList(listState({ currentDmpId: "dmp-1" }));
+    const list = buildDmpList(listState({ openDmpId: "dmp-1" }));
 
     expect(list).toHaveLength(1);
     expect(list[0].title).toBe("Seeded plan");
@@ -102,7 +103,7 @@ describe("buildDmpList", () => {
   it("counts datasets and contributors for the list card", () => {
     const list = buildDmpList(
       listState({
-        currentDmpId: "dmp-1",
+        openDmpId: "dmp-1",
         draft: {
           title: "Counted",
           dataset: [{ dataset_id: "d1" }, { dataset_id: "d2" }] as never,
@@ -146,7 +147,7 @@ describe("opening and closing a plan", () => {
       .mockResolvedValue(serverPlan({ dmp_id: "dmp-2", draft: { title: "From the server" } }));
 
     useDmpStore.getState().openDmp("dmp-2");
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-2");
+    expect(useDmpStore.getState().openDmpId).toBe("dmp-2");
     expect(useDmpStore.getState().draft.title).toBe("Other plan");
 
     await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
@@ -159,23 +160,25 @@ describe("opening and closing a plan", () => {
     const archive = vi
       .spyOn(dmpsApi, "archive")
       .mockResolvedValue(serverPlan({ archived_at: "2025-03-01T00:00:00.000Z" }));
-    useDmpStore.setState({ currentDmpId: "dmp-1", draft: { title: "Set aside" } });
+    useDmpStore.setState({ openDmpId: "dmp-1", lastActiveDmpId: "dmp-1", draft: { title: "Set aside" } });
 
     expect(await useDmpStore.getState().closeDraft()).toBe("archived");
 
     expect(archive).toHaveBeenCalledWith("dmp-1");
     const kept = useDmpStore.getState().dmps.find((d) => d.dmp_id === "dmp-1");
     expect(kept?.archived_at).toBeInstanceOf(Date);
-    expect(useDmpStore.getState().currentDmpId).toBeNull();
+    expect(useDmpStore.getState().openDmpId).toBeNull();
+    // A plan set aside isn't one to "continue".
+    expect(useDmpStore.getState().lastActiveDmpId).toBeNull();
     expect(useDmpStore.getState().draft).toEqual({});
   });
 
   it("keeps the plan open when the server refuses", async () => {
     vi.spyOn(dmpsApi, "archive").mockRejectedValue(new Error("offline"));
-    useDmpStore.setState({ currentDmpId: "dmp-1", draft: { title: "Still here" } });
+    useDmpStore.setState({ openDmpId: "dmp-1", draft: { title: "Still here" } });
 
     expect(await useDmpStore.getState().closeDraft()).toBe("kept");
-    expect(useDmpStore.getState().currentDmpId).toBe("dmp-1");
+    expect(useDmpStore.getState().openDmpId).toBe("dmp-1");
     expect(useDmpStore.getState().draft.title).toBe("Still here");
   });
 });
@@ -399,7 +402,7 @@ const plans: Record<string, ServerDmp> = {
 // test's pending saves or clashes never reach the next.
 afterEach(() => {
   useDmpStore.getState().abandonUnsaved();
-  useDmpStore.setState({ currentDmpId: null, conflict: null });
+  useDmpStore.setState({ openDmpId: null, conflict: null });
 });
 
 const openPlan = async (id: string) => {
@@ -435,7 +438,7 @@ describe("switching plans while a save is pending (F1)", () => {
       3,
     );
     const state = useDmpStore.getState();
-    expect(state.currentDmpId).toBe("dmp-2");
+    expect(state.openDmpId).toBe("dmp-2");
     expect(state.draft.title).toBe("Plan B");
     expect(state.draftRevision).toBe(9);
     expect(state.saveState).toBe("saved");
@@ -456,7 +459,7 @@ describe("switching plans while a save is pending (F1)", () => {
     expect(await flushed).toBe(true);
 
     const state = useDmpStore.getState();
-    expect(state.currentDmpId).toBe("dmp-2");
+    expect(state.openDmpId).toBe("dmp-2");
     expect(state.draftRevision).toBe(9);
     expect(state.saveState).toBe("saved");
     // Nothing was sent for B: it has no edits.

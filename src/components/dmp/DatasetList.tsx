@@ -7,9 +7,11 @@ import { DatasetCard } from "@/components/dmp/DatasetCard";
 import { DatasetType } from "@/schemas/shared";
 import { useDmpStore } from "@/store/dmpStore";
 import type { Dataset } from "@/types/dataset";
+import { useRoutePlanId } from "@/routes/planRoutes";
 
 export const DatasetList: React.FC = () => {
   const { draft, addDataset } = useDmpStore();
+  const dmpId = useRoutePlanId();
   const datasets = draft.dataset ?? [];
   const [newType, setNewType] = React.useState<Dataset["type"]>("raw");
 
@@ -39,7 +41,7 @@ export const DatasetList: React.FC = () => {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => addDataset(newType)}
+            onClick={() => addDataset(dmpId, newType)}
           >
             <Plus className="mr-1.5 h-3.5 w-3.5" />
             {tr("outputs.add")}

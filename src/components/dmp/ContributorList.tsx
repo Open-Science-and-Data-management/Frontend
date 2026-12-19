@@ -15,6 +15,7 @@ import { userFullName } from "@/schemas/user";
 import { useAuthStore } from "@/store/authStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
+import { useRoutePlanId } from "@/routes/planRoutes";
 
 export const ContributorList: React.FC = () => {
   const {
@@ -25,6 +26,7 @@ export const ContributorList: React.FC = () => {
     removeContributor,
     setPrimaryContact,
   } = useDmpStore();
+  const dmpId = useRoutePlanId();
   const confirm = useConfirm();
   const users = useProjectStore((s) => s.users);
   const contributors = draft.contributor ?? [];
@@ -63,7 +65,7 @@ export const ContributorList: React.FC = () => {
                   className="h-9 w-9"
                   aria-label={tr("people.fromProfile")}
                   disabled={alreadyListed}
-                  onClick={addContributorFromProfile}
+                  onClick={() => addContributorFromProfile(dmpId)}
                 >
                   <User className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -74,7 +76,7 @@ export const ContributorList: React.FC = () => {
             type="button"
             variant="outline"
             size="sm"
-            onClick={addContributor}
+            onClick={() => addContributor(dmpId)}
           >
             <Plus className="mr-1.5 h-3.5 w-3.5" />
             {tr("people.add")}
@@ -106,7 +108,7 @@ export const ContributorList: React.FC = () => {
                   id={`contributor-title-${contributor.contributor_id}`}
                   value={contributor.title ?? ""}
                   onChange={(e) =>
-                    updateContributor(contributor.contributor_id as string, {
+                    updateContributor(dmpId, contributor.contributor_id as string, {
                       title: e.target.value,
                     })
                   }
@@ -124,7 +126,7 @@ export const ContributorList: React.FC = () => {
                   id={`contributor-name-${contributor.contributor_id}`}
                   value={contributor.name}
                   onChange={(e) =>
-                    updateContributor(contributor.contributor_id as string, {
+                    updateContributor(dmpId, contributor.contributor_id as string, {
                       name: e.target.value,
                     })
                   }
@@ -142,7 +144,7 @@ export const ContributorList: React.FC = () => {
                   id={`contributor-surname-${contributor.contributor_id}`}
                   value={contributor.surname ?? ""}
                   onChange={(e) =>
-                    updateContributor(contributor.contributor_id as string, {
+                    updateContributor(dmpId, contributor.contributor_id as string, {
                       surname: e.target.value,
                     })
                   }
@@ -163,7 +165,7 @@ export const ContributorList: React.FC = () => {
                   id={`contributor-role-${contributor.contributor_id}`}
                   value={contributor.role}
                   onChange={(e) =>
-                    updateContributor(contributor.contributor_id as string, {
+                    updateContributor(dmpId, contributor.contributor_id as string, {
                       role: e.target.value,
                     })
                   }
@@ -181,7 +183,7 @@ export const ContributorList: React.FC = () => {
                   id={`contributor-orcid-${contributor.contributor_id}`}
                   value={contributor.orcid ?? ""}
                   onChange={(e) =>
-                    updateContributor(contributor.contributor_id as string, {
+                    updateContributor(dmpId, contributor.contributor_id as string, {
                       orcid: e.target.value,
                     })
                   }
@@ -208,7 +210,7 @@ export const ContributorList: React.FC = () => {
                     (contributor.is_contact && !contributor.email)
                   }
                   onChange={(e) =>
-                    updateContributor(contributor.contributor_id as string, {
+                    updateContributor(dmpId, contributor.contributor_id as string, {
                       email: e.target.value,
                     })
                   }
@@ -243,7 +245,7 @@ export const ContributorList: React.FC = () => {
                 !users.some((u) => u.user_id === contributor.user_id)
               }
               onChange={(user_id) =>
-                updateContributor(contributor.contributor_id as string, {
+                updateContributor(dmpId, contributor.contributor_id as string, {
                   user_id,
                 })
               }
@@ -259,10 +261,10 @@ export const ContributorList: React.FC = () => {
                   // a draft from the AI can mark several contributors as
                   // contact, leaving every radio checked and none clickable.
                   onChange={() =>
-                    setPrimaryContact(contributor.contributor_id as string)
+                    setPrimaryContact(dmpId, contributor.contributor_id as string)
                   }
                   onClick={() =>
-                    setPrimaryContact(contributor.contributor_id as string)
+                    setPrimaryContact(dmpId, contributor.contributor_id as string)
                   }
                   className="h-3.5 w-3.5"
                 />
@@ -280,7 +282,7 @@ export const ContributorList: React.FC = () => {
                       confirmLabel: tr("common.remove"),
                     })
                   )
-                    removeContributor(contributor.contributor_id as string);
+                    removeContributor(dmpId, contributor.contributor_id as string);
                 }}
                 aria-label={`Remove ${contributorFullName(contributor) || "contributor"}`}
               >

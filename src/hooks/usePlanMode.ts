@@ -8,7 +8,7 @@ import type { PlanMode } from "@/types/project";
 export const useOpenPlanMode = (): PlanMode => {
   const projects = useProjectStore((s) => s.projects);
   const record = useDmpStore((s) =>
-    s.dmps.find((d) => d.dmp_id === s.currentDmpId),
+    s.dmps.find((d) => d.dmp_id === s.openDmpId),
   );
   const projectId = useDmpStore((s) => s.draft.project_id);
   return planModeOf(record, projects, projectId);
@@ -22,7 +22,7 @@ export const usePlanModeFor = (): ((dmpId?: string) => PlanMode) => {
   const projects = useProjectStore((s) => s.projects);
   const dmps = useDmpStore((s) => s.dmps);
   const draftProjectId = useDmpStore((s) => s.draft.project_id);
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
 
   return React.useCallback(
     (dmpId?: string) =>
@@ -30,8 +30,8 @@ export const usePlanModeFor = (): ((dmpId?: string) => PlanMode) => {
         dmps.find((d) => d.dmp_id === dmpId),
         projects,
         // The plan open in the editor isn't in `dmps` until it's checked back in.
-        dmpId && dmpId === currentDmpId ? draftProjectId : undefined,
+        dmpId && dmpId === openDmpId ? draftProjectId : undefined,
       ),
-    [projects, dmps, draftProjectId, currentDmpId],
+    [projects, dmps, draftProjectId, openDmpId],
   );
 };

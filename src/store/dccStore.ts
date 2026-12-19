@@ -54,7 +54,7 @@ type Obj = Record<string, unknown>;
 /** The open DCC plan is the plan in the plan store, and it can be edited. */
 const canWrite = (dmpId: string | null): dmpId is string =>
   dmpId !== null &&
-  useDmpStore.getState().currentDmpId === dmpId &&
+  useDmpStore.getState().openDmpId === dmpId &&
   isDccEditable(useDmpStore.getState().status);
 
 const byItem = <T extends { item_id: string }>(list: T[]) =>

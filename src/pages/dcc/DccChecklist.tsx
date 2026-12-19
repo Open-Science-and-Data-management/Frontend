@@ -66,7 +66,7 @@ type Busy = "adjust" | "redraft" | "suggest" | null;
 export const DccChecklist: React.FC = () => {
   const navigate = useNavigate();
   const plan = usePlanPath();
-  const currentDmpId = useDmpStore((s) => s.currentDmpId);
+  const openDmpId = useDmpStore((s) => s.openDmpId);
   const planStatus = useDmpStore((s) => s.status);
   const load = useDccStore((s) => s.load);
   const loadStatus = useDccStore((s) => s.status);
@@ -77,7 +77,7 @@ export const DccChecklist: React.FC = () => {
   // Re-render when the draft changes so the adjustable fields stay current.
   useDmpStore((s) => s.draft);
   const planProjectId = useDmpStore(
-    (s) => s.dmps.find((d) => d.dmp_id === s.currentDmpId)?.project_id,
+    (s) => s.dmps.find((d) => d.dmp_id === s.openDmpId)?.project_id,
   );
   const fileId = useProjectStore(
     (s) => s.projects.find((p) => p.project_id === planProjectId)?.proposal_file_id,
@@ -93,8 +93,8 @@ export const DccChecklist: React.FC = () => {
   const topRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    if (currentDmpId) void load(currentDmpId);
-  }, [currentDmpId, load]);
+    if (openDmpId) void load(openDmpId);
+  }, [openDmpId, load]);
 
   // Leaving the page ends the post-analysis flow. The reset waits a tick so
   // StrictMode's simulated unmount in dev doesn't clear it.
@@ -109,7 +109,7 @@ export const DccChecklist: React.FC = () => {
     };
   }, []);
 
-  if (!currentDmpId) return <Navigate to="/dmps" replace />;
+  if (!openDmpId) return <Navigate to="/dmps" replace />;
 
   const editable = isDccEditable(planStatus);
   const count = answeredCount(answers);
@@ -180,7 +180,7 @@ export const DccChecklist: React.FC = () => {
         projectId: planProjectId,
         fileId,
         direction,
-        replace: currentDmpId,
+        replace: openDmpId,
       });
       if (opened && !(await useDccStore.getState().reapplyAll(confirmWrite))) {
         setNote(tr("dcc.ai.notReapplied"));
@@ -198,8 +198,8 @@ export const DccChecklist: React.FC = () => {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const list = await dccApi.suggest(currentDmpId, controller.signal);
-      if (controller.signal.aborted || useDccStore.getState().dmpId !== currentDmpId) return;
+      const list = await dccApi.suggest(openDmpId, controller.signal);
+      if (controller.signal.aborted || useDccStore.getState().dmpId !== openDmpId) return;
       useDccStore.getState().setSuggestions(list);
       if (list.length === 0) setNote(tr("dcc.ai.noSuggestions"));
     } catch (err) {
@@ -269,7 +269,7 @@ export const DccChecklist: React.FC = () => {
       {loadStatus === "error" ? (
         <div role="alert" className="space-y-2 rounded-md border p-4 text-sm">
           <p>{tr("dcc.loadFailed")}</p>
-          <Button size="sm" onClick={() => void load(currentDmpId)}>
+          <Button size="sm" onClick={() => void load(openDmpId)}>
             {tr("dcc.retry")}
           </Button>
         </div>

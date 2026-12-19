@@ -63,7 +63,7 @@ const currentContext = (): ToolContext => {
     planActive: isActive(dmp.status),
     unmet: computeReadiness(dmp.draft).unmetItems.map((i) => i.label),
     activity: thread()
-      .entriesFor(dmp.currentDmpId)
+      .entriesFor(dmp.openDmpId)
       .filter((e) => e.kind === "event")
       .map((e) => ({
         summary: (e as { summary: string }).summary,
@@ -78,9 +78,9 @@ const applyProposal = (proposal: ChatProposal) => {
   if (proposal.kind === "task") {
     const task = proposal.task;
     if (!task) return;
-    if (!dmp.currentDmpId) return;
+    if (!dmp.openDmpId) return;
     void useTaskStore.getState().addTask({
-      dmp_id: dmp.currentDmpId,
+      dmp_id: dmp.openDmpId,
       title: task.title,
       details: task.details,
       lifecycle_stage: task.lifecycle_stage,
@@ -131,7 +131,7 @@ export interface SuggestResult {
 }
 
 const thread = () => useAiThread.getState();
-const currentScope = () => useDmpStore.getState().currentDmpId;
+const currentScope = () => useDmpStore.getState().openDmpId;
 
 /** The request in flight, so Stop can reach it. One at a time. */
 let controller: AbortController | null = null;
@@ -207,7 +207,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   suggestChanges: async ({ source, direction, filename, targetIds }) => {
     if (get().isThinking) return null;
     const dmp = useDmpStore.getState();
-    const scope = dmp.currentDmpId;
+    const scope = dmp.openDmpId;
     if (!scope) return null;
     const targets = dmp
       .eligibleBatchTargets()

@@ -186,20 +186,21 @@ const loadAll = async (): Promise<void> => {
   // is doing so, leave it be. Only a plan that's gone (404) is let go, and
   // only if it's still the one open: a network blip or a slow answer must
   // not close the plan a tab is working on.
-  const { currentDmpId: open, opening } = useDmpStore.getState();
-  if (open && !opening && isResearcher(user.role)) {
+  const { lastActiveDmpId: last, opening } = useDmpStore.getState();
+  if (last && !opening && isResearcher(user.role)) {
     await useDmpStore
       .getState()
-      .refreshDmp(open)
+      .refreshDmp(last)
       .catch((err) => {
         const state = useDmpStore.getState();
         if (
           err instanceof ApiError &&
           err.status === 404 &&
-          state.currentDmpId === open &&
+          state.lastActiveDmpId === last &&
           !state.opening
         )
-          useDmpStore.setState({ currentDmpId: null });
+          // Only "continue" lets go: a plan screen on it says it's gone.
+          useDmpStore.setState({ lastActiveDmpId: null });
       });
   }
 };

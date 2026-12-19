@@ -7,7 +7,7 @@ import { useDmpStore } from "@/store/dmpStore";
 /**
  * Every screen that works on one plan carries the plan's id in its URL
  * (audit F5): `/dmp/:dmpId/edit|dcc|review|status`. The URL, not the
- * browser-wide `currentDmpId` in localStorage, says which plan a tab is on,
+ * browser-wide `lastActiveDmpId` in localStorage, says which plan a tab is on,
  * so each tab keeps its own plan, a reload comes back to the same one, and
  * links can be bookmarked or shared.
  */
@@ -34,11 +34,24 @@ export const editPath = (dmpId: string, section?: string, field?: string) =>
 export const planHome = (plan: { dmp_id: string; status: string }) =>
   planPath(plan.dmp_id, plan.status === "draft" ? "edit" : "status");
 
-/** The plan this screen is about: the URL's, else the one open in the store. */
+/**
+ * The plan in this screen's URL, and nothing else: what a screen passes to
+ * the store's plan actions, so a change made from it can only reach its own
+ * plan (F5 layer 2). Null off a plan screen; never the last opened plan.
+ */
+export const useRoutePlanId = (): string | null => {
+  const { dmpId } = useParams<{ dmpId: string }>();
+  return dmpId ?? null;
+};
+
+/**
+ * The plan this screen is about: the URL's. Screens without one (Home's
+ * "continue") get the plan last opened in this browser, only to link to it.
+ */
 export const usePlanId = () => {
   const { dmpId } = useParams<{ dmpId: string }>();
-  const open = useDmpStore((s) => s.currentDmpId);
-  return dmpId ?? open;
+  const last = useDmpStore((s) => s.lastActiveDmpId);
+  return dmpId ?? last;
 };
 
 /** Paths for the plan this screen is about (see `usePlanId`). */
@@ -106,7 +119,7 @@ export const PlanRoute: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { dmpId } = useParams<{ dmpId: string }>();
-  const current = useDmpStore((s) => s.currentDmpId);
+  const current = useDmpStore((s) => s.openDmpId);
   const openError = useDmpStore((s) => s.openError);
   const saveState = useDmpStore((s) => s.saveState);
   const record = useDmpStore((s) => s.dmps.find((d) => d.dmp_id === dmpId));
@@ -116,7 +129,7 @@ export const PlanRoute: React.FC<{ children: React.ReactNode }> = ({
 
   React.useEffect(() => {
     if (!dmpId) return;
-    if (useDmpStore.getState().currentDmpId !== dmpId)
+    if (useDmpStore.getState().openDmpId !== dmpId)
       useDmpStore.getState().openDmp(dmpId);
     openedFor.current = dmpId;
   }, [dmpId]);
@@ -130,7 +143,7 @@ export const PlanRoute: React.FC<{ children: React.ReactNode }> = ({
       const state = useDmpStore.getState();
       if (
         document.visibilityState === "visible" &&
-        state.currentDmpId === dmpId &&
+        state.openDmpId === dmpId &&
         !state.opening
       )
         state.refreshDmp(dmpId).catch(() => {
@@ -196,12 +209,12 @@ const Loading: React.FC = () => {
  * in this browser, or to the plan list when there's none.
  */
 export const LegacyPlanRedirect: React.FC<{ step: PlanStep }> = ({ step }) => {
-  const open = useDmpStore((s) => s.currentDmpId);
+  const last = useDmpStore((s) => s.lastActiveDmpId);
   const { search, hash } = useLocation();
   return (
     <Navigate
       replace
-      to={open ? `${planPath(open, step)}${search}${hash}` : "/dmps"}
+      to={last ? `${planPath(last, step)}${search}${hash}` : "/dmps"}
     />
   );
 };

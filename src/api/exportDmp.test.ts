@@ -94,7 +94,7 @@ const load = (
   useDmpStore.setState({
     draft,
     status,
-    currentDmpId: "dmp-rice",
+    openDmpId: "dmp-rice",
     dmps: [
       {
         dmp_id: "dmp-rice",

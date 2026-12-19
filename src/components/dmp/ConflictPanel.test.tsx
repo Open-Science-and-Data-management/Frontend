@@ -59,7 +59,7 @@ beforeEach(async () => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  useDmpStore.setState({ currentDmpId: null, dmps: [], draft: {}, conflict: null, saveState: "saved" });
+  useDmpStore.setState({ openDmpId: null, dmps: [], draft: {}, conflict: null, saveState: "saved" });
   vi.spyOn(dmpsApi, "get").mockResolvedValue(plan(base, 3));
   useDmpStore.getState().openDmp("dmp-1");
   await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
