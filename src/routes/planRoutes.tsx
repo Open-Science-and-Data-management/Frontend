@@ -1,5 +1,7 @@
 import React from "react";
-import { Navigate, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { useT, type MessageKey } from "@/i18n";
 import { useDmpStore } from "@/store/dmpStore";
 
 /**
@@ -53,30 +55,139 @@ export const usePlanPath = () => {
   );
 };
 
+type Problem = "not_found" | "forbidden" | "failed" | "archived" | "closed";
+
+const PlanProblem: React.FC<{
+  problem: Problem;
+  onRetry?: () => void;
+  unsavedKept?: boolean;
+}> = ({ problem, onRetry, unsavedKept }) => {
+  const tr = useT();
+  const key = problem === "not_found" ? "notFound" : problem;
+  return (
+    <div
+      role="alert"
+      className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center"
+    >
+      <p className="text-lg font-medium">{tr(`plan.${key}.title` as MessageKey)}</p>
+      <p className="max-w-md text-sm text-muted-foreground">
+        {tr(`plan.${key}.body` as MessageKey)}
+      </p>
+      {unsavedKept && (
+        <p className="max-w-md text-sm text-muted-foreground">
+          {tr("plan.archived.unsaved")}
+        </p>
+      )}
+      <div className="mt-2 flex gap-2">
+        {onRetry && (
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            {tr("plan.retry")}
+          </Button>
+        )}
+        <Button asChild size="sm">
+          <Link to="/dmps">{tr("plan.toList")}</Link>
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 /**
- * Opens the plan the URL names before its screen renders. Opening follows
- * the URL only: when the plan is closed from inside the screen (archived,
- * discarded), it doesn't reopen while the screen navigates away.
+ * Opens the plan the URL names before its screen renders, and says plainly
+ * when it can't: not found (or not this account's — the server doesn't say
+ * which), no access, archived, or the server unreachable. It never falls
+ * back to another plan, so the screen is always the plan the URL names.
+ *
+ * Opening follows the URL only: a plan closed from inside its screen
+ * (archived, discarded) isn't reopened; going Back to its URL opens it
+ * afresh, and an archived plan shows as archived rather than in the editor.
  */
 export const PlanRoute: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { dmpId } = useParams<{ dmpId: string }>();
   const current = useDmpStore((s) => s.currentDmpId);
+  const openError = useDmpStore((s) => s.openError);
+  const saveState = useDmpStore((s) => s.saveState);
+  const record = useDmpStore((s) => s.dmps.find((d) => d.dmp_id === dmpId));
+  const archived = Boolean(record?.archived_at);
+  // The plan this screen has opened, to tell "closed here" from "loading".
+  const openedFor = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (dmpId && useDmpStore.getState().currentDmpId !== dmpId)
+    if (!dmpId) return;
+    if (useDmpStore.getState().currentDmpId !== dmpId)
       useDmpStore.getState().openDmp(dmpId);
+    openedFor.current = dmpId;
   }, [dmpId]);
 
+  // Coming back to this tab: pick up what other tabs did meanwhile (an
+  // archive, a submit, edits), so this one doesn't keep working on a plan
+  // that has moved on.
+  React.useEffect(() => {
+    if (!dmpId) return;
+    const onVisible = () => {
+      const state = useDmpStore.getState();
+      if (
+        document.visibilityState === "visible" &&
+        state.currentDmpId === dmpId &&
+        !state.opening
+      )
+        state.refreshDmp(dmpId).catch(() => {
+          // Offline or similar: the next save or visit will tell.
+        });
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [dmpId]);
+
+  // Archived (here, or in another tab and seen on refresh): let go of it
+  // unless something in it is still unsaved.
+  React.useEffect(() => {
+    if (dmpId && archived && current === dmpId)
+      useDmpStore.getState().releasePlan(dmpId);
+  }, [dmpId, archived, current, saveState]);
+
   if (!dmpId) return <Navigate to="/dmps" replace />;
-  if (current !== dmpId)
+  if (openError?.dmpId === dmpId)
     return (
-      <div className="flex h-[60vh] items-center justify-center text-sm text-muted-foreground">
-        Loading the plan…
-      </div>
+      <PlanProblem
+        problem={openError.kind}
+        onRetry={
+          openError.kind === "failed"
+            ? () => useDmpStore.getState().openDmp(dmpId)
+            : undefined
+        }
+      />
     );
+  if (archived)
+    return (
+      <PlanProblem
+        problem="archived"
+        unsavedKept={current === dmpId && saveState !== "saved"}
+      />
+    );
+  if (current !== dmpId)
+    return openedFor.current === dmpId ? (
+      <PlanProblem problem="closed" />
+    ) : (
+      <Loading />
+    );
+  // A plan never opened in this browser has nothing to show until it loads.
+  if (!record) return <Loading />;
   return <>{children}</>;
+};
+
+const Loading: React.FC = () => {
+  const tr = useT();
+  return (
+    <div
+      role="status"
+      className="flex h-[60vh] items-center justify-center text-sm text-muted-foreground"
+    >
+      {tr("plan.loading")}
+    </div>
+  );
 };
 
 /**
@@ -86,11 +197,11 @@ export const PlanRoute: React.FC<{ children: React.ReactNode }> = ({
  */
 export const LegacyPlanRedirect: React.FC<{ step: PlanStep }> = ({ step }) => {
   const open = useDmpStore((s) => s.currentDmpId);
-  const { search } = useLocation();
+  const { search, hash } = useLocation();
   return (
     <Navigate
       replace
-      to={open ? `${planPath(open, step)}${search}` : "/dmps"}
+      to={open ? `${planPath(open, step)}${search}${hash}` : "/dmps"}
     />
   );
 };

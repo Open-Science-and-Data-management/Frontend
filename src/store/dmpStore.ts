@@ -390,6 +390,13 @@ interface DmpDraftState {
   currentDmpId: string | null;
   /** The open plan is being fetched. */
   opening: boolean;
+  /**
+   * Why the plan a screen asked for couldn't be opened (F5). The server
+   * answers 404 both for a plan that doesn't exist and for one that isn't
+   * the researcher's (it never says which), and 403 for a role with no
+   * access to plans.
+   */
+  openError: { dmpId: string; kind: "not_found" | "forbidden" | "failed" } | null;
   draftCreatedAt: Date;
   draftUpdatedAt: Date;
   /** The server's revision of the open draft (optimistic concurrency). */
@@ -406,6 +413,11 @@ interface DmpDraftState {
   refreshDmp: (id: string) => Promise<DmpRecord | undefined>;
   /** Opens a plan in the editor: the cached record now, the server's next. */
   openDmp: (id: string) => DmpRecord | undefined;
+  /**
+   * Lets go of the open plan without touching it on the server, e.g. one
+   * found archived. Only when nothing in it is unsaved; true if released.
+   */
+  releasePlan: (id: string) => boolean;
   /** Saves any pending edits to the server now. */
   flushDraft: () => Promise<boolean>;
   /** Saves every plan with edits, open or not. False if any are left. */
@@ -605,6 +617,9 @@ const takeUnsaved = (
     return null;
   }
 };
+
+/** Numbers each openDmp, so a late answer can tell it was overtaken. */
+let openGeneration = 0;
 
 /** Who the open plans belong to: the session they were opened in. */
 let sessionOwner: string | null = getSessionUserId();
@@ -810,7 +825,10 @@ export const useDmpStore = create<DmpDraftState>()(
           const revision = plan.draft_revision ?? 0;
           const take = () => {
             if (get().currentDmpId !== plan.dmp_id || session.closed) return;
-            if (get().saveState === "saved" && !session.base) {
+            if (revision < get().draftRevision) {
+              // An older answer than one already applied (the plan was
+              // reopened, or saved, since this was asked): ignore it.
+            } else if (get().saveState === "saved" && !session.base) {
               // Nothing unsaved here: the server's copy is the draft.
               session.lastSaved = record.draft;
               set({
@@ -894,6 +912,7 @@ export const useDmpStore = create<DmpDraftState>()(
         libraryStatus: "idle",
         currentDmpId: null,
         opening: false,
+        openError: null,
         draftCreatedAt: new Date(),
         draftUpdatedAt: new Date(),
         draftRevision: 0,
@@ -938,8 +957,16 @@ export const useDmpStore = create<DmpDraftState>()(
         },
 
         openDmp: (id) => {
-          if (get().currentDmpId === id && !get().opening)
+          if (
+            get().currentDmpId === id &&
+            !get().opening &&
+            get().openError?.dmpId !== id
+          )
             return get().dmps.find((d) => d.dmp_id === id);
+          // Each open is numbered: an earlier one that answers late (after
+          // the person moved to another plan) changes nothing but the
+          // library card (F5).
+          const generation = ++openGeneration;
           const cached = get().dmps.find((d) => d.dmp_id === id);
           // The plan being left keeps its edits, and saves them now (F1).
           const leaving = get().currentDmpId;
@@ -967,6 +994,7 @@ export const useDmpStore = create<DmpDraftState>()(
             provenance: cached?.provenance ?? null,
             coverage: null,
             restoredFrom: null,
+            openError: null,
             saveState: parked?.dirty ? "unsaved" : "saved",
             heldBack: parked
               ? describeHeld(parked.draft, session.refused)
@@ -975,9 +1003,47 @@ export const useDmpStore = create<DmpDraftState>()(
           if (parked?.dirty && session.busy === 0) schedule(session);
           get()
             .refreshDmp(id)
-            .catch((err) => fail("Couldn't open the plan", err))
-            .finally(() => set({ opening: false }));
+            .catch((err) => {
+              if (generation !== openGeneration) return;
+              set({
+                openError: {
+                  dmpId: id,
+                  kind:
+                    err instanceof ApiError && err.status === 404
+                      ? "not_found"
+                      : err instanceof ApiError && err.status === 403
+                        ? "forbidden"
+                        : "failed",
+                },
+              });
+            })
+            .finally(() => {
+              if (generation === openGeneration) set({ opening: false });
+            });
           return cached;
+        },
+
+        releasePlan: (id) => {
+          const session = sessions.get(id);
+          if (
+            get().currentDmpId !== id ||
+            get().saveState !== "saved" ||
+            (session && (session.busy > 0 || session.timer !== null))
+          )
+            return false;
+          endSession(id);
+          set({
+            currentDmpId: null,
+            draft: emptyDraft,
+            status: "draft",
+            draftRevision: 0,
+            saveState: "saved",
+            coverage: null,
+            provenance: null,
+            restoredFrom: null,
+            heldBack: [],
+          });
+          return true;
         },
 
         flushDraft: async () => {

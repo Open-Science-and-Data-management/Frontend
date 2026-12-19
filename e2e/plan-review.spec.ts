@@ -5,7 +5,15 @@ import {
   type APIRequestContext,
 } from "@playwright/test";
 import draft from "./fixtures/complete-draft.json" with { type: "json" };
-import { apiAs, goTo, requireAccounts, signIn, unique } from "./support";
+import {
+  apiAs,
+  goTo,
+  goToPlan,
+  planUrl,
+  requireAccounts,
+  signIn,
+  unique,
+} from "./support";
 
 /**
  * A plan's way through review, in the UI: the researcher submits, the
@@ -35,13 +43,13 @@ const openPlan = async (page: Page, title: string) => {
 const submitForApproval = async (page: Page, title: string) => {
   await signIn(page, "researcher");
   await openPlan(page, title);
-  await goTo(page, "/dmp/review");
+  await goToPlan(page, "review");
   await page.getByRole("button", { name: "Submit for approval" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Submit for approval" })
     .click();
-  await expect(page).toHaveURL(/\/dmp\/status/);
+  await expect(page).toHaveURL(planUrl("status"));
 };
 
 const decide = async (
@@ -88,7 +96,7 @@ test.describe("plan review", () => {
     const researcher = await browser.newPage();
     await signIn(researcher, "researcher");
     await openPlan(researcher, title);
-    await goTo(researcher, "/dmp/status");
+    await goToPlan(researcher, "status");
     await expect(
       researcher.getByRole("heading", { name: "Approved" }),
     ).toBeVisible();
@@ -115,7 +123,7 @@ test.describe("plan review", () => {
     const researcher = await browser.newPage();
     await signIn(researcher, "researcher");
     await openPlan(researcher, title);
-    await goTo(researcher, "/dmp/status");
+    await goToPlan(researcher, "status");
     await expect(
       researcher.getByRole("heading", { name: "Sent back for changes" }),
     ).toBeVisible();
@@ -124,7 +132,7 @@ test.describe("plan review", () => {
     // The backend takes a plan's first submission once, so the app says so
     // instead of offering a submit that would fail. Update this when the
     // backend allows resubmitting a returned plan.
-    await goTo(researcher, "/dmp/review");
+    await goToPlan(researcher, "review");
     await expect(
       researcher.getByText("This plan can't be resubmitted yet"),
     ).toBeVisible();

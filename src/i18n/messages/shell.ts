@@ -31,6 +31,38 @@ export const shellMessages = {
   "nav.account": { th: "บัญชี: {name}, {role}", en: "Account: {name}, {role}" },
   "nav.profileSettings": { th: "โปรไฟล์และการตั้งค่า", en: "Profile & settings" },
   "nav.signOut": { th: "ออกจากระบบ", en: "Sign out" },
+  "plan.loading": { th: "กำลังเปิดแผน…", en: "Opening the plan…" },
+  "plan.notFound.title": { th: "ไม่พบแผนนี้", en: "This plan can't be found" },
+  "plan.notFound.body": {
+    th: "แผนนี้อาจถูกลบไปแล้ว หรือไม่ใช่แผนของบัญชีนี้ ตรวจลิงก์อีกครั้ง หรือเลือกจากรายการแผนของคุณ",
+    en: "It may have been deleted, or it isn't one of this account's plans. Check the link, or pick it from your plans.",
+  },
+  "plan.forbidden.title": { th: "บัญชีนี้เปิดแผนไม่ได้", en: "This account can't open plans" },
+  "plan.forbidden.body": {
+    th: "บทบาทของบัญชีนี้ไม่มีสิทธิ์แก้ไขแผน",
+    en: "Your role doesn't have access to edit plans.",
+  },
+  "plan.failed.title": { th: "เปิดแผนไม่สำเร็จ", en: "The plan didn't open" },
+  "plan.failed.body": {
+    th: "ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้ง",
+    en: "The server couldn't be reached. Try again.",
+  },
+  "plan.archived.title": { th: "แผนนี้ถูกเก็บถาวรแล้ว", en: "This plan is archived" },
+  "plan.archived.body": {
+    th: "นำแผนออกจากที่เก็บถาวรได้จากรายการแผนของคุณ แล้วจึงแก้ไขต่อ",
+    en: "Unarchive it from your plans to work on it again.",
+  },
+  "plan.archived.unsaved": {
+    th: "การแก้ไขที่ยังไม่บันทึกในแท็บนี้ยังเก็บไว้อยู่",
+    en: "Unsaved changes in this tab are still kept.",
+  },
+  "plan.closed.title": { th: "ปิดแผนนี้แล้ว", en: "This plan is closed" },
+  "plan.closed.body": {
+    th: "แผนถูกปิดจากหน้านี้ เปิดใหม่ได้จากรายการแผนของคุณ",
+    en: "It was closed from this screen. Open it again from your plans.",
+  },
+  "plan.toList": { th: "ไปที่แผนของฉัน", en: "Go to my plans" },
+  "plan.retry": { th: "ลองอีกครั้ง", en: "Try again" },
   "nav.signOutUnsaved": {
     th: "การแก้ไขบางส่วนยังบันทึกไม่ได้ ออกจากระบบและทิ้งการแก้ไขเหล่านั้นหรือไม่",
     en: "Some changes couldn't be saved. Sign out anyway and discard them?",

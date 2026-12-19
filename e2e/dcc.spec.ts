@@ -6,7 +6,15 @@ import {
   type Page,
 } from "@playwright/test";
 import draft from "./fixtures/complete-draft.json" with { type: "json" };
-import { apiAs, goTo, requireAccounts, signIn, unique } from "./support";
+import {
+  apiAs,
+  goTo,
+  goToPlan,
+  planUrl,
+  requireAccounts,
+  signIn,
+  unique,
+} from "./support";
 import { localeState } from "../playwright.config";
 
 // The checklist's options are found by their Thai text.
@@ -34,7 +42,7 @@ const openChecklist = async (page: Page, title: string) => {
   await signIn(page, "researcher");
   await goTo(page, "/dmps");
   await page.getByText(title).first().click();
-  await goTo(page, "/dmp/dcc");
+  await goToPlan(page, "dcc");
   await expect(
     page.getByRole("heading", { name: "เช็คตาม DCC Checklist v4" }),
   ).toBeVisible();
@@ -48,11 +56,7 @@ const openSection = (page: Page, n: number) =>
 
 /** Moves to the editor's dataset tab (client-side) and returns the access select. */
 const accessInEditor = async (page: Page) => {
-  await page.evaluate(() => {
-    history.pushState({}, "", "/dmp/create?section=dataset");
-    dispatchEvent(new PopStateEvent("popstate"));
-  });
-  await expect(page).toHaveURL(/\/dmp\/create\?section=dataset/);
+  await goToPlan(page, "edit", "?section=dataset");
   return page.locator("#access-ds-1");
 };
 
@@ -129,7 +133,7 @@ test.describe("DCC checklist", () => {
       .getByRole("button", { name: "Analyze & generate", exact: true })
       .click();
 
-    await expect(page).toHaveURL(/\/dmp\/dcc$/, { timeout: 200_000 });
+    await expect(page).toHaveURL(planUrl("dcc"), { timeout: 200_000 });
     await expect(
       page.getByRole("heading", { name: "เช็คตาม DCC Checklist v4" }),
     ).toBeVisible();

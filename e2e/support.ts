@@ -48,8 +48,28 @@ export const goTo = async (page: Page, path: string) => {
     history.pushState({}, "", p);
     dispatchEvent(new PopStateEvent("popstate"));
   }, path);
-  await expect(page).toHaveURL(new RegExp(`${path.replace(/[/]/g, "\\/")}$`));
+  await expect(page).toHaveURL(new RegExp(`${escapeRegExp(path)}$`));
 };
+
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+/** Matches a plan screen's URL: `/dmp/<id>/<step>`, the id captured. */
+export const planUrl = (step = "[a-z]+") =>
+  new RegExp(`/dmp/([^/?#]+)/${step}(?:[?#]|$)`);
+
+/** The id of the plan the page is on, from its URL. */
+export const planIdOf = async (page: Page) => {
+  await expect(page).toHaveURL(planUrl());
+  return decodeURIComponent(page.url().match(planUrl())![1]);
+};
+
+/**
+ * Moves to another screen of the plan the page is on (client-side, like
+ * `goTo`). Plans carry their id in the URL (audit F5).
+ */
+export const goToPlan = async (page: Page, step: string, query = "") =>
+  goTo(page, `/dmp/${encodeURIComponent(await planIdOf(page))}/${step}${query}`);
 
 /** The API as `who`, through the same `/api` path the app uses. */
 export const apiAs = async (request: APIRequestContext, who: Who) => {
