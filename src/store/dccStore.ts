@@ -36,10 +36,9 @@ interface DccState {
   status: "idle" | "loading" | "ready" | "error";
   load: (dmpId: string) => Promise<void>;
   /**
-   * "cancelled" also covers an answer that was saved after the checklist
-   * moved to another plan: it's kept for its own plan, just not shown on
-   * this one. Accepted behaviour (audit F-5): callers show an error only for
-   * "error", so the two read the same to the person.
+   * "saved" once the answer is saved for its plan, also when the checklist
+   * moved to another plan meanwhile (it's then not shown there); "cancelled"
+   * only when nothing was written (audit F-5).
    */
   choose: (
     itemId: string,
@@ -178,12 +177,16 @@ const writeOption = async (
 let loadToken = 0;
 
 export const useDccStore = create<DccState>()((set, get) => {
-  /** Saves an answer for the open plan; drops the result if the plan changed. */
+  /**
+   * Saves an answer for the open plan. True once it's saved; if the
+   * checklist moved to another plan meanwhile, it isn't shown there
+   * (audit F-5).
+   */
   const persist = async (answer: DccAnswer): Promise<boolean> => {
     const dmpId = get().dmpId;
     if (!dmpId) return false;
     const saved = await dccApi.save(dmpId, answer);
-    if (get().dmpId !== dmpId) return false;
+    if (get().dmpId !== dmpId) return true;
     set((s) => ({
       answers: { ...s.answers, [saved.item_id]: saved },
       mode: dccApi.currentMode(),

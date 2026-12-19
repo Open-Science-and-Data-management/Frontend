@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { requireAccounts, signIn, unique } from "./support";
 import {
+  editorOf,
   lookAgain,
   makePlans,
   openByLink,
@@ -24,6 +25,13 @@ const pick = (page: Page, label: string, side: "Keep mine" | "Keep server") =>
   panel(page)
     .getByRole("group", { name: label, exact: true })
     .getByRole("button", { name: side, exact: true });
+
+/** Moves to another screen inside the app, as a link in it does: no reload. */
+const goInApp = (page: Page, path: string) =>
+  page.evaluate((to) => {
+    history.pushState({}, "", to);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
 
 /** One plan open in two tabs of one signed-in browser. */
 const twoTabs = async (browser: Browser, id: string) => {
@@ -118,6 +126,51 @@ test.describe("clashing edits from two tabs (F8)", () => {
     await lookAgain(tab1);
     await expect(tab1.locator("#title")).toHaveValue(`${title} from tab 2`);
     await expect(tab1.locator("#begin_date")).toHaveValue("2027-01-15");
+    await context.close();
+  });
+
+  test("a clash in A waits while the person works in B, and is there again on Back to A", async ({
+    browser,
+    request,
+  }) => {
+    const [a, b] = [unique("E2E clash A"), unique("E2E clash B")];
+    const { api, ids } = await makePlans(request, a, b);
+    const { context, tab1, tab2 } = await twoTabs(browser, ids[0]);
+
+    // A clash on A's title in tab 2.
+    await retype(tab1, "#title", `${a} from tab 1`);
+    await saved(tab1);
+    await retype(tab2, "#title", `${a} from tab 2`);
+    await expect(panel(tab2).locator('[data-conflict="title"]')).toBeVisible({ timeout: 15_000 });
+
+    // To B inside the app: B's own plan, with none of A's clash.
+    await goInApp(tab2, editorOf(ids[1]));
+    await expect(tab2).toHaveURL(editorOf(ids[1]));
+    await expect(tab2.locator("#title")).toHaveValue(b);
+    await expect(panel(tab2)).toBeHidden();
+    await retype(tab2, "#title", `${b} edited`);
+    await saved(tab2);
+    expect((await serverDraft(api, ids[1])).title).toBe(`${b} edited`);
+    // A was not saved over while the person was away.
+    expect((await serverDraft(api, ids[0])).title).toBe(`${a} from tab 1`);
+
+    // Back to A: its clash, and tab 2's own edit, are there as left.
+    await tab2.goBack();
+    await expect(tab2).toHaveURL(editorOf(ids[0]));
+    const clash = panel(tab2).locator('[data-conflict="title"]');
+    await expect(clash).toBeVisible();
+    await expect(clash).toContainText(`${a} from tab 1`);
+    await expect(clash).toContainText(`${a} from tab 2`);
+    await expect(tab2.locator("#title")).toHaveValue(`${a} from tab 2`);
+    await expect(tab2.getByText("Not saved: waiting for your choices")).toBeVisible();
+
+    await pick(tab2, "Title", "Keep mine").click();
+    await panel(tab2).getByRole("button", { name: "Apply" }).click();
+    await saved(tab2);
+    await expect(panel(tab2)).toBeHidden();
+    expect((await serverDraft(api, ids[0])).title).toBe(`${a} from tab 2`);
+    // B kept its own edit, untouched by A's.
+    expect((await serverDraft(api, ids[1])).title).toBe(`${b} edited`);
     await context.close();
   });
 });

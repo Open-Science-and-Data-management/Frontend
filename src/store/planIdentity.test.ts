@@ -1398,7 +1398,7 @@ describe("work finishing after the person moved to another plan (audit F-3/F-4/F
   });
 
   describe("F-5 what a checklist answer reports", () => {
-    it("saved for A while the checklist moved to B: A has it, B's answers untouched, no error shown", async () => {
+    it("saved for A while the checklist moved to B: reported saved, A has it, B's answers untouched", async () => {
       useAuthStore.setState({ userId: "user-1" });
       server["dmp-1"] = planA({ ethical_issues_exist: false });
       useDccStore.setState({ dmpId: "dmp-1", mode: "local", answers: {}, suggestions: {}, status: "ready" });
@@ -1414,9 +1414,7 @@ describe("work finishing after the person moved to another plan (audit F-3/F-4/F
       await useDccStore.getState().load("dmp-2");
       saved.resolve({ item_id: "4.1", status: "answered", option_ids: ["a"] });
 
-      // "cancelled" by contract (dccStore.test pins it), kept as accepted
-      // behaviour (audit F-5); the card shows an error only for "error".
-      expect(await choosing).not.toBe("error");
+      expect(await choosing).toBe("saved");
       expect(vi.mocked(dccApi.save).mock.calls.at(-1)![0]).toBe("dmp-1");
       expect(useDccStore.getState().dmpId).toBe("dmp-2");
       expect(useDccStore.getState().answers).toEqual({});

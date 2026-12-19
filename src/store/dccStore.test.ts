@@ -300,14 +300,23 @@ describe("dccStore", () => {
     expect(useDccStore.getState().answers["4.1"]).toBeUndefined();
   });
 
-  it("choose returns cancelled when the plan changed during the save", async () => {
+  // Audit F-5: the answer is saved, for the plan it was given on. Changed
+  // from "cancelled" with the person's approval: the result says what
+  // happened to the answer, not whether this screen still shows it.
+  it("choose returns saved when the plan changed during the save: kept for its plan, not shown on the other", async () => {
     let finish!: (a: DccAnswer) => void;
     save.mockImplementation(() => new Promise((r) => (finish = r)));
     const p = useDccStore.getState().choose("4.1", ["a"], { confirm: confirmYes });
     await vi.waitFor(() => expect(save).toHaveBeenCalled());
     useDccStore.setState({ dmpId: "p2", answers: {} });
     finish(answer("4.1"));
-    expect(await p).toBe("cancelled");
+    expect(await p).toBe("saved");
+    // Saved for p1, the plan it was given on...
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0]).toBe("p1");
+    expect(save.mock.calls[0][1]).toMatchObject({ item_id: "4.1", option_ids: ["a"] });
+    // ...and p2's checklist is untouched.
+    expect(useDccStore.getState().dmpId).toBe("p2");
     expect(useDccStore.getState().answers).toEqual({});
   });
 
