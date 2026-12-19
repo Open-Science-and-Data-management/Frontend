@@ -626,4 +626,53 @@ export const editorMessages = {
   "summary.untitledItem": { th: "รายการที่ยังไม่มีชื่อ", en: "Untitled item" },
   "summary.total": { th: "รวม: {amount}", en: "Total: {amount}" },
   "summary.project": { th: "โครงการ", en: "Project" },
+
+  // Clashes with another session's save (F8)
+  "conflict.title": {
+    th: "แผนนี้ถูกแก้จากที่อื่นด้วย",
+    en: "This plan was also changed somewhere else",
+  },
+  "conflict.body": {
+    th: "แท็บหรืออุปกรณ์อื่นบันทึกการแก้ไขส่วนเดียวกันไว้ เลือกว่าจะใช้ค่าไหนในแต่ละส่วน แล้วกดใช้การเลือก ระบบจะยังไม่บันทึกอะไรจนกว่าจะกด",
+    en: "Another tab or device saved changes to the same parts. Choose which value to keep for each, then apply. Nothing is saved until you do.",
+  },
+  "conflict.base": { th: "ก่อนแก้", en: "Before" },
+  "conflict.mine": { th: "แท็บนี้", en: "This tab" },
+  "conflict.theirs": { th: "บันทึกจากที่อื่น", en: "Saved elsewhere" },
+  "conflict.keepMine": { th: "ใช้ของแท็บนี้", en: "Keep mine" },
+  "conflict.keepTheirs": { th: "ใช้ที่บันทึกไว้", en: "Keep server" },
+  "conflict.allMine": { th: "ใช้ของแท็บนี้ทั้งหมด", en: "Keep all mine" },
+  "conflict.allTheirs": { th: "ใช้ที่บันทึกไว้ทั้งหมด", en: "Keep all server" },
+  "conflict.apply": { th: "ใช้การเลือก", en: "Apply" },
+  "conflict.left": {
+    th: "ยังไม่ได้เลือก {count} รายการ",
+    en: "{count} left to choose",
+  },
+  "conflict.ready": { th: "เลือกครบแล้ว", en: "All chosen" },
+  "conflict.notSet": { th: "ไม่ได้ระบุ", en: "Not set" },
+  "conflict.empty": { th: "ข้อความว่าง", en: "Empty" },
+  "conflict.removed": { th: "ถูกลบ", en: "Removed" },
+  "conflict.yes": { th: "ใช่", en: "Yes" },
+  "conflict.no": { th: "ไม่ใช่", en: "No" },
+  "conflict.stale": {
+    th: "ค่าที่บันทึกจากที่อื่นเปลี่ยนอีกครั้ง ตรวจการเลือกอีกรอบ",
+    en: "The saved values changed again. Check your choices.",
+  },
+  "conflict.again": {
+    th: "มีการแก้จากที่อื่นอีกระหว่างบันทึก เลือกส่วนที่เปลี่ยนใหม่",
+    en: "It changed elsewhere again while saving. Choose for the parts that changed.",
+  },
+  "conflict.failed": {
+    th: "บันทึกไม่สำเร็จ การเลือกยังอยู่ ลองอีกครั้ง",
+    en: "Couldn't save. Your choices are applied in the editor; try saving again.",
+  },
+  "conflict.applied": { th: "บันทึกการเลือกแล้ว", en: "Your choices are saved" },
+  "conflict.output": { th: "ผลผลิตงานวิจัย", en: "Research output" },
+  "conflict.contributor": { th: "ผู้มีส่วนร่วม", en: "Contributor" },
+  "conflict.cost": { th: "ค่าใช้จ่าย", en: "Cost" },
+  "conflict.distribution": { th: "การเผยแพร่", en: "Distribution" },
+  "conflict.unsaved": {
+    th: "ยังไม่บันทึก: รอเลือกค่าที่ชนกัน",
+    en: "Not saved: waiting for your choices",
+  },
 } satisfies Record<string, Text>;

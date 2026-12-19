@@ -40,7 +40,15 @@ import { useToastStore } from "@/store/toastStore";
 import { useAiThread } from "@/store/aiThread";
 import { reportAiError, syncQuota } from "@/store/aiErrors";
 import { sameValue } from "@/utils/sameValue";
-import { merge3 } from "@/utils/merge3";
+import {
+  merge3,
+  merge3Detailed,
+  pathKey,
+  setAtPath,
+  valueAtPath,
+  type MergeConflict,
+  type PathSegment,
+} from "@/utils/merge3";
 import {
   isWordingOnly,
   regenerateMode,
@@ -405,6 +413,8 @@ interface DmpDraftState {
   saveState: "saved" | "saving" | "unsaved" | "error";
   /** Parts the server wouldn't store yet; saved once they're fixed. */
   heldBack: HeldItem[];
+  /** The open plan's clashes with another session's save, if any (F8). */
+  conflict: DraftConflictView | null;
   restoredFrom: number | null;
 
   /** `GET /dmps` (and archived ones), into `dmps`. */
@@ -424,6 +434,23 @@ interface DmpDraftState {
   flushAll: () => Promise<boolean>;
   /** Drops every unsaved edit, e.g. when signing out anyway. */
   abandonUnsaved: () => void;
+  /**
+   * Picks a side for one clash of `dmpId` (null: undecided again). Ignored
+   * unless `dmpId` is the open plan and the clash is still there.
+   */
+  chooseConflict: (dmpId: string, key: string, choice: ConflictChoice | null) => void;
+  /** Picks the same side for every clash of `dmpId`. */
+  chooseAllConflicts: (dmpId: string, choice: ConflictChoice) => void;
+  /**
+   * Applies the picks and saves. Refused, changing nothing, unless every
+   * clash has a pick ("unresolved") and `revision` is still the one they
+   * were made against ("stale"). "conflict": the server moved on again and
+   * there's something new to decide.
+   */
+  applyConflicts: (
+    dmpId: string,
+    revision: number,
+  ) => Promise<"applied" | "unresolved" | "stale" | "conflict" | "failed" | "none">;
   unarchiveDmp: (id: string) => Promise<boolean>;
 
   activeVersion: () => PlanVersion | undefined;
@@ -512,6 +539,109 @@ const SAVE_DELAY_MS = 800;
  * tied to the plan it started for, never to "whichever plan is open when it
  * finishes" (audit F1, F22).
  */
+// --- Conflicts with another session's save (F8) ---------------------------
+// Both this tab and another (tab, device) changed the same part of the
+// plan. The person picks a side per part; until they apply their picks the
+// plan isn't saved, so neither value is written over. Bound to the plan
+// (the session is per plan) and to the server revision it was found
+// against: a newer server copy re-checks every part.
+
+export type ConflictChoice = "mine" | "theirs";
+
+export interface DraftConflictItem {
+  /** `pathKey(path)`: stable, e.g. `dataset[ds-1].access`. */
+  key: string;
+  path: PathSegment[];
+  /** Before either side changed it. Kept from the first time it clashed. */
+  base: unknown;
+  /** This side's value when the clash was found; `undefined` = removed. */
+  mine: unknown;
+  /** The other session's value, as the server has it. */
+  theirs: unknown;
+  choice?: ConflictChoice;
+}
+
+export interface DraftConflictView {
+  dmpId: string;
+  /** The server revision the clash was found against; applying checks it. */
+  revision: number;
+  items: DraftConflictItem[];
+}
+
+interface PendingConflict {
+  revision: number;
+  /** The base of the first clash, for keeping edits across a lost session. */
+  base: DmpDraft;
+  theirs: DmpDraft;
+  items: Map<string, DraftConflictItem>;
+}
+
+/**
+ * This side's value of a clash, now: what the editor holds there, except
+ * for an item this side deleted (the editor keeps the other side's edited
+ * copy while the person decides, so nothing is lost).
+ */
+export const conflictMine = (item: DraftConflictItem, draft: DmpDraft) =>
+  item.mine === undefined && typeof item.path[item.path.length - 1] !== "string"
+    ? undefined
+    : valueAtPath(draft, item.path);
+
+/**
+ * Read through a function: a check of `session.conflict` early in an async
+ * save would otherwise be taken to hold after its awaits, which it needn't.
+ */
+const hasConflict = (session: EditorSession) => session.conflict !== undefined;
+
+/** What kept edits are rebased from: the first clash's base, if any. */
+const stashBase = (session: EditorSession) =>
+  session.conflict?.base ?? session.lastSaved;
+
+const conflictView = (session: EditorSession): DraftConflictView | null =>
+  session.conflict
+    ? {
+        dmpId: session.dmpId,
+        revision: session.conflict.revision,
+        items: [...session.conflict.items.values()].map((item) => ({ ...item })),
+      }
+    : null;
+
+/**
+ * Records the clashes of one merge. A part that clashes again keeps its
+ * first base but takes the server's new value, and loses any choice made
+ * against the old one; a part the server has since changed without a new
+ * clash is settled and dropped.
+ */
+const noteConflicts = (
+  session: EditorSession,
+  found: MergeConflict[],
+  base: DmpDraft,
+  theirs: DmpDraft,
+  revision: number,
+) => {
+  const prior = session.conflict;
+  if (!prior && found.length === 0) return;
+  const items = new Map<string, DraftConflictItem>();
+  prior?.items.forEach((item, key) => {
+    if (sameValue(valueAtPath(theirs, item.path), item.theirs)) items.set(key, item);
+  });
+  found.forEach((conflict) => {
+    const key = pathKey(conflict.path);
+    const old = prior?.items.get(key);
+    items.set(key, {
+      key,
+      path: conflict.path,
+      base: old ? old.base : conflict.base,
+      mine: conflict.mine,
+      theirs: conflict.theirs,
+      choice: old && sameValue(old.theirs, conflict.theirs) ? old.choice : undefined,
+    });
+  });
+  session.conflict =
+    items.size > 0
+      ? { revision, base: prior?.base ?? base, theirs, items }
+      : undefined;
+};
+
 interface EditorSession {
   dmpId: string;
   /** The pending debounced save. */
@@ -535,6 +665,8 @@ interface EditorSession {
    * open again so no edit or revision is lost in between.
    */
   parked?: { draft: DmpDraft; revision: number; dirty: boolean };
+  /** Clashes with another session's save, waiting on the person (F8). */
+  conflict?: PendingConflict;
   /** Ended (plan closed, or session over): nothing more is written. */
   closed?: boolean;
 }
@@ -642,6 +774,32 @@ export const useDmpStore = create<DmpDraftState>()(
         if (id) schedule(sessionOf(id));
       };
 
+      /** Shows the plan's clashes, if it's the open one. */
+      const showConflict = (session: EditorSession) => {
+        if (get().currentDmpId === session.dmpId && !session.closed)
+          set({ conflict: conflictView(session) });
+      };
+
+      /**
+       * `theirs` with this side's edits since `base` on top. Against another
+       * session's save, clashes are recorded for the person (F8); against an
+       * AI redraft (`session.base`), the person's edit wins, as agreed in
+       * review A.
+       */
+      const rebaseFor = (
+        session: EditorSession,
+        current: DmpDraft,
+        theirs: DmpDraft,
+        revision: number,
+      ) => {
+        if (session.base) return rebase(current, session.base, theirs);
+        const base = session.lastSaved;
+        const { merged, conflicts } = merge3Detailed(base, current, theirs);
+        noteConflicts(session, conflicts, base, theirs, revision);
+        showConflict(session);
+        return merged;
+      };
+
       /** The plan's editor state: the store's if it's open, else parked. */
       const editorOf = (session: EditorSession) =>
         session.parked
@@ -703,6 +861,8 @@ export const useDmpStore = create<DmpDraftState>()(
         const id = session.dmpId;
         const start = editorOf(session);
         if (!start || session.closed || !isDirty(session)) return true;
+        // Nothing is saved over either side until the person has decided.
+        if (hasConflict(session)) return false;
         writeEditor(session, { saveState: "saving" });
         const { refused } = session;
         const attempt = async (draft: DmpDraft, revision: number) => {
@@ -737,13 +897,23 @@ export const useDmpStore = create<DmpDraftState>()(
             const conflict = err.details as unknown as DraftConflict;
             const current = editorOf(session)?.draft ?? start.draft;
             const theirs = readDraft(conflict.draft);
-            const merged = rebase(
+            const merged = rebaseFor(
+              session,
               current,
-              session.base ?? session.lastSaved,
               theirs,
+              conflict.draft_revision,
             );
             session.lastSaved = theirs;
             writeEditor(session, { draft: merged });
+            if (hasConflict(session)) {
+              // Clashes: wait for the person. The draft is theirs plus our
+              // edits, at their revision; nothing more is sent.
+              writeEditor(session, {
+                revision: conflict.draft_revision,
+                saveState: "unsaved",
+              });
+              return false;
+            }
             await attempt(merged, conflict.draft_revision);
           }
           // Edits made while saving stay unsaved. Held-back parts don't
@@ -773,7 +943,7 @@ export const useDmpStore = create<DmpDraftState>()(
             if (sessionOwner)
               keepUnsaved(sessionOwner, id, {
                 draft: now,
-                base: session.lastSaved,
+                base: stashBase(session),
                 at: Date.now(),
               });
             stopTimer(session);
@@ -864,11 +1034,7 @@ export const useDmpStore = create<DmpDraftState>()(
               // Unsaved edits, and the server moved on: their draft with
               // ours on top (F2, F20).
               const current = get().draft;
-              const merged = rebase(
-                current,
-                session.base ?? session.lastSaved,
-                record.draft,
-              );
+              const merged = rebaseFor(session, current, record.draft, revision);
               session.lastSaved = record.draft;
               const dirty = !sameValue(
                 withoutRefused(merged, session.refused),
@@ -890,9 +1056,16 @@ export const useDmpStore = create<DmpDraftState>()(
               : takeUnsaved(sessionOwner, plan.dmp_id);
             if (kept) {
               // Edits left unsaved when the last session ended (F21).
-              set({
-                draft: rebase(kept.draft, kept.base, get().draft),
-              });
+              const recovered = merge3Detailed(kept.base, kept.draft, get().draft);
+              noteConflicts(
+                session,
+                recovered.conflicts,
+                kept.base,
+                get().draft,
+                get().draftRevision,
+              );
+              set({ draft: recovered.merged });
+              showConflict(session);
               touch();
               useToastStore.getState().toast({
                 title: "Unsaved changes recovered",
@@ -941,6 +1114,7 @@ export const useDmpStore = create<DmpDraftState>()(
         currentDmpId: null,
         opening: false,
         openError: null,
+        conflict: null,
         draftCreatedAt: new Date(),
         draftUpdatedAt: new Date(),
         draftRevision: 0,
@@ -1027,6 +1201,7 @@ export const useDmpStore = create<DmpDraftState>()(
             heldBack: parked
               ? describeHeld(parked.draft, session.refused)
               : [],
+            conflict: conflictView(session),
           });
           if (parked?.dirty && session.busy === 0) schedule(session);
           get()
@@ -1061,6 +1236,7 @@ export const useDmpStore = create<DmpDraftState>()(
             return false;
           endSession(id);
           set({
+            conflict: null,
             currentDmpId: null,
             draft: emptyDraft,
             status: "draft",
@@ -1097,6 +1273,59 @@ export const useDmpStore = create<DmpDraftState>()(
         abandonUnsaved: () => {
           [...sessions.keys()].forEach(endSession);
           set({ saveState: "saved" });
+        },
+
+        chooseConflict: (dmpId, key, choice) => {
+          const session = sessions.get(dmpId);
+          const item = session?.conflict?.items.get(key);
+          if (!session || !item || get().currentDmpId !== dmpId) return;
+          item.choice = choice ?? undefined;
+          showConflict(session);
+        },
+
+        chooseAllConflicts: (dmpId, choice) => {
+          const session = sessions.get(dmpId);
+          if (!session?.conflict || get().currentDmpId !== dmpId) return;
+          session.conflict.items.forEach((item) => {
+            item.choice = choice;
+          });
+          showConflict(session);
+        },
+
+        applyConflicts: async (dmpId, revision) => {
+          const session = sessions.get(dmpId);
+          const pending = session?.conflict;
+          if (!session || !pending || get().currentDmpId !== dmpId)
+            return "none";
+          // Picks made against an older server copy don't apply to a newer.
+          if (pending.revision !== revision) return "stale";
+          const items = [...pending.items.values()];
+          if (items.some((item) => !item.choice)) return "unresolved";
+          const current = get().draft;
+          const draft = items.reduce(
+            (next, item) =>
+              setAtPath(
+                next,
+                item.path,
+                item.choice === "theirs"
+                  ? item.theirs
+                  : conflictMine(item, current),
+              ),
+            current,
+          );
+          session.conflict = undefined;
+          set({
+            draft,
+            conflict: null,
+            saveState: "unsaved",
+            draftUpdatedAt: new Date(),
+          });
+          // Saved against the revision the clash was found at: if the
+          // server moved on meanwhile, the save conflicts and the parts it
+          // changed again come back to decide.
+          const saved = await flush(session);
+          if (saved) return "applied";
+          return session.conflict ? "conflict" : "failed";
         },
 
         unarchiveDmp: async (id) => {
@@ -1598,6 +1827,7 @@ export const useDmpStore = create<DmpDraftState>()(
           const clear = () => {
             if (id) endSession(id);
             set({
+              conflict: null,
               currentDmpId: null,
               draft: emptyDraft,
               status: "draft",
@@ -1688,13 +1918,14 @@ onSessionChange(() => {
       if (editor?.dirty && !session.closed)
         keepUnsaved(owner, session.dmpId, {
           draft: editor.draft,
-          base: session.lastSaved,
+          base: stashBase(session),
           at: Date.now(),
         });
     });
   }
   [...sessions.keys()].forEach(endSession);
   useDmpStore.setState({
+    conflict: null,
     dmps: [],
     libraryStatus: "idle",
     currentDmpId: null,

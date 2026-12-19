@@ -1,10 +1,14 @@
+import { expect, test } from "@playwright/test";
+import { requireAccounts, signIn, unique } from "./support";
 import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
-import { apiAs, planUrl, requireAccounts, signIn, unique } from "./support";
+  editorOf,
+  lookAgain,
+  makePlans,
+  openByLink,
+  retype,
+  saved,
+  serverDraft,
+} from "./plan-helpers";
 
 /**
  * Which plan a tab is on (audit F5), with the editor's autosave (F1, F22)
@@ -14,59 +18,6 @@ import { apiAs, planUrl, requireAccounts, signIn, unique } from "./support";
  * Plans are made through the API; the tests then work in the UI and check
  * what reached the server through the API again.
  */
-
-type Api = Awaited<ReturnType<typeof apiAs>>;
-
-const makePlans = async (request: APIRequestContext, ...titles: string[]) => {
-  const api = await apiAs(request, "researcher");
-  const project = await api.post("/projects", {
-    project_name: unique("E2E identity project"),
-    description: "Created by the end-to-end tests",
-  });
-  const ids: string[] = [];
-  for (const title of titles) {
-    const plan = await api.post("/dmps", { project_id: project.project_id });
-    await api.put(`/dmps/${plan.dmp_id}/draft`, {
-      draft_revision: plan.draft_revision ?? 0,
-      draft: { title, description: `About ${title}` },
-    });
-    ids.push(plan.dmp_id);
-  }
-  return { api, ids };
-};
-
-/** The draft as the server has it. */
-const serverDraft = async (api: Api, id: string) =>
-  (await api.get(`/dmps/${id}?include=draft`)).draft as {
-    title?: string;
-    description?: string;
-  };
-
-const editorOf = (id: string) => `/dmp/${encodeURIComponent(id)}/edit`;
-
-/** Opens a plan's editor with a full page load, as a link or bookmark would. */
-const openByLink = async (page: Page, id: string) => {
-  await page.goto(editorOf(id));
-  await expect(page).toHaveURL(planUrl("edit"));
-  await expect(page.locator("#title")).toBeVisible();
-};
-
-/** Types into a field the way a person does, replacing what's there. */
-const retype = async (page: Page, selector: string, value: string) => {
-  const field = page.locator(selector);
-  await field.click();
-  await field.fill(value);
-};
-
-/** Waits until the editor says everything is saved. */
-const saved = (page: Page) =>
-  expect(page.getByText("Saved", { exact: true })).toBeVisible({
-    timeout: 15_000,
-  });
-
-/** Tells the page it's been looked at again, as switching back to it does. */
-const lookAgain = (page: Page) =>
-  page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
 test.describe("plan identity across tabs, reloads and links (F5)", () => {
   test.beforeEach(() => requireAccounts("researcher"));
@@ -263,34 +214,6 @@ test.describe("races and conflicts (F5, F8)", () => {
     // Tab 1 picks up tab 2's edit when it's looked at again.
     await lookAgain(tab1);
     await expect(tab1.locator("#description")).toHaveValue("Written in tab 2");
-    await context.close();
-  });
-
-  test("one plan in two tabs: the same field keeps the later edit", async ({
-    browser,
-    request,
-  }) => {
-    // Policy until the conflict UI (F8) lands: the edit being saved wins a
-    // clash on the same field, and nothing else in the plan is lost.
-    const title = unique("E2E clash");
-    const { api, ids } = await makePlans(request, title);
-    const context = await browser.newContext();
-    const tab1 = await context.newPage();
-    await signIn(tab1, "researcher");
-    await openByLink(tab1, ids[0]);
-    const tab2 = await context.newPage();
-    await openByLink(tab2, ids[0]);
-
-    await retype(tab1, "#title", `${title} from tab 1`);
-    await saved(tab1);
-    await retype(tab2, "#title", `${title} from tab 2`);
-    await saved(tab2);
-
-    const draft = await serverDraft(api, ids[0]);
-    expect(draft.title).toBe(`${title} from tab 2`);
-    expect(draft.description).toBe(`About ${title}`);
-    await lookAgain(tab1);
-    await expect(tab1.locator("#title")).toHaveValue(`${title} from tab 2`);
     await context.close();
   });
 

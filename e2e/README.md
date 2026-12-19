@@ -64,9 +64,17 @@ database.
 Which plan a tab is on (audit F5), with autosave and its merge underneath:
 two tabs on two plans, a reload, a link opened in a new browser, Back after
 archiving, an old `/dmp/create` URL, an unknown plan id, a slow answer for a
-plan already left, and two tabs editing one plan (different fields, and the
-same field). One test is marked `fixme` until the backend refuses saves to an
-archived plan (409 `plan_archived`).
+plan already left, two tabs editing different fields of one plan, and a save
+to a plan archived in another tab (409 `plan_archived`).
+
+## What `plan-conflict.spec.ts` covers
+
+Two tabs changing the same parts of one plan (audit F8). The tab that saves
+second is shown each clash (before, its own value, the saved one). The server
+keeps the first tab's value until Apply. The spec runs Keep mine and Keep
+server once each, then two clashes picked differently next to fields that
+only one tab changed, and checks the result on the server and in the other
+tab.
 
 ## Known backend limits the tests work around
 

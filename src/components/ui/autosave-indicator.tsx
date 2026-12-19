@@ -11,8 +11,18 @@ export const AutosaveIndicator: React.FC<{
   state: "saved" | "saving" | "unsaved" | "error";
   heldBack: HeldItem[];
   onRetry: () => void;
-}> = ({ state, heldBack, onRetry }) => {
+  /** Saving waits on the person's picks between clashing values (F8). */
+  waitingOnChoices?: boolean;
+}> = ({ state, heldBack, onRetry, waitingOnChoices }) => {
   const base = "flex items-center gap-1.5 text-xs";
+
+  if (waitingOnChoices && state !== "saved")
+    return (
+      <span className={`${base} text-warn`} aria-live="polite">
+        <AlertTriangle className="h-3 w-3" />
+        {tr("conflict.unsaved")}
+      </span>
+    );
 
   if (state === "saving" || state === "unsaved")
     return (

@@ -88,6 +88,9 @@ const LABELS: Record<string, string> = {
 const humanise = (key: string) =>
   LABELS[key] ?? key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
+/** A field's name for people, e.g. `preservation.repository` → "Repository". */
+export const fieldLabel = humanise;
+
 /** How a missing value reads in a change list. */
 export const NOT_SET = "Not set";
 

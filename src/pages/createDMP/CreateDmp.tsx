@@ -29,6 +29,7 @@ import { useToastStore } from "@/store/toastStore";
 import { isActive, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
 import { usePlanPath } from "@/routes/planRoutes";
+import { ConflictPanel } from "@/components/dmp/ConflictPanel";
 
 // One list of sections, shared with the readiness checklist.
 const SECTIONS = DMP_SECTIONS;
@@ -47,6 +48,7 @@ export const CreateDmp: React.FC = () => {
   const status = useDmpStore((s) => s.status);
   const currentDmpId = useDmpStore((s) => s.currentDmpId);
   const saveState = useDmpStore((s) => s.saveState);
+  const hasConflict = useDmpStore((s) => s.conflict !== null);
   const heldBack = useDmpStore((s) => s.heldBack);
   const flushDraft = useDmpStore((s) => s.flushDraft);
   const mode = useOpenPlanMode();
@@ -131,6 +133,7 @@ export const CreateDmp: React.FC = () => {
               state={saveState}
               heldBack={heldBack}
               onRetry={() => void flushDraft()}
+              waitingOnChoices={hasConflict}
             />
             <Button
               variant="ghost"
@@ -141,6 +144,8 @@ export const CreateDmp: React.FC = () => {
             </Button>
           </div>
         </div>
+
+        <ConflictPanel />
 
         <PlanEditorLayout
           sectionNav={

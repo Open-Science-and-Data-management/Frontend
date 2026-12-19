@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { dmpsApi, type ServerDmp } from "@/api/dmpsApi";
 import { ApiError } from "@/api/http";
 import {
@@ -395,6 +395,13 @@ const plans: Record<string, ServerDmp> = {
   "dmp-2": serverPlan({ dmp_id: "dmp-2", draft: { title: "Plan B" }, draft_revision: 9 }),
 };
 
+// Editor sessions live at module level: end them between tests, so one
+// test's pending saves or clashes never reach the next.
+afterEach(() => {
+  useDmpStore.getState().abandonUnsaved();
+  useDmpStore.setState({ currentDmpId: null, conflict: null });
+});
+
 const openPlan = async (id: string) => {
   useDmpStore.getState().openDmp(id);
   await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
@@ -530,7 +537,8 @@ describe("refreshing the open plan (F2)", () => {
     await openPlan("dmp-1");
     useDmpStore.getState().setField("description", "Mine");
     vi.mocked(dmpsApi.get).mockResolvedValue(
-      serverPlan({ draft: { title: "Renamed elsewhere", description: "old" }, draft_revision: 5 }),
+      // Elsewhere only the title changed: no clash with the description.
+      serverPlan({ draft: { title: "Renamed elsewhere" }, draft_revision: 5 }),
     );
     await useDmpStore.getState().refreshDmp("dmp-1");
 
@@ -904,5 +912,218 @@ describe("a save refused because the plan was archived elsewhere", () => {
     );
     expect(useDmpStore.getState().saveState).toBe("saved");
     expect(unsaved()).toBeNull();
+  });
+});
+
+describe("clashes with another session's save (F8)", () => {
+  // Saved here: the title, two outputs. Another tab saved over it first.
+  const ds = (id: string, more: Record<string, unknown> = {}) => ({
+    dataset_id: id,
+    title: `Output ${id}`,
+    type: "dataset",
+    ...more,
+  });
+  const base = {
+    title: "Plan A",
+    description: "Shared description",
+    language: "eng",
+    dataset: [ds("a"), ds("b")],
+  };
+
+  /** The 409 the server answers when another session saved first. */
+  const theirSave = (draft: Record<string, unknown>, revision = 7) =>
+    new ApiError({
+      status: 409,
+      code: "draft_conflict",
+      message: "The draft changed since your last read",
+      details: { draft, draft_revision: revision },
+    });
+
+  let save: MockInstance<typeof dmpsApi.saveDraft>;
+
+  beforeEach(async () => {
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(serverPlan({ draft: base, draft_revision: 3 }) as ServerDmp);
+    await openPlan("dmp-1");
+    save = vi.spyOn(dmpsApi, "saveDraft");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Edits here, then a save that meets another session's. */
+  const clash = async (
+    edit: () => void,
+    theirs: Record<string, unknown>,
+    revision = 7,
+  ) => {
+    save.mockRejectedValueOnce(theirSave(theirs, revision));
+    edit();
+    return useDmpStore.getState().flushDraft();
+  };
+
+  const conflict = () => useDmpStore.getState().conflict!;
+  const store = () => useDmpStore.getState();
+
+  it("shows base, mine and theirs for a field both changed, and saves nothing yet", async () => {
+    const ok = await clash(
+      () => store().setField("title", "Title from this tab"),
+      { ...base, title: "Title from the other tab" },
+    );
+    expect(ok).toBe(false);
+    expect(save).toHaveBeenCalledTimes(1); // the refused one only
+    const view = conflict();
+    expect(view.dmpId).toBe("dmp-1");
+    expect(view.revision).toBe(7);
+    expect(view.items).toEqual([
+      expect.objectContaining({
+        key: "title",
+        base: "Plan A",
+        mine: "Title from this tab",
+        theirs: "Title from the other tab",
+      }),
+    ]);
+    // Nothing lost meanwhile: the editor has this tab's value.
+    expect(store().draft.title).toBe("Title from this tab");
+    expect(store().saveState).toBe("unsaved");
+    // More typing doesn't send anything either.
+    store().setField("description", "Still typing");
+    expect(await store().flushDraft()).toBe(false);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps this tab's value with Keep mine, and saves it against their revision", async () => {
+    await clash(() => store().setField("title", "Mine"), { ...base, title: "Theirs" });
+    save.mockResolvedValueOnce({ draft_revision: 8, draft: {} });
+    store().chooseConflict("dmp-1", "title", "mine");
+    expect(await store().applyConflicts("dmp-1", 7)).toBe("applied");
+    expect(save).toHaveBeenLastCalledWith("dmp-1", expect.objectContaining({ title: "Mine" }), 7);
+    expect(store().conflict).toBeNull();
+    expect(store().saveState).toBe("saved");
+  });
+
+  it("takes the other session's value with Keep theirs", async () => {
+    await clash(() => store().setField("title", "Mine"), { ...base, title: "Theirs" });
+    save.mockResolvedValueOnce({ draft_revision: 8, draft: {} });
+    store().chooseConflict("dmp-1", "title", "theirs");
+    expect(await store().applyConflicts("dmp-1", 7)).toBe("applied");
+    expect(store().draft.title).toBe("Theirs");
+    expect(save).toHaveBeenLastCalledWith("dmp-1", expect.objectContaining({ title: "Theirs" }), 7);
+  });
+
+  it("decides each clash separately, and leaves parts without a clash merged", async () => {
+    await clash(
+      () => {
+        store().setField("title", "Mine");
+        store().setField("description", "Mine too");
+        store().updateDataset("a", { title: "A here" });
+      },
+      {
+        ...base,
+        title: "Theirs",
+        description: "Theirs too",
+        // Only they touched the language and output b.
+        language: "tha",
+        dataset: [ds("a", { title: "A there" }), ds("b", { title: "B there" })],
+      },
+    );
+    expect(conflict().items.map((i) => i.key).sort()).toEqual(["dataset[a].title", "description", "title"]);
+    save.mockResolvedValueOnce({ draft_revision: 8, draft: {} });
+    store().chooseConflict("dmp-1", "title", "mine");
+    store().chooseConflict("dmp-1", "description", "theirs");
+    store().chooseConflict("dmp-1", "dataset[a].title", "theirs");
+    expect(await store().applyConflicts("dmp-1", 7)).toBe("applied");
+    const sent = save.mock.lastCall![1] as Record<string, unknown> & { dataset: { title: string }[] };
+    expect(sent.title).toBe("Mine");
+    expect(sent.description).toBe("Theirs too");
+    // Their language, in the form's format.
+    expect(sent.language).toBe("th");
+    // Both outputs are there, each with the right title.
+    expect(sent.dataset.map((d) => d.title)).toEqual(["A there", "B there"]);
+  });
+
+  it("keeps every other output when an output's deletion clashes with an edit", async () => {
+    await clash(
+      () => store().removeDataset("b"),
+      { ...base, dataset: [ds("a"), ds("b", { title: "B edited there" }), ds("c")] },
+    );
+    const item = conflict().items[0];
+    expect(item.key).toBe("dataset[b]");
+    expect(item.mine).toBeUndefined();
+    // The edited output stays in the editor until the person decides.
+    expect(store().draft.dataset?.map((d) => d.dataset_id)).toEqual(["a", "b", "c"]);
+    save.mockResolvedValueOnce({ draft_revision: 8, draft: {} });
+    store().chooseConflict("dmp-1", "dataset[b]", "mine");
+    await store().applyConflicts("dmp-1", 7);
+    // Keep mine = deleted; a and c (theirs) stay.
+    expect(store().draft.dataset?.map((d) => d.dataset_id)).toEqual(["a", "c"]);
+  });
+
+  it("refuses to apply while a clash has no pick, and changes nothing", async () => {
+    await clash(
+      () => {
+        store().setField("title", "Mine");
+        store().setField("description", "Mine too");
+      },
+      { ...base, title: "Theirs", description: "Theirs too" },
+    );
+    store().chooseConflict("dmp-1", "title", "theirs");
+    const before = store().draft;
+    expect(await store().applyConflicts("dmp-1", 7)).toBe("unresolved");
+    expect(store().draft).toBe(before);
+    expect(store().conflict?.items).toHaveLength(2);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("won't apply picks made against an older server copy; re-asks what changed again", async () => {
+    await clash(
+      () => {
+        store().setField("title", "Mine");
+        store().setField("description", "Mine too");
+      },
+      { ...base, title: "Theirs", description: "Theirs too" },
+    );
+    store().chooseAllConflicts("dmp-1", "theirs");
+    // Before Apply, the other tab saves again: a new title, same description.
+    vi.mocked(dmpsApi.get).mockResolvedValue(
+      serverPlan({ draft: { ...base, title: "Theirs, again", description: "Theirs too" }, draft_revision: 9 }) as ServerDmp,
+    );
+    await store().refreshDmp("dmp-1");
+
+    // The screen's picks were for revision 7.
+    expect(await store().applyConflicts("dmp-1", 7)).toBe("stale");
+    const view = conflict();
+    expect(view.revision).toBe(9);
+    const title = view.items.find((i) => i.key === "title")!;
+    expect(title.theirs).toBe("Theirs, again");
+    expect(title.base).toBe("Plan A"); // still the value before either side
+    expect(title.choice).toBeUndefined(); // the old pick doesn't carry over
+    expect(view.items.find((i) => i.key === "description")?.choice).toBe("theirs");
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("comes back with what's new when the server moves on during Apply", async () => {
+    await clash(() => store().setField("title", "Mine"), { ...base, title: "Theirs" });
+    store().chooseConflict("dmp-1", "title", "mine");
+    save.mockRejectedValueOnce(theirSave({ ...base, title: "Theirs", description: "Changed meanwhile" }, 8));
+    store().setField("description", "Mine meanwhile");
+    expect(await store().applyConflicts("dmp-1", 7)).toBe("conflict");
+    expect(conflict().items.map((i) => i.key)).toEqual(["description"]);
+    expect(conflict().revision).toBe(8);
+    // The title pick was applied: it's in the editor.
+    expect(store().draft.title).toBe("Mine");
+  });
+
+  it("keeps a clash with its own plan across switching plans", async () => {
+    await clash(() => store().setField("title", "Mine"), { ...base, title: "Theirs" });
+    vi.mocked(dmpsApi.get).mockImplementation(async (id) =>
+      id === "dmp-2" ? plans["dmp-2"] : (serverPlan({ draft: { ...base, title: "Theirs" }, draft_revision: 7 }) as ServerDmp),
+    );
+    await openPlan("dmp-2");
+    expect(store().conflict).toBeNull();
+    // Picks for a plan that isn't open are ignored.
+    store().chooseConflict("dmp-1", "title", "theirs");
+    expect(await store().applyConflicts("dmp-1", 7)).toBe("none");
+    await openPlan("dmp-1");
+    expect(conflict().items[0]).toMatchObject({ key: "title", theirs: "Theirs" });
+    expect(conflict().items[0].choice).toBeUndefined();
+    expect(store().draft.title).toBe("Mine");
   });
 });
