@@ -219,7 +219,7 @@ describe("other stores keep to the plan too (F5 layer 2)", () => {
 
   it("chat: the proposal applies in its own plan (control)", async () => {
     await open("dmp-1");
-    useChatStore.getState().acceptProposal("msg-1", "prop-1");
+    useChatStore.getState().acceptProposal("dmp-1", "msg-1", "prop-1");
     expect(store().draft.description).toBe("From the chat");
     expect(statusInA()).toBe("accepted");
   });
@@ -227,8 +227,12 @@ describe("other stores keep to the plan too (F5 layer 2)", () => {
   it("chat: a proposal from A's thread can't be applied to B", async () => {
     await open("dmp-1");
     await open("dmp-2");
-    useChatStore.getState().acceptProposal("msg-1", "prop-1");
-    useChatStore.getState().acceptAll("msg-1");
+    // From A's thread (its screen, still mounted, or a stale callback)…
+    useChatStore.getState().acceptProposal("dmp-1", "msg-1", "prop-1");
+    useChatStore.getState().acceptAll("dmp-1", "msg-1");
+    // …or with B named: the message isn't in B's thread.
+    useChatStore.getState().acceptProposal("dmp-2", "msg-1", "prop-1");
+    useChatStore.getState().acceptAll("dmp-2", "msg-1");
 
     expect(store().draft.description).toBeUndefined();
     expect(statusInA()).toBe("pending");
@@ -559,5 +563,151 @@ describe("async work after the person moves on (F5 layer 2, step 3)", () => {
     run.reject(new Error("failed"));
     await regenerating;
     expect(busy("dmp-1", "title")).toBe(false);
+  });
+});
+
+describe("cross-store identity (F5 layer 2, step 4)", () => {
+  describe("DCC: what a confirmation dialog was computed from", () => {
+    beforeEach(async () => {
+      useAuthStore.setState({ userId: "user-1" });
+      server["dmp-1"] = planA({ ethical_issues_exist: false });
+      server["dmp-2"] = planB({ ethical_issues_exist: false });
+      useDccStore.setState({ dmpId: "dmp-1", mode: "local", answers: {}, suggestions: {}, status: "ready" });
+      await open("dmp-1");
+    });
+
+    const answerWithDialog = () => {
+      const dialog = deferred<boolean>();
+      const confirm = vi.fn((_plan: WritePlan) => dialog.promise);
+      const choosing = useDccStore.getState().choose("4.1", ["a"], { confirm });
+      return { dialog, confirm, choosing };
+    };
+
+    it("applies when nothing changed while the dialog was open (control)", async () => {
+      const { dialog, confirm, choosing } = answerWithDialog();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      dialog.resolve(true);
+      expect(await choosing).toBe("saved");
+      expect(store().draft.ethical_issues_exist).toBe(true);
+    });
+
+    it("cancels after A → B → A even when A comes back with the very same draft", async () => {
+      // Unsaved typing in A, whose save is still out: A's editor state comes
+      // back exactly as it was left (same draft object), so only "which
+      // open of A" tells the dialog's copy from the one open now.
+      const save = deferred<{ draft_revision: number; draft: Record<string, unknown> }>();
+      vi.spyOn(dmpsApi, "saveDraft").mockReturnValue(save.promise);
+      store().setField("dmp-1", "title", "Typed in A");
+      const left = store().draft;
+      const { dialog, confirm, choosing } = answerWithDialog();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      store().openDmp("dmp-2");
+      store().openDmp("dmp-1");
+      expect(store().draft).toBe(left);
+      dialog.resolve(true);
+
+      expect(await choosing).toBe("cancelled");
+      expect(store().draft.ethical_issues_exist).toBe(false);
+      save.resolve({ draft_revision: 4, draft: {} });
+    });
+
+    it("cancels when a newer server copy came in while the dialog was open", async () => {
+      const { dialog, confirm, choosing } = answerWithDialog();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      // Another tab saved meanwhile; this tab picks it up (revision 5).
+      server["dmp-1"] = serverPlan({
+        draft: { title: "Plan A", description: "Changed elsewhere", ethical_issues_exist: false },
+        draft_revision: 5,
+      });
+      await store().refreshDmp("dmp-1");
+      expect(store().draftRevision).toBe(5);
+      dialog.resolve(true);
+
+      expect(await choosing).toBe("cancelled");
+      expect(store().draft.ethical_issues_exist).toBe(false);
+      expect(store().draft.description).toBe("Changed elsewhere");
+    });
+
+    it("cancels when the draft was edited while the dialog was open", async () => {
+      const { dialog, confirm, choosing } = answerWithDialog();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      store().setField("dmp-1", "ethical_issues_exist", true);
+      store().setField("dmp-1", "ethical_issues_exist", false);
+      dialog.resolve(true);
+      expect(await choosing).toBe("cancelled");
+      expect(store().draft.ethical_issues_exist).toBe(false);
+    });
+
+    it("still applies after this tab's own save of the same draft bumped the revision", async () => {
+      store().setField("dmp-1", "title", "Typed before answering");
+      const save = deferred<{ draft_revision: number; draft: Record<string, unknown> }>();
+      vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+      const { dialog, confirm, choosing } = answerWithDialog();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      const flushed = store().flushDraft("dmp-1");
+      save.resolve({ draft_revision: 4, draft: {} });
+      expect(await flushed).toBe(true);
+      expect(store().draftRevision).toBe(4);
+      dialog.resolve(true);
+
+      expect(await choosing).toBe("saved");
+      expect(store().draft.ethical_issues_exist).toBe(true);
+      expect(store().draft.title).toBe("Typed before answering");
+    });
+  });
+
+  describe("chat: the thread on screen names the plan", () => {
+    beforeEach(() => {
+      useChatStore.setState({ isThinking: false, pendingTicket: null });
+    });
+
+    it("sending asks about the thread's plan, not the one open in the editor", async () => {
+      await open("dmp-1");
+      await open("dmp-2");
+      const run = vi.spyOn(aiStream, "runAiAction").mockResolvedValue({} as never);
+      vi.spyOn(useAiThread.getState(), "reload").mockResolvedValue(undefined);
+      await useChatStore.getState().send("dmp-1", "About plan A?");
+      expect(run).toHaveBeenCalledWith("dmp-1", "chat", expect.objectContaining({ message: "About plan A?" }), expect.anything());
+    });
+
+    it("does nothing without a thread to belong to", async () => {
+      await open("dmp-1");
+      const run = vi.spyOn(aiStream, "runAiAction");
+      await useChatStore.getState().send(null, "Lost question");
+      expect(await useChatStore.getState().suggestChanges({ dmpId: null, source: "current", direction: "", targetIds: ["dmp:description"] })).toBeNull();
+      useAiThread.setState({ threads: { "dmp-1": [] } });
+      useChatStore.getState().clear(null);
+      expect(run).not.toHaveBeenCalled();
+      expect(useChatStore.getState().isThinking).toBe(false);
+    });
+
+    it("suggestions for A aren't drafted from B's fields", async () => {
+      // B has a description of its own, which a slip would send as A's.
+      server["dmp-2"] = planB({ description: "About B" });
+      await open("dmp-1");
+      await open("dmp-2");
+      const run = vi.spyOn(aiStream, "runAiAction");
+      const result = await useChatStore.getState().suggestChanges({
+        dmpId: "dmp-1",
+        source: "current",
+        direction: "",
+        targetIds: ["dmp:description"],
+      });
+      expect(result).toBeNull();
+      expect(run).not.toHaveBeenCalled();
+    });
+
+    it("suggestions for the plan on screen and in the editor go ahead (control)", async () => {
+      await open("dmp-1");
+      const run = vi.spyOn(aiStream, "runAiAction").mockResolvedValue({ entryId: "e1" } as never);
+      vi.spyOn(useAiThread.getState(), "reload").mockResolvedValue(undefined);
+      await useChatStore.getState().suggestChanges({
+        dmpId: "dmp-1",
+        source: "current",
+        direction: "",
+        targetIds: ["dmp:description"],
+      });
+      expect(run).toHaveBeenCalledWith("dmp-1", "suggest", expect.anything(), expect.anything());
+    });
   });
 });

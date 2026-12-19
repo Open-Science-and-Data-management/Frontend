@@ -4,7 +4,7 @@ import { Check, Sparkles, UserCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { useChatStore } from "@/store/chatStore";
-import { useDmpStore } from "@/store/dmpStore";
+import { useRoutePlanId } from "@/routes/planRoutes";
 import {
   NO_ENTRIES,
   scopeKey,
@@ -38,9 +38,10 @@ export const InlineSuggestion: React.FC<{
   /** What the field holds now, to tell a suggestion that's gone out of date. */
   currentValue: unknown;
 }> = ({ match, currentValue }) => {
-  const openDmpId = useDmpStore((s) => s.openDmpId);
-  const entries = useAiThread(
-    (s) => s.threads[scopeKey(openDmpId)] ?? NO_ENTRIES,
+  // The plan on screen's thread: suggestions from another plan never show.
+  const dmpId = useRoutePlanId();
+  const entries = useAiThread((s) =>
+    dmpId ? (s.threads[scopeKey(dmpId)] ?? NO_ENTRIES) : NO_ENTRIES,
   );
   const acceptProposal = useChatStore((s) => s.acceptProposal);
   const rejectProposal = useChatStore((s) => s.rejectProposal);
@@ -120,7 +121,7 @@ export const InlineSuggestion: React.FC<{
         {!outOfDate && (
           <Button
             size="sm"
-            onClick={() => acceptProposal(entryId, proposal.id)}
+            onClick={() => acceptProposal(dmpId, entryId, proposal.id)}
           >
             <Check className="mr-1 h-3.5 w-3.5" />
             {tr("suggestion.accept")}
@@ -129,7 +130,7 @@ export const InlineSuggestion: React.FC<{
         <Button
           size="sm"
           variant="outline"
-          onClick={() => rejectProposal(entryId, proposal.id)}
+          onClick={() => rejectProposal(dmpId, entryId, proposal.id)}
         >
           <X className="mr-1 h-3.5 w-3.5" />
           {outOfDate ? tr("suggestion.dismiss") : tr("suggestion.reject")}

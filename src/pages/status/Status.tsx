@@ -47,13 +47,12 @@ export const Status: React.FC = () => {
     useDmpStore();
   const hasTokensFor = useQuotaStore((s) => s.hasTokensFor);
   const tokensLeft = useQuotaStore((s) => s.tokensLeft);
-  const openDmpId = useDmpStore((s) => s.openDmpId);
   const addGeneratedTasks = useTaskStore((s) => s.addGeneratedTasks);
   const toast = useToastStore((s) => s.toast);
 
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const dmps = useDmpStore((s) => s.dmps);
-  const record = dmps.find((d) => d.dmp_id === openDmpId);
+  const record = dmps.find((d) => d.dmp_id === dmpId);
   // Who approved the version in force, as recorded when they did.
   const decider = record?.versions.find(
     (v) => v.number === record.active_version,
@@ -70,8 +69,24 @@ export const Status: React.FC = () => {
           .reverse()
           .find((v) => v.status === "rejected")
       : undefined;
-  const [generating, setGenerating] = React.useState(false);
-  const [step, setStep] = React.useState(0);
+  // Task generation runs for one plan. This screen stays mounted when the
+  // URL moves to another plan's status, so the run shows only on its own.
+  const [generation, setGeneration] = React.useState<{
+    dmpId: string;
+    step: number;
+  } | null>(null);
+  const generating = generation !== null && generation.dmpId === dmpId;
+  const step = generating ? generation.step : 0;
+  // The plan this screen shows now, for work that finishes later.
+  const shownPlan = React.useRef(dmpId);
+  shownPlan.current = dmpId;
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Tasks execute the approved plan: its outputs, never edits still
   // waiting to be saved or decided. The server drafts from that version.
@@ -85,15 +100,19 @@ export const Status: React.FC = () => {
   const stageIndex = isApproved ? stages.length - 1 : route.reviewed ? 1 : 0;
 
   const runGeneration = async () => {
-    if (!openDmpId) {
+    // The plan on screen when asked: everything below is for it, even if
+    // the person moves to another plan before it finishes.
+    const forPlan = dmpId;
+    if (!forPlan) {
       toast({ title: "Open a plan first", variant: "destructive" });
       return;
     }
-    setGenerating(true);
-    setStep(0);
+    const atStep = (n: number) =>
+      setGeneration((g) => (g?.dmpId === forPlan ? { ...g, step: n } : g));
+    setGeneration({ dmpId: forPlan, step: 0 });
     try {
       // Drafted by the server from the version in force, then saved.
-      const { tasks, result } = await draftTasks(openDmpId, {
+      const { tasks, result } = await draftTasks(forPlan, {
         datasetIds: outputs.map((d) => d.dataset_id as string),
       });
       if (tasks.length === 0) {
@@ -104,21 +123,21 @@ export const Status: React.FC = () => {
         });
         return;
       }
-      setStep(1);
-      if (!(await addGeneratedTasks(openDmpId, tasks))) return;
-      markTasksGenerated(openDmpId);
+      atStep(1);
+      if (!(await addGeneratedTasks(forPlan, tasks))) return;
+      markTasksGenerated(forPlan);
       toast({
         title: `${tasks.length} tasks generated`,
         description: `Used ${totalTokens(result.usage).toLocaleString()} tokens.`,
       });
       // The tasks belong to the plan they were made for, wherever the person
       // is now; only take them to the board if they're still on that plan.
-      if (useDmpStore.getState().openDmpId === openDmpId)
-        navigate("/tasks");
+      if (mounted.current && shownPlan.current === forPlan) navigate("/tasks");
     } catch (err) {
       reportAiError(err, { what: "generate tasks", retry: runGeneration });
     } finally {
-      setGenerating(false);
+      // Only this run's own indicator ends.
+      setGeneration((g) => (g?.dmpId === forPlan ? null : g));
       syncQuota();
     }
   };
@@ -127,15 +146,15 @@ export const Status: React.FC = () => {
   // whether this plan has any rather than remembering it here.
   const loadTasks = useTaskStore((s) => s.loadForPlans);
   const planHasTasks = useTaskStore((s) =>
-    s.tasks.some((t) => t.dmp_id === openDmpId),
+    s.tasks.some((t) => t.dmp_id === dmpId),
   );
   React.useEffect(() => {
-    if (openDmpId && isApproved)
-      void loadTasks([openDmpId]).catch(() => undefined);
-  }, [openDmpId, isApproved, loadTasks]);
+    if (dmpId && isApproved)
+      void loadTasks([dmpId]).catch(() => undefined);
+  }, [dmpId, isApproved, loadTasks]);
   React.useEffect(() => {
-    if (planHasTasks && openDmpId) markTasksGenerated(openDmpId);
-  }, [planHasTasks, openDmpId, markTasksGenerated]);
+    if (planHasTasks && dmpId) markTasksGenerated(dmpId);
+  }, [planHasTasks, dmpId, markTasksGenerated]);
 
   if (returned) {
     return (

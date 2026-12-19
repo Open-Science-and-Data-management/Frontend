@@ -8,7 +8,11 @@ import {
   type WritePlan,
 } from "@/config/dcc/writes";
 import { useAuthStore } from "@/store/authStore";
-import { useDmpStore } from "@/store/dmpStore";
+import {
+  editorStamp,
+  isEditorStampCurrent,
+  useDmpStore,
+} from "@/store/dmpStore";
 import type { DmpStatus as DmpStatusEnum } from "@/schemas/shared";
 import type { DmpDraft } from "@/types/dmp";
 import type { z } from "zod";
@@ -144,16 +148,22 @@ const writeOption = async (
 ): Promise<boolean> => {
   const item = itemById(itemId);
   if (!item) return false;
+  // What the writes are computed from: this plan, as the editor holds it
+  // now (which open of it, which revision, which draft).
+  const source = editorStamp();
+  if (!source || source.dmpId !== dmpId) return false;
   const plan = planWrites({
     item,
     optionIds,
     previousOptionIds,
-    draft: useDmpStore.getState().draft,
+    draft: source.draft,
     datasetIds,
   });
   if (needsConfirm(plan) && !(await confirm(plan))) return false;
-  // The dialog is async: the open plan may have changed meanwhile.
-  if (!canWrite(dmpId)) return false;
+  // The dialog is async. If the person left the plan (even to come back),
+  // or its draft changed while it was open, what they confirmed was
+  // computed from a copy that's gone: nothing is written; they answer again.
+  if (!canWrite(dmpId) || !isEditorStampCurrent(source)) return false;
   applyPlan(dmpId, plan);
   return true;
 };

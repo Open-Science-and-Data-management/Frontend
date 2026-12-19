@@ -14,19 +14,23 @@ import {
   EXPORT_FORMATS,
   type ExportFormat,
 } from "@/api/exportDmp";
+import { useRoutePlanId } from "@/routes/planRoutes";
 
 /** Download the plan as a standards document, in either format. */
 export const ExportPanel: React.FC = () => {
   const draft = useDmpStore((s) => s.draft);
   const status = useDmpStore((s) => s.status);
   const dmps = useDmpStore((s) => s.dmps);
-  const openDmpId = useDmpStore((s) => s.openDmpId);
+  // The plan on screen (its URL). The draft is the editor's, so it's only
+  // exported while the editor holds this plan.
+  const dmpId = useRoutePlanId();
+  const ownsDraft = useDmpStore((s) => dmpId !== null && s.openDmpId === dmpId);
   const projects = useProjectStore((s) => s.projects);
   const toast = useToastStore((s) => s.toast);
   const planMode = useOpenPlanMode();
-  const record = dmps.find((d) => d.dmp_id === openDmpId);
+  const record = dmps.find((d) => d.dmp_id === dmpId);
   const { plan, version } = exportSource({ draft, record });
-  const canExport = dmpSchema.safeParse(plan).success;
+  const canExport = ownsDraft && dmpSchema.safeParse(plan).success;
   // Edits since the version in force, which the file deliberately leaves out.
   const waiting = record?.versions.find((v) => v.status === "pending");
   const unexported = version !== undefined && diffPlans(plan, draft).length > 0;
@@ -35,11 +39,12 @@ export const ExportPanel: React.FC = () => {
   )?.project_name;
 
   const run = (format: ExportFormat) => {
+    if (!dmpId || !ownsDraft) return;
     const result = buildExport(format, {
       draft,
       status,
       record,
-      dmpId: openDmpId ?? "unsaved-dmp",
+      dmpId,
       planMode,
       projectName,
     });

@@ -2034,6 +2034,49 @@ export const saveBeforeSignOut = async (confirmDiscard: () => boolean) => {
   return true;
 };
 
+/**
+ * Which copy of which plan the editor holds right now: its plan, the open it
+ * came from (`openDmp` numbers each; leaving and coming back is a new one),
+ * the server revision, and the draft itself. Work computed from the editor
+ * and applied later (a confirmation dialog) takes one first, and applies
+ * only if `isEditorStampCurrent` still holds (F5 layer 2).
+ */
+export interface EditorStamp {
+  dmpId: string;
+  generation: number;
+  revision: number;
+  draft: DmpDraft;
+}
+
+/** The editor's stamp, or null when no plan is open. */
+export const editorStamp = (): EditorStamp | null => {
+  const state = useDmpStore.getState();
+  if (!state.openDmpId) return null;
+  return {
+    dmpId: state.openDmpId,
+    generation: openGeneration,
+    revision: state.draftRevision,
+    draft: state.draft,
+  };
+};
+
+/**
+ * Whether the editor still holds exactly what `stamp` saw: the same plan,
+ * opened the same time (not left and reopened), and the same draft. A newer
+ * server copy, a merge or any edit makes a new draft object, so it fails.
+ * The revision alone may move on (this tab's own save of that same draft
+ * bumps it) without changing what the work was computed from.
+ */
+export const isEditorStampCurrent = (stamp: EditorStamp): boolean => {
+  const state = useDmpStore.getState();
+  return (
+    state.openDmpId === stamp.dmpId &&
+    openGeneration === stamp.generation &&
+    state.draft === stamp.draft &&
+    state.draftRevision >= stamp.revision
+  );
+};
+
 /** Edits not yet confirmed by the server, in any plan. */
 export const hasUnsavedEdits = () => {
   const state = useDmpStore.getState();

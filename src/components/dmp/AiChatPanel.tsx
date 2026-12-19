@@ -28,6 +28,7 @@ import { useConfirm } from "@/components/ui/confirm-provider";
 import { hasClearableChat } from "@/store/threadRetention";
 import { describeOutcome } from "@/store/chatTools";
 import { useDmpStore } from "@/store/dmpStore";
+import { useRoutePlanId } from "@/routes/planRoutes";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { cn } from "@/utils/cn";
 import { Markdown } from "@/components/ui/markdown";
@@ -69,13 +70,17 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
     Boolean(s.draft.title || s.draft.description),
   );
   const planTitle = useDmpStore((s) => s.draft.title);
-  const openDmpId = useDmpStore((s) => s.openDmpId);
+  // The thread shown, and every action from it, is the plan on screen's
+  // (its URL's): never the editor's, never a fallback (F5 layer 2).
+  const dmpId = useRoutePlanId();
   // One thread per plan: whatever the AI did to this plan, wherever it was
   // triggered from, shows up here.
-  const entries = useAiThread(
-    (s) => s.threads[scopeKey(openDmpId)] ?? NO_ENTRIES,
+  const entries = useAiThread((s) =>
+    dmpId ? (s.threads[scopeKey(dmpId)] ?? NO_ENTRIES) : NO_ENTRIES,
   );
-  const paging = useAiThread((s) => s.paging[scopeKey(openDmpId)]);
+  const paging = useAiThread((s) =>
+    dmpId ? s.paging[scopeKey(dmpId)] : undefined,
+  );
   const loadThread = useAiThread((s) => s.load);
   const loadEarlier = useAiThread((s) => s.loadEarlier);
   const { pathname, search } = useLocation();
@@ -89,14 +94,16 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
   // A reply on its way for another plan is that plan's business; here it
   // only blocks a second request, which the store can't run alongside.
   const thinkingHere = useAiThread((s) =>
-    pendingTicket ? s.resolve(pendingTicket) === scopeKey(openDmpId) : false,
+    pendingTicket && dmpId
+      ? s.resolve(pendingTicket) === scopeKey(dmpId)
+      : false,
   );
   const endRef = React.useRef<HTMLDivElement>(null);
 
   // The thread lives on the server; this plan's newest page comes in once.
   React.useEffect(() => {
-    void loadThread(openDmpId);
-  }, [loadThread, openDmpId]);
+    if (dmpId) void loadThread(dmpId);
+  }, [loadThread, dmpId]);
 
   // Follows new entries only: older ones loaded above shouldn't yank the
   // view down to the bottom.
@@ -137,12 +144,12 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
       confirmLabel: "Clear",
       cancelLabel: "Keep",
     });
-    if (ok) clear();
+    if (ok) clear(dmpId);
   };
 
   const submit = async (text: string) => {
     setValue("");
-    await send(text, { section });
+    await send(dmpId, text, { section });
   };
 
   return (
@@ -231,7 +238,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                 size="sm"
                 className="w-full text-muted-foreground"
                 isLoading={paging.loading}
-                onClick={() => void loadEarlier(openDmpId)}
+                onClick={() => dmpId && void loadEarlier(dmpId)}
               >
                 Show earlier
               </Button>
@@ -308,7 +315,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                           variant="outline"
                           className="mt-2 h-7"
                           disabled={isThinking}
-                          onClick={() => send(m.failed!.request, { section })}
+                          onClick={() => send(dmpId, m.failed!.request, { section })}
                         >
                           <RotateCcw className="mr-1.5 h-3 w-3" />
                           Try again
@@ -337,8 +344,8 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                     <ChatProposalCard
                       key={p.id}
                       proposal={p}
-                      onAccept={() => acceptProposal(m.id, p.id)}
-                      onReject={() => rejectProposal(m.id, p.id)}
+                      onAccept={() => acceptProposal(dmpId, m.id, p.id)}
+                      onReject={() => rejectProposal(dmpId, m.id, p.id)}
                     />
                   ))}
 
@@ -353,7 +360,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                       size="sm"
                       variant="outline"
                       className="w-full"
-                      onClick={() => acceptAll(m.id)}
+                      onClick={() => acceptAll(dmpId, m.id)}
                     >
                       Accept all {pending.length}
                     </Button>

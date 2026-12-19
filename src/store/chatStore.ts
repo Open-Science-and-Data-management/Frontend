@@ -34,12 +34,29 @@ interface ChatState {
    * the prompt, so those tokens still count — the quota is re-read after.
    */
   stop: () => void;
-  send: (text: string, scope?: { section?: string }) => Promise<void>;
+  // Every action names the plan whose thread it's about: the one the
+  // screen shows (F5 layer 2). Nothing happens without one; there's no
+  // fallback to the plan open in the editor or the one last opened.
+  send: (
+    dmpId: string | null,
+    text: string,
+    scope?: { section?: string },
+  ) => Promise<void>;
   suggestChanges: (input: SuggestInput) => Promise<SuggestResult | null>;
-  acceptProposal: (messageId: string, proposalId: string) => void;
-  rejectProposal: (messageId: string, proposalId: string) => void;
-  acceptAll: (messageId: string) => void;
-  clear: () => void;
+  /** Applies only while `dmpId` is the plan open in the editor. */
+  acceptProposal: (
+    dmpId: string | null,
+    messageId: string,
+    proposalId: string,
+  ) => void;
+  rejectProposal: (
+    dmpId: string | null,
+    messageId: string,
+    proposalId: string,
+  ) => void;
+  /** Applies only while `dmpId` is the plan open in the editor. */
+  acceptAll: (dmpId: string | null, messageId: string) => void;
+  clear: (dmpId: string | null) => void;
 }
 
 const withStatus = (
@@ -56,14 +73,20 @@ const withStatus = (
   ),
 });
 
-const currentContext = (): ToolContext => {
+/**
+ * What a proposal from `dmpId`'s thread is checked against: that plan in the
+ * editor. Null unless it's the plan open there, so a proposal is never
+ * checked (or applied) against another plan's draft.
+ */
+const contextFor = (dmpId: string | null): ToolContext | null => {
   const dmp = useDmpStore.getState();
+  if (!dmpId || dmp.openDmpId !== dmpId) return null;
   return {
     draft: dmp.draft,
     planActive: isActive(dmp.status),
     unmet: computeReadiness(dmp.draft).unmetItems.map((i) => i.label),
     activity: thread()
-      .entriesFor(dmp.openDmpId)
+      .entriesFor(dmpId)
       .filter((e) => e.kind === "event")
       .map((e) => ({
         summary: (e as { summary: string }).summary,
@@ -120,6 +143,8 @@ const applyProposal = (dmpId: string | null, proposal: ChatProposal) => {
 };
 
 export interface SuggestInput {
+  /** The plan whose fields are rewritten: the one the screen shows. */
+  dmpId: string | null;
   source: "proposal" | "current";
   direction: string;
   filename?: string;
@@ -136,7 +161,6 @@ export interface SuggestResult {
 }
 
 const thread = () => useAiThread.getState();
-const currentScope = () => useDmpStore.getState().openDmpId;
 
 /** The request in flight, so Stop can reach it. One at a time. */
 let controller: AbortController | null = null;
@@ -159,12 +183,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   stop: () => controller?.abort(),
 
-  send: async (text, scope) => {
+  send: async (planId, text, scope) => {
     const trimmed = text.trim();
-    if (!trimmed || get().isThinking) return;
+    if (!planId || !trimmed || get().isThinking) return;
 
     // The question, and its answer, belong to the plan it was asked about.
-    const planId = currentScope();
     const ticket = thread().ticket(planId);
     const pendingId = makeId();
     thread().append(ticket.scope, {
@@ -210,11 +233,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  suggestChanges: async ({ source, direction, filename, targetIds }) => {
+  suggestChanges: async ({ dmpId, source, direction, filename, targetIds }) => {
     if (get().isThinking) return null;
     const dmp = useDmpStore.getState();
-    const scope = dmp.openDmpId;
-    if (!scope) return null;
+    // The fields come from the editor's draft: only for the plan it holds.
+    if (!dmpId || dmp.openDmpId !== dmpId) return null;
+    const scope = dmpId;
     const targets = dmp
       .eligibleBatchTargets()
       .filter((t) => (targetIds ?? []).includes(t.id));
@@ -263,7 +287,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       reportAiError(err, {
         what: "draft the changes",
         retry: () =>
-          void get().suggestChanges({ source, direction, filename, targetIds }),
+          void get().suggestChanges({
+            dmpId,
+            source,
+            direction,
+            filename,
+            targetIds,
+          }),
       });
       return null;
     } finally {
@@ -271,14 +301,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  acceptProposal: (messageId, proposalId) => {
-    const scope = currentScope();
+  acceptProposal: (scope, messageId, proposalId) => {
+    const ctx = contextFor(scope);
+    if (!scope || !ctx) return;
     const entry = thread()
       .entriesFor(scope)
       .find((e) => e.id === messageId) as ThreadTurn | undefined;
     const proposal = entry?.proposals?.find((p) => p.id === proposalId);
     if (!proposal || proposal.status !== "pending") return;
-    const guard = guardBeforeApply(proposal, currentContext());
+    const guard = guardBeforeApply(proposal, ctx);
     if (!guard.ok) {
       thread().updateEntry(scope, messageId, (e) =>
         withStatus(
@@ -297,13 +328,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     );
   },
 
-  rejectProposal: (messageId, proposalId) =>
-    thread().updateEntry(currentScope(), messageId, (e) =>
+  rejectProposal: (scope, messageId, proposalId) => {
+    if (!scope) return;
+    thread().updateEntry(scope, messageId, (e) =>
       withStatus(e as ThreadTurn, (p) => p.id === proposalId, "rejected"),
-    ),
+    );
+  },
 
-  acceptAll: (messageId) => {
-    const scope = currentScope();
+  acceptAll: (scope, messageId) => {
+    if (!scope || !contextFor(scope)) return;
     const entry = thread()
       .entriesFor(scope)
       .find((e) => e.id === messageId) as ThreadTurn | undefined;
@@ -313,7 +346,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     const outcomes = new Map<string, string | undefined>();
     pending.forEach((proposal) => {
-      const guard = guardBeforeApply(proposal, currentContext());
+      // Re-read for each: the one before may have changed the draft.
+      const ctx = contextFor(scope);
+      const guard = ctx
+        ? guardBeforeApply(proposal, ctx)
+        : { ok: false, reason: "The plan isn't open in the editor." };
       if (guard.ok) {
         applyProposal(scope, proposal);
         outcomes.set(proposal.id, undefined);
@@ -349,5 +386,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  clear: () => thread().clear(currentScope()),
+  clear: (dmpId) => {
+    if (dmpId) thread().clear(dmpId);
+  },
 }));

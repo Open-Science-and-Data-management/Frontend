@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useChatStore } from "@/store/chatStore";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { useDmpStore } from "@/store/dmpStore";
+import { useRoutePlanId } from "@/routes/planRoutes";
 import { useProjectStore } from "@/store/projectStore";
 import { estimateCost } from "@/api/aiApi";
 import { cn } from "@/utils/cn";
@@ -37,6 +38,7 @@ export const AiImproveForm: React.FC<{
   /** The suggestions are in the thread; show the conversation. */
   onDone: () => void;
 }> = ({ onDone }) => {
+  const dmpId = useRoutePlanId();
   const suggestChanges = useChatStore((s) => s.suggestChanges);
   const isThinking = useChatStore((s) => s.isThinking);
   const stop = useChatStore((s) => s.stop);
@@ -76,6 +78,7 @@ export const AiImproveForm: React.FC<{
 
   const run = async () => {
     const outcome = await suggestChanges({
+      dmpId,
       source,
       direction,
       filename: proposalFile?.filename,

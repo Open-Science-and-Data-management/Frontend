@@ -27,7 +27,7 @@ import { isDccEditable, useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import { useQuotaStore } from "@/store/quotaStore";
-import { usePlanPath } from "@/routes/planRoutes";
+import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
 
 const HintLine: React.FC<{ hint: { text: string; warn: boolean } }> = ({ hint }) => (
   <p className={`text-xs ${hint.warn ? "text-warn" : "text-muted-foreground"}`}>
@@ -66,7 +66,8 @@ type Busy = "adjust" | "redraft" | "suggest" | null;
 export const DccChecklist: React.FC = () => {
   const navigate = useNavigate();
   const plan = usePlanPath();
-  const openDmpId = useDmpStore((s) => s.openDmpId);
+  // The plan in the URL: what this page loads, asks about and redrafts.
+  const dmpId = useRoutePlanId();
   const planStatus = useDmpStore((s) => s.status);
   const load = useDccStore((s) => s.load);
   const loadStatus = useDccStore((s) => s.status);
@@ -77,7 +78,7 @@ export const DccChecklist: React.FC = () => {
   // Re-render when the draft changes so the adjustable fields stay current.
   useDmpStore((s) => s.draft);
   const planProjectId = useDmpStore(
-    (s) => s.dmps.find((d) => d.dmp_id === s.openDmpId)?.project_id,
+    (s) => s.dmps.find((d) => d.dmp_id === dmpId)?.project_id,
   );
   const fileId = useProjectStore(
     (s) => s.projects.find((p) => p.project_id === planProjectId)?.proposal_file_id,
@@ -93,8 +94,8 @@ export const DccChecklist: React.FC = () => {
   const topRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    if (openDmpId) void load(openDmpId);
-  }, [openDmpId, load]);
+    if (dmpId) void load(dmpId);
+  }, [dmpId, load]);
 
   // Leaving the page ends the post-analysis flow. The reset waits a tick so
   // StrictMode's simulated unmount in dev doesn't clear it.
@@ -109,7 +110,7 @@ export const DccChecklist: React.FC = () => {
     };
   }, []);
 
-  if (!openDmpId) return <Navigate to="/dmps" replace />;
+  if (!dmpId) return <Navigate to="/dmps" replace />;
 
   const editable = isDccEditable(planStatus);
   const count = answeredCount(answers);
@@ -155,6 +156,7 @@ export const DccChecklist: React.FC = () => {
     setNote(null);
     try {
       const result = await useChatStore.getState().suggestChanges({
+        dmpId,
         source: "current",
         direction,
         targetIds: adjustTargets,
@@ -180,7 +182,7 @@ export const DccChecklist: React.FC = () => {
         projectId: planProjectId,
         fileId,
         direction,
-        replace: openDmpId,
+        replace: dmpId,
       });
       if (opened && !(await useDccStore.getState().reapplyAll(confirmWrite))) {
         setNote(tr("dcc.ai.notReapplied"));
@@ -198,8 +200,8 @@ export const DccChecklist: React.FC = () => {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const list = await dccApi.suggest(openDmpId, controller.signal);
-      if (controller.signal.aborted || useDccStore.getState().dmpId !== openDmpId) return;
+      const list = await dccApi.suggest(dmpId, controller.signal);
+      if (controller.signal.aborted || useDccStore.getState().dmpId !== dmpId) return;
       useDccStore.getState().setSuggestions(list);
       if (list.length === 0) setNote(tr("dcc.ai.noSuggestions"));
     } catch (err) {
@@ -269,7 +271,7 @@ export const DccChecklist: React.FC = () => {
       {loadStatus === "error" ? (
         <div role="alert" className="space-y-2 rounded-md border p-4 text-sm">
           <p>{tr("dcc.loadFailed")}</p>
-          <Button size="sm" onClick={() => void load(openDmpId)}>
+          <Button size="sm" onClick={() => void load(dmpId)}>
             {tr("dcc.retry")}
           </Button>
         </div>
