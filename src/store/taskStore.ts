@@ -174,26 +174,39 @@ export const useTaskStore = create<TaskState>()((set, get) => {
     },
 
     addGeneratedTasks: async (dmpId, tasks) => {
+      // Once someone else signs in, the outcome is dropped quietly: no
+      // reload in their name, no notice, and no success for their screen
+      // to announce (audit R-2).
+      const session = currentSession();
       try {
         await tasksApi.createGenerated(dmpId, "add", tasks);
+        if (!isCurrentSession(session)) return false;
         await reloadPlan(dmpId);
+        if (!isCurrentSession(session)) return false;
         return true;
       } catch (err) {
+        if (!isCurrentSession(session)) return false;
         fail("The tasks weren't saved", err);
         return false;
       }
     },
 
     replaceGeneratedTasks: async (dmpId, tasks) => {
+      // As for adding them: once someone else signs in, no reload in their
+      // name, no notice, and no counts for their screen to announce.
+      const session = currentSession();
       try {
         const result = await tasksApi.createGenerated(dmpId, "replace", tasks);
+        if (!isCurrentSession(session)) return null;
         await reloadPlan(dmpId);
+        if (!isCurrentSession(session)) return null;
         return {
           added: result.added ?? tasks.length,
           removed: result.removed ?? 0,
           kept: result.kept ?? 0,
         };
       } catch (err) {
+        if (!isCurrentSession(session)) return null;
         fail("The tasks weren't saved", err);
         return null;
       }

@@ -24,7 +24,8 @@ import {
   useDmpReadiness,
   type DmpSection,
 } from "@/hooks/useDmpReadiness";
-import { aboutPlan, isOtherPlanOpen, useDmpStore } from "@/store/dmpStore";
+import { aboutPlan, useDmpStore } from "@/store/dmpStore";
+import { useStillHere } from "@/hooks/useStillHere";
 import { useToastStore } from "@/store/toastStore";
 import { isActive, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
@@ -45,6 +46,7 @@ export const CreateDmp: React.FC = () => {
   const dmpId = useRoutePlanId();
   const [searchParams, setSearchParams] = useSearchParams();
   const { closeDraft } = useDmpStore();
+  const markHere = useStillHere();
   const toast = useToastStore((s) => s.toast);
   const status = useDmpStore((s) => s.status);
   const openDmpId = useDmpStore((s) => s.openDmpId);
@@ -279,11 +281,14 @@ export const CreateDmp: React.FC = () => {
         cancelLabel={tr("editor.keepEditing")}
         confirmVariant="destructive"
         onConfirm={async () => {
+          const stillHere = markHere();
           const outcome = await closeDraft(dmpId);
           if (outcome === "kept") return;
-          // Archiving closes this plan; another one open means the person
-          // moved on meanwhile: named, and not taken home from there.
-          const movedOn = isOtherPlanOpen(dmpId);
+          // Moved on meanwhile (to another plan, or off the editor, as to
+          // the library): named, and not taken home from there (R-4). This
+          // plan's URL showing it archived in place of the editor is still
+          // here.
+          const movedOn = !stillHere();
           if (outcome === "archived")
             toast({
               title: movedOn

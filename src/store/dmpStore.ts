@@ -863,12 +863,6 @@ const planName = (dmpId: string): string => {
 export const isOnPlan = (dmpId: string | null) =>
   dmpId !== null && useDmpStore.getState().openDmpId === dmpId;
 
-/** Whether another plan than `dmpId` is open now: the person moved on. */
-export const isOtherPlanOpen = (dmpId: string | null) => {
-  const open = useDmpStore.getState().openDmpId;
-  return open !== null && open !== dmpId;
-};
-
 /**
  * `title` for a notice about plan `dmpId`, naming the plan when it isn't the
  * one open: for work that finishes after the person moved on (Phase 4,
@@ -1241,6 +1235,11 @@ export const useDmpStore = create<DmpDraftState>()(
         if (!owns(dmpId)) return false;
         const id = dmpId;
         const session = sessionOf(id);
+        // Whose action this is: once someone else signs in, its outcome is
+        // dropped quietly. No refetch in their name, no notice, no success
+        // for their screen to show (audit R-1).
+        const signedIn = currentSession();
+        const stale = () => !isCurrentSession(signedIn);
         if (!(await get().flushDraft(id))) return false;
         // The revision of this plan as its last save left it, wherever its
         // editor state is now (open, or parked if another plan was opened
@@ -1249,12 +1248,16 @@ export const useDmpStore = create<DmpDraftState>()(
         if (revision === undefined) return false;
         try {
           await run(id, revision);
+          if (stale()) return false;
           await get().refreshDmp(id);
+          if (stale()) return false;
           return true;
         } catch (err) {
+          if (stale()) return false;
           await get()
             .refreshDmp(id)
             .catch(() => undefined);
+          if (stale()) return false;
           return fail(about(label, id), err);
         }
       };
@@ -1934,6 +1937,10 @@ export const useDmpStore = create<DmpDraftState>()(
           )
             return;
           const flag = regenerateFlag(target);
+          // Once someone else signs in, nothing more of this run is loaded,
+          // shown or asked for in their name (audit R-2).
+          const signedIn = currentSession();
+          const stale = () => !isCurrentSession(signedIn);
           set((s) => ({
             regenerating: {
               ...s.regenerating,
@@ -1952,14 +1959,17 @@ export const useDmpStore = create<DmpDraftState>()(
                   ? `${direction.kind}: ${direction.detail}`
                   : direction.kind,
             });
+            if (stale()) return;
             // The suggestion is on the plan's thread; it shows under the field.
             await useAiThread.getState().reload(id);
+            if (stale()) return;
             useToastStore.getState().toast({
               title: about(`${label}: suggestion ready`, id),
               description:
                 "Review it under the field. Nothing changes until you accept it.",
             });
           } catch (err) {
+            if (stale()) return;
             // Once another plan is open, Try again would do nothing there.
             reportAiError(err, {
               what: about(`regenerate ${label}`, id),
@@ -1968,18 +1978,21 @@ export const useDmpStore = create<DmpDraftState>()(
                 : undefined,
             });
           } finally {
-            // Only this plan's flag for this field goes.
-            set((s) => {
-              const { [flag]: _done, ...rest } = s.regenerating[id] ?? {};
-              const { [id]: _plan, ...others } = s.regenerating;
-              return {
-                regenerating:
-                  Object.keys(rest).length > 0
-                    ? { ...others, [id]: rest }
-                    : others,
-              };
-            });
-            syncQuota();
+            // (After a change of person, their state starts empty anyway.)
+            if (!stale()) {
+              // Only this plan's flag for this field goes.
+              set((s) => {
+                const { [flag]: _done, ...rest } = s.regenerating[id] ?? {};
+                const { [id]: _plan, ...others } = s.regenerating;
+                return {
+                  regenerating:
+                    Object.keys(rest).length > 0
+                      ? { ...others, [id]: rest }
+                      : others,
+                };
+              });
+              syncQuota();
+            }
           }
         },
 

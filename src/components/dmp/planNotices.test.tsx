@@ -361,3 +361,101 @@ describe("CreateDmp: archiving after the person moved on", () => {
     expect(pathname).toBe("/dmp/dmp-2/screen");
   });
 });
+
+describe("CreateDmp: archiving while the person went to the library (R-4, Phase 6)", () => {
+  it("named, and the person isn't taken home from the library", async () => {
+    const draft = (id: string) =>
+      record(id, "independent", {
+        status: "draft",
+        active_version: undefined,
+        versions: [],
+      });
+    useDmpStore.setState({
+      dmps: [draft("dmp-1")],
+      saveState: "saved",
+      conflict: null,
+      heldBack: [],
+    });
+    hold("dmp-1", inForce("dmp-1"), "draft");
+    const done = deferred<"archived">();
+    useDmpStore.setState({ closeDraft: vi.fn(() => done.promise) });
+    await act(async () =>
+      root.render(
+        <HelmetProvider>
+          <ConfirmProvider>
+            <MemoryRouter initialEntries={["/dmp/dmp-1/screen"]}>
+              <Probe />
+              <Routes>
+                <Route path="/dmp/:dmpId/screen" element={<CreateDmp />} />
+                <Route path="/dmps" element={<p>Library</p>} />
+                <Route path="/" element={<p>Home</p>} />
+              </Routes>
+            </MemoryRouter>
+          </ConfirmProvider>
+        </HelmetProvider>,
+      ),
+    );
+    await click("Cancel");
+    await click("Archive draft"); // the confirmation
+
+    // To the library; leaving the editor lets go of the plan.
+    await act(async () => {
+      go("/dmps");
+      useDmpStore.setState({ openDmpId: null });
+    });
+    await act(async () => done.resolve("archived"));
+
+    expect(titles()).toEqual(["Draft archived \u2014 Plan dmp-1"]);
+    expect(pathname).toBe("/dmps");
+  });
+});
+
+describe("CreateDmp: the plan's own screen showing it archived (Phase 6 regression)", () => {
+  it("the editor swapped for the archived notice, same URL: still goes home, notice as before", async () => {
+    const draft = (id: string) =>
+      record(id, "independent", {
+        status: "draft",
+        active_version: undefined,
+        versions: [],
+      });
+    useDmpStore.setState({
+      dmps: [draft("dmp-1")],
+      saveState: "saved",
+      conflict: null,
+      heldBack: [],
+    });
+    hold("dmp-1", inForce("dmp-1"), "draft");
+    // As PlanRoute does: once the plan is let go of, its URL shows a notice
+    // in place of the editor, which unmounts.
+    const PlanScreen = () =>
+      useDmpStore((s) => s.openDmpId) === null ? (
+        <p>This plan is archived</p>
+      ) : (
+        <CreateDmp />
+      );
+    const done = deferred<"archived">();
+    useDmpStore.setState({ closeDraft: vi.fn(() => done.promise) });
+    await act(async () =>
+      root.render(
+        <HelmetProvider>
+          <ConfirmProvider>
+            <MemoryRouter initialEntries={["/dmp/dmp-1/screen"]}>
+              <Probe />
+              <Routes>
+                <Route path="/dmp/:dmpId/screen" element={<PlanScreen />} />
+                <Route path="/" element={<p>Home</p>} />
+              </Routes>
+            </MemoryRouter>
+          </ConfirmProvider>
+        </HelmetProvider>,
+      ),
+    );
+    await click("Cancel");
+    await click("Archive draft"); // the confirmation
+    await act(async () => useDmpStore.setState({ openDmpId: null }));
+    await act(async () => done.resolve("archived"));
+
+    expect(titles()).toEqual(["Draft archived"]);
+    expect(pathname).toBe("/");
+  });
+});

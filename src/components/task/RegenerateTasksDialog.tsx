@@ -12,6 +12,7 @@ import { estimateCost, TASK_DIRECTIONS } from "@/api/aiApi";
 import { draftTasks } from "@/api/aiResults";
 import { totalTokens } from "@/api/aiContract";
 import { cn } from "@/utils/cn";
+import { currentSession, isCurrentSession } from "@/config/current-user";
 
 interface RegenerateTasksDialogProps {
   plan: DmpRecord;
@@ -62,6 +63,11 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
   const protectedCount = planTasks.length - replaceable.length;
 
   const run = async () => {
+    // Whose run this is, from the moment it's asked for: once someone else
+    // signs in, it stops quietly. Nothing saved in their name, no notice,
+    // no error and no quota refresh for them (Phase 7).
+    const session = currentSession();
+    const stale = () => !isCurrentSession(session);
     setRunning(true);
     try {
       // Drafted by the server from the version in force; saved only here.
@@ -69,6 +75,7 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
         direction,
         datasetIds: outputs.map((d) => d.dataset_id as string),
       });
+      if (stale()) return;
       if (rows.length === 0) {
         toast({
           title: "No tasks came back",
@@ -93,10 +100,12 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
       onOpenChange(false);
       setDirection("");
     } catch (err) {
+      if (stale()) return;
       reportAiError(err, { what: "regenerate tasks", retry: run });
     } finally {
+      // The button is freed whoever is signed in now.
       setRunning(false);
-      syncQuota();
+      if (!stale()) syncQuota();
     }
   };
 

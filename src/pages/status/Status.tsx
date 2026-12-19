@@ -30,6 +30,7 @@ import { cn } from "@/utils/cn";
 import { activation, isActive } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
 import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
+import { currentSession, isCurrentSession } from "@/config/current-user";
 
 const TRACKER_STAGES = ["Submitted", "Under review", "Decision"];
 /** Independent plans never queue for anyone, so they have no review step. */
@@ -107,6 +108,11 @@ export const Status: React.FC = () => {
       toast({ title: "Open a plan first", variant: "destructive" });
       return;
     }
+    // Whose run this is, from the moment it's asked for: once someone else
+    // signs in, it stops quietly. Nothing saved in their name, no notice,
+    // no error and no quota refresh for them (Phase 7).
+    const session = currentSession();
+    const stale = () => !isCurrentSession(session);
     const atStep = (n: number) =>
       setGeneration((g) => (g?.dmpId === forPlan ? { ...g, step: n } : g));
     setGeneration({ dmpId: forPlan, step: 0 });
@@ -115,6 +121,7 @@ export const Status: React.FC = () => {
       const { tasks, result } = await draftTasks(forPlan, {
         datasetIds: outputs.map((d) => d.dataset_id as string),
       });
+      if (stale()) return;
       if (tasks.length === 0) {
         toast({
           title: "No tasks came back",
@@ -134,11 +141,12 @@ export const Status: React.FC = () => {
       // is now; only take them to the board if they're still on that plan.
       if (mounted.current && shownPlan.current === forPlan) navigate("/tasks");
     } catch (err) {
+      if (stale()) return;
       reportAiError(err, { what: "generate tasks", retry: runGeneration });
     } finally {
-      // Only this run's own indicator ends.
+      // Only this run's own indicator ends, whoever is signed in now.
       setGeneration((g) => (g?.dmpId === forPlan ? null : g));
-      syncQuota();
+      if (!stale()) syncQuota();
     }
   };
 

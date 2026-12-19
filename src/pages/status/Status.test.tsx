@@ -11,9 +11,12 @@ import {
 } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as aiResults from "@/api/aiResults";
+import * as aiErrors from "@/store/aiErrors";
+import { tasksApi } from "@/api/tasksApi";
 import { ExportPanel } from "@/components/dmp/ExportPanel";
 import { ConfirmProvider } from "@/components/ui/confirm-provider";
 import { useDmpStore, type DmpRecord, type PlanVersion } from "@/store/dmpStore";
+import { useAuthStore } from "@/store/authStore";
 import { useQuotaStore } from "@/store/quotaStore";
 import { useToastStore } from "@/store/toastStore";
 import { useTaskStore } from "@/store/taskStore";
@@ -235,6 +238,174 @@ describe("Status: notices after the person moved on (Phase 4)", () => {
     await moveToB("approved");
     await act(async () => done.resolve(true));
     expect(titles()).toEqual(["Version 2 is now in force \u2014 Plan dmp-1"]);
+  });
+});
+
+describe("Status: tasks saved after another person signed in (R-2, Phase 5)", () => {
+  type Drafted = Awaited<ReturnType<typeof aiResults.draftTasks>>;
+  const drafted: Drafted = {
+    tasks: [{ title: "Back up the survey", lifecycle_stage: "collect", priority: "medium" }] as Drafted["tasks"],
+    result: { usage: { input_tokens: 1, output_tokens: 1, cached_input_tokens: 0 } } as Drafted["result"],
+  };
+  // The real save, not a stand-in: what it reports is what's under test.
+  const realAdd = useTaskStore.getState().addGeneratedTasks;
+  const signIn = (userId: string | null) =>
+    useAuthStore.setState({ userId, user: userId ? ({ user_id: userId, role: "researcher" } as never) : null });
+  const titles = () => useToastStore.getState().toasts.map((t) => t.title);
+
+  beforeEach(() => {
+    useToastStore.setState({ toasts: [] });
+    useTaskStore.setState({ addGeneratedTasks: realAdd } as never);
+    signIn("u1");
+    // Signing in starts with empty stores: the plans again, as u1's.
+    useDmpStore.setState({ dmps: [record("dmp-1"), record("dmp-2")], tasksGenerated: false });
+  });
+  afterEach(() => signIn(null));
+
+  it("control: saved for the same person, it's announced and goes to the board", async () => {
+    holdInEditor("dmp-1");
+    vi.spyOn(aiResults, "draftTasks").mockResolvedValue(drafted);
+    vi.spyOn(tasksApi, "createGenerated").mockResolvedValueOnce({} as never);
+    vi.spyOn(tasksApi, "list").mockResolvedValue([]);
+    await render("/dmp/dmp-1/status");
+    await act(async () => button("Generate tasks").click());
+    await act(async () => button("Generate tasks").click());
+    await vi.waitFor(() => expect(pathname).toBe("/tasks"));
+    expect(titles()).toEqual(["1 tasks generated"]);
+  });
+
+  it("u1's tasks saved after u2 signed in: u2 sees no success, and isn't taken to the board", async () => {
+    holdInEditor("dmp-1");
+    vi.spyOn(aiResults, "draftTasks").mockResolvedValue(drafted);
+    const made = deferred<unknown>();
+    vi.spyOn(tasksApi, "createGenerated").mockReturnValueOnce(made.promise as never);
+    vi.spyOn(tasksApi, "list").mockResolvedValue([]);
+    await render("/dmp/dmp-1/status");
+    await act(async () => button("Generate tasks").click());
+    await act(async () => button("Generate tasks").click());
+    await vi.waitFor(() => expect(tasksApi.createGenerated).toHaveBeenCalled());
+
+    act(() => {
+      signIn(null);
+      signIn("u2");
+    });
+    await act(async () => made.resolve({}));
+
+    expect(titles().filter((t) => t.includes("tasks generated"))).toEqual([]);
+    expect(pathname).not.toBe("/tasks");
+    expect(tasksApi.list).not.toHaveBeenCalled();
+  });
+});
+
+describe("Status: u2 signing in while u1's tasks are being drafted (Phase 7)", () => {
+  type Drafted = Awaited<ReturnType<typeof aiResults.draftTasks>>;
+  const drafted: Drafted = {
+    tasks: [{ title: "Back up the survey", lifecycle_stage: "collect", priority: "medium" }] as Drafted["tasks"],
+    result: { usage: { input_tokens: 1, output_tokens: 1, cached_input_tokens: 0 } } as Drafted["result"],
+  };
+  const none: Drafted = { ...drafted, tasks: [] };
+  const realAdd = useTaskStore.getState().addGeneratedTasks;
+  const signIn = (userId: string | null) =>
+    useAuthStore.setState({ userId, user: userId ? ({ user_id: userId, role: "researcher" } as never) : null });
+  const titles = () => useToastStore.getState().toasts.map((t) => t.title);
+  const drafting = () => {
+    let resolve!: (value: Drafted) => void;
+    let reject!: (err: unknown) => void;
+    const promise = new Promise<Drafted>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+  /** The quota as whoever is signed in now would see it refreshed. */
+  const watchQuota = () => {
+    const refresh = vi.fn(async () => undefined);
+    useQuotaStore.setState({ refresh } as never);
+    return refresh;
+  };
+
+  let ai: ReturnType<typeof drafting>;
+  beforeEach(async () => {
+    useToastStore.setState({ toasts: [] });
+    useTaskStore.setState({ addGeneratedTasks: realAdd } as never);
+    signIn("u1");
+    useDmpStore.setState({ dmps: [record("dmp-1"), record("dmp-2")], tasksGenerated: false });
+    holdInEditor("dmp-1");
+    ai = drafting();
+    vi.spyOn(aiResults, "draftTasks").mockReturnValueOnce(ai.promise);
+    vi.spyOn(tasksApi, "createGenerated").mockResolvedValue({} as never);
+    vi.spyOn(tasksApi, "list").mockResolvedValue([]);
+    vi.spyOn(aiErrors, "reportAiError");
+    await render("/dmp/dmp-1/status");
+    await act(async () => button("Generate tasks").click());
+    await act(async () => button("Generate tasks").click()); // the confirm dialog
+    expect(aiResults.draftTasks).toHaveBeenCalled();
+  });
+  afterEach(() => signIn(null));
+
+  const switchToU2 = () =>
+    act(() => {
+      signIn(null);
+      signIn("u2");
+    });
+
+  it("control: drafted for the same person, saved, announced, quota refreshed", async () => {
+    const refresh = watchQuota();
+    await act(async () => ai.resolve(drafted));
+    await vi.waitFor(() => expect(pathname).toBe("/tasks"));
+    expect(tasksApi.createGenerated).toHaveBeenCalled();
+    expect(titles()).toEqual(["1 tasks generated"]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("control: the AI failing for the same person is reported and the quota refreshed", async () => {
+    const refresh = watchQuota();
+    await act(async () => ai.reject(new Error("AI down")));
+    expect(aiErrors.reportAiError).toHaveBeenCalled();
+    expect(titles()).not.toEqual([]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("control: nothing drafted for the same person says so", async () => {
+    await act(async () => ai.resolve(none));
+    expect(titles()).toEqual(["No tasks came back"]);
+  });
+
+  it("drafted after u2 signed in: nothing saved, announced or refreshed in u2's name", async () => {
+    await switchToU2();
+    const refresh = watchQuota();
+    await act(async () => ai.resolve(drafted));
+
+    expect(tasksApi.createGenerated).not.toHaveBeenCalled();
+    expect(titles()).toEqual([]);
+    expect(pathname).toBe("/dmp/dmp-1/status");
+    expect(refresh).not.toHaveBeenCalled();
+    expect(useDmpStore.getState().tasksGenerated).toBe(false);
+  });
+
+  it("the AI failing after u2 signed in: no error shown or reported to u2, no quota refresh", async () => {
+    await switchToU2();
+    const refresh = watchQuota();
+    await act(async () => ai.reject(new Error("AI down")));
+
+    expect(aiErrors.reportAiError).not.toHaveBeenCalled();
+    expect(titles()).toEqual([]);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("nothing drafted after u2 signed in: no 'No tasks came back' for u2", async () => {
+    await switchToU2();
+    const refresh = watchQuota();
+    await act(async () => ai.resolve(none));
+
+    expect(titles()).toEqual([]);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("u1's run doesn't stay on screen as running after u2 signed in", async () => {
+    await switchToU2();
+    await act(async () => ai.resolve(drafted));
+    expect(text()).not.toContain("Generating tasks\u2026");
   });
 });
 

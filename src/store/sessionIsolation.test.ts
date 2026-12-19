@@ -33,6 +33,7 @@ import {
   loadProjectsFromServer,
 } from "@/store/serverSync";
 import { useTaskStore } from "@/store/taskStore";
+import { useToastStore } from "@/store/toastStore";
 
 /**
  * Audit F-2 (Phase 2): an answer to a request made for one signed-in person
@@ -735,5 +736,267 @@ describe("who is signed in (F-2)", () => {
     await restoring;
     expect(useAuthStore.getState().userId).toBe("u2");
     expect(useAuthStore.getState().user?.user_id).toBe("u2");
+  });
+});
+
+describe("u1's work finishing after u2 signed in (R-1/R-2, Phase 5)", () => {
+  const titles = () => useToastStore.getState().toasts.map((t) => t.title);
+  /** u1 has plan dmp-1 open, nothing unsaved. */
+  const openAsU1 = async () => {
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(plan("dmp-1", "Plan of u1"));
+    useDmpStore.getState().openDmp("dmp-1");
+    await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
+    vi.mocked(dmpsApi.get).mockClear();
+    useToastStore.setState({ toasts: [] });
+  };
+
+  describe("submit and finalize", () => {
+    it("control: with no change of person, a submit refreshes the plan and reports success", async () => {
+      await openAsU1();
+      vi.spyOn(dmpsApi, "submit").mockResolvedValueOnce(plan("dmp-1", "Plan of u1"));
+      expect(await useDmpStore.getState().submitForApproval("dmp-1")).toBe(true);
+      expect(vi.mocked(dmpsApi.get).mock.calls[0]?.[0]).toBe("dmp-1");
+    });
+
+    for (const action of ["submitForApproval", "finalize"] as const) {
+      it(`${action} accepted after u2 signed in: not reported as done or failed, and no refetch as u2`, async () => {
+        await openAsU1();
+        const answer = deferred<ServerDmp>();
+        vi.spyOn(dmpsApi, action === "submitForApproval" ? "submit" : "finalize").mockReturnValueOnce(
+          answer.promise as never,
+        );
+        const acting = useDmpStore.getState()[action]("dmp-1");
+        await vi.waitFor(() =>
+          expect(action === "submitForApproval" ? dmpsApi.submit : dmpsApi.finalize).toHaveBeenCalled(),
+        );
+        switchToU2();
+        const library = useDmpStore.getState().dmps;
+        answer.resolve(plan("dmp-1", "Plan of u1", { status: "pending" }));
+
+        expect(await acting).toBe(false);
+        expect(dmpsApi.get).not.toHaveBeenCalled();
+        expect(titles()).toEqual([]);
+        expect(useDmpStore.getState().dmps).toBe(library);
+      });
+    }
+
+    it("a submit refused after u2 signed in: no error shown to u2, and no refetch as u2", async () => {
+      await openAsU1();
+      const answer = deferred<ServerDmp>();
+      vi.spyOn(dmpsApi, "submit").mockReturnValueOnce(answer.promise);
+      const acting = useDmpStore.getState().submitForApproval("dmp-1");
+      await vi.waitFor(() => expect(dmpsApi.submit).toHaveBeenCalled());
+      switchToU2();
+      answer.reject(new Error("refused"));
+
+      expect(await acting).toBe(false);
+      expect(dmpsApi.get).not.toHaveBeenCalled();
+      expect(titles()).toEqual([]);
+    });
+
+    it("u2 signing in while the plan is refetched after a refused submit: no error shown to u2", async () => {
+      await openAsU1();
+      vi.spyOn(dmpsApi, "submit").mockRejectedValueOnce(new Error("refused"));
+      const refetch = deferred<ServerDmp>();
+      vi.mocked(dmpsApi.get).mockReturnValueOnce(refetch.promise);
+      const acting = useDmpStore.getState().submitForApproval("dmp-1");
+      await vi.waitFor(() => expect(dmpsApi.get).toHaveBeenCalled());
+      switchToU2();
+      refetch.resolve(plan("dmp-1", "Plan of u1"));
+
+      expect(await acting).toBe(false);
+      expect(titles()).toEqual([]);
+    });
+
+    it("u2 signing in while the plan is refetched after the submit: not reported as done", async () => {
+      await openAsU1();
+      vi.spyOn(dmpsApi, "submit").mockResolvedValueOnce(plan("dmp-1", "Plan of u1"));
+      const refetch = deferred<ServerDmp>();
+      vi.mocked(dmpsApi.get).mockReturnValueOnce(refetch.promise);
+      const acting = useDmpStore.getState().submitForApproval("dmp-1");
+      await vi.waitFor(() => expect(dmpsApi.get).toHaveBeenCalled());
+      switchToU2();
+      refetch.resolve(plan("dmp-1", "Plan of u1", { status: "pending" }));
+
+      expect(await acting).toBe(false);
+      expect(titles()).toEqual([]);
+    });
+  });
+
+  describe("rewording a field", () => {
+    const start = async () => {
+      await openAsU1();
+      const reload = vi.spyOn(useAiThread.getState(), "reload").mockResolvedValue(undefined);
+      const quota = vi.spyOn(useQuotaStore.getState(), "refresh").mockResolvedValue(undefined);
+      const run = deferred<Awaited<ReturnType<typeof aiStream.runAiAction>>>();
+      vi.spyOn(aiStream, "runAiAction").mockReturnValueOnce(run.promise);
+      const regenerating = useDmpStore
+        .getState()
+        .regenerateField("dmp-1", "description", "Description", { kind: "formal" });
+      await vi.waitFor(() => expect(aiStream.runAiAction).toHaveBeenCalled());
+      return { reload, quota, run, regenerating };
+    };
+
+    it("control: with no change of person, the suggestion is loaded and announced", async () => {
+      const { reload, quota, run, regenerating } = await start();
+      run.resolve({} as never);
+      await regenerating;
+      expect(reload).toHaveBeenCalledWith("dmp-1");
+      expect(quota).toHaveBeenCalled();
+      expect(titles()).toEqual(["Description: suggestion ready"]);
+    });
+
+    it("finishing after u2 signed in: nothing loaded, shown, changed or asked for as u2", async () => {
+      const { reload, quota, run, regenerating } = await start();
+      switchToU2();
+      const before = useDmpStore.getState().regenerating;
+      quota.mockClear();
+      run.resolve({} as never);
+      await regenerating;
+
+      expect(reload).not.toHaveBeenCalled();
+      expect(quota).not.toHaveBeenCalled();
+      expect(titles()).toEqual([]);
+      expect(useDmpStore.getState().regenerating).toBe(before);
+    });
+
+    it("failing after u2 signed in: no error shown to u2", async () => {
+      const { quota, run, regenerating } = await start();
+      switchToU2();
+      const before = useDmpStore.getState().regenerating;
+      quota.mockClear();
+      run.reject(new Error("offline"));
+      await regenerating;
+
+      expect(titles()).toEqual([]);
+      expect(quota).not.toHaveBeenCalled();
+      expect(useDmpStore.getState().regenerating).toBe(before);
+    });
+
+    it("u2 signing in while the suggestion is loaded: not announced", async () => {
+      await openAsU1();
+      const loading = deferred<void>();
+      vi.spyOn(useAiThread.getState(), "reload").mockReturnValueOnce(loading.promise);
+      vi.spyOn(useQuotaStore.getState(), "refresh").mockResolvedValue(undefined);
+      vi.spyOn(aiStream, "runAiAction").mockResolvedValueOnce({} as never);
+      const regenerating = useDmpStore
+        .getState()
+        .regenerateField("dmp-1", "description", "Description", { kind: "formal" });
+      await vi.waitFor(() => expect(useAiThread.getState().reload).toHaveBeenCalled());
+      switchToU2();
+      loading.resolve();
+      await regenerating;
+
+      expect(titles()).toEqual([]);
+    });
+  });
+
+  describe("saving generated tasks", () => {
+    const start = async () => {
+      useToastStore.setState({ toasts: [] });
+      const made = deferred<unknown>();
+      vi.spyOn(tasksApi, "createGenerated").mockReturnValueOnce(made.promise as never);
+      vi.spyOn(tasksApi, "list").mockResolvedValue([task("t1", "dmp-1", "Back up")]);
+      const saving = useTaskStore.getState().addGeneratedTasks("dmp-1", []);
+      await vi.waitFor(() => expect(tasksApi.createGenerated).toHaveBeenCalled());
+      return { made, saving };
+    };
+
+    it("control: with no change of person, the plan's tasks are reloaded and it reports success", async () => {
+      const { made, saving } = await start();
+      made.resolve({});
+      expect(await saving).toBe(true);
+      expect(tasksApi.list).toHaveBeenCalled();
+    });
+
+    it("saved after u2 signed in: not reported as done, nothing reloaded or shown as u2", async () => {
+      const { made, saving } = await start();
+      switchToU2();
+      const tasks = useTaskStore.getState().tasks;
+      made.resolve({});
+
+      expect(await saving).toBe(false);
+      expect(tasksApi.list).not.toHaveBeenCalled();
+      expect(useTaskStore.getState().tasks).toBe(tasks);
+      expect(titles()).toEqual([]);
+    });
+
+    it("failing after u2 signed in: no error shown to u2", async () => {
+      const { made, saving } = await start();
+      switchToU2();
+      made.reject(new Error("offline"));
+
+      expect(await saving).toBe(false);
+      expect(titles()).toEqual([]);
+    });
+
+    it("u2 signing in while the tasks are reloaded: not reported as done", async () => {
+      useToastStore.setState({ toasts: [] });
+      vi.spyOn(tasksApi, "createGenerated").mockResolvedValueOnce({} as never);
+      const listing = deferred<never[]>();
+      vi.spyOn(tasksApi, "list").mockReturnValueOnce(listing.promise as never);
+      const saving = useTaskStore.getState().addGeneratedTasks("dmp-1", []);
+      await vi.waitFor(() => expect(tasksApi.list).toHaveBeenCalled());
+      switchToU2();
+      listing.resolve([]);
+
+      expect(await saving).toBe(false);
+      expect(titles()).toEqual([]);
+    });
+  });
+});
+
+describe("u1's regenerated tasks saved after u2 signed in (Phase 6)", () => {
+  const titles = () => useToastStore.getState().toasts.map((t) => t.title);
+  const start = async () => {
+    useToastStore.setState({ toasts: [] });
+    const made = deferred<unknown>();
+    vi.spyOn(tasksApi, "createGenerated").mockReturnValueOnce(made.promise as never);
+    vi.spyOn(tasksApi, "list").mockResolvedValue([task("t1", "dmp-1", "Back up")]);
+    const saving = useTaskStore.getState().replaceGeneratedTasks("dmp-1", []);
+    await vi.waitFor(() => expect(tasksApi.createGenerated).toHaveBeenCalled());
+    return { made, saving };
+  };
+
+  it("control: with no change of person, the plan's tasks are reloaded and the counts come back", async () => {
+    const { made, saving } = await start();
+    made.resolve({ added: 1, removed: 2, kept: 3 });
+    expect(await saving).toEqual({ added: 1, removed: 2, kept: 3 });
+    expect(tasksApi.list).toHaveBeenCalled();
+  });
+
+  it("saved after u2 signed in: no result, nothing reloaded or shown as u2", async () => {
+    const { made, saving } = await start();
+    switchToU2();
+    const tasks = useTaskStore.getState().tasks;
+    made.resolve({ added: 1, removed: 0, kept: 0 });
+
+    expect(await saving).toBeNull();
+    expect(tasksApi.list).not.toHaveBeenCalled();
+    expect(useTaskStore.getState().tasks).toBe(tasks);
+    expect(titles()).toEqual([]);
+  });
+
+  it("failing after u2 signed in: no error shown to u2", async () => {
+    const { made, saving } = await start();
+    switchToU2();
+    made.reject(new Error("offline"));
+
+    expect(await saving).toBeNull();
+    expect(titles()).toEqual([]);
+  });
+
+  it("u2 signing in while the tasks are reloaded: no result", async () => {
+    useToastStore.setState({ toasts: [] });
+    vi.spyOn(tasksApi, "createGenerated").mockResolvedValueOnce({ added: 1 } as never);
+    const listing = deferred<never[]>();
+    vi.spyOn(tasksApi, "list").mockReturnValueOnce(listing.promise as never);
+    const saving = useTaskStore.getState().replaceGeneratedTasks("dmp-1", []);
+    await vi.waitFor(() => expect(tasksApi.list).toHaveBeenCalled());
+    switchToU2();
+    listing.resolve([]);
+
+    expect(await saving).toBeNull();
+    expect(titles()).toEqual([]);
   });
 });

@@ -27,6 +27,7 @@ import { useCurrentUser } from "@/store/authStore";
 import { useDmpStore, type Approver } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import { useToastStore } from "@/store/toastStore";
+import { useStillHere } from "@/hooks/useStillHere";
 
 type Decision = "approve" | "return";
 
@@ -40,6 +41,7 @@ export const ReviewDetail: React.FC = () => {
   const projects = useProjectStore((s) => s.projects);
   const getResearcherFor = useProjectStore((s) => s.getResearcherFor);
   const toast = useToastStore((s) => s.toast);
+  const markHere = useStillHere();
 
   const [note, setNote] = React.useState("");
   // The exports name who approved a plan and in what capacity, so the
@@ -109,23 +111,29 @@ export const ReviewDetail: React.FC = () => {
 
   const decide = async () => {
     if (!pending || !approver || !confirming) return;
+    const decided = record;
+    const stillHere = markHere();
+    // Moved on meanwhile (to another plan's review, or off these screens):
+    // the notice names the plan, and the reviewer stays where they are (R-3).
+    const about = (title: string) =>
+      stillHere() ? title : `${title} \u2014 ${decided.title}`;
     if (confirming === "approve") {
-      if (!(await approveDmp(record.dmp_id, approver, note))) return;
+      if (!(await approveDmp(decided.dmp_id, approver, note))) return;
       toast({
-        title: `Version ${pending.number} approved`,
+        title: about(`Version ${pending.number} approved`),
         description: researcher
           ? `${userFullName(researcher)} has been notified.`
           : undefined,
       });
     } else {
-      if (!(await returnDmp(record.dmp_id, approver, note.trim()))) return;
+      if (!(await returnDmp(decided.dmp_id, approver, note.trim()))) return;
       toast({
-        title: `Version ${pending.number} sent back`,
+        title: about(`Version ${pending.number} sent back`),
         description: "Your comments went to the researcher.",
       });
     }
     setConfirming(null);
-    navigate("/review");
+    if (stillHere()) navigate("/review");
   };
 
   return (
