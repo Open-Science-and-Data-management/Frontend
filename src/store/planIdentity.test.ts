@@ -1,0 +1,278 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/api/dccApi", () => ({
+  dccApi: {
+    load: vi.fn(),
+    save: vi.fn(async (_id: string, answer: unknown) => answer),
+    clear: vi.fn(),
+    currentMode: vi.fn(() => "local"),
+    suggest: vi.fn(),
+  },
+}));
+
+import * as aiStream from "@/api/aiStream";
+import { dmpsApi, type ServerDmp } from "@/api/dmpsApi";
+import { ApiError } from "@/api/http";
+import type { WritePlan } from "@/config/dcc/writes";
+import { useAiThread, type ThreadTurn } from "@/store/aiThread";
+import { useAuthStore } from "@/store/authStore";
+import { useChatStore } from "@/store/chatStore";
+import type { ChatProposal } from "@/store/chatTools";
+import { useDccStore } from "@/store/dccStore";
+import { useDmpStore } from "@/store/dmpStore";
+
+/**
+ * F5 Layer 2, step 0: what an action started for one plan may do once the
+ * person has moved to another (or away and back). Each test starts work on
+ * plan A, switches plans while it waits, and checks that plan B (and A's
+ * own state) come out as they should.
+ *
+ * Written against the store's current API, before the refactor; the ones
+ * that fail show the races the audit found. Only `openId` names the open
+ * plan, so the identity split (openDmpId) changes one line here.
+ */
+
+const openId = () => useDmpStore.getState().currentDmpId;
+const store = () => useDmpStore.getState();
+
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (err: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+const serverPlan = (overrides: Partial<ServerDmp> = {}): ServerDmp => ({
+  object: "dmp",
+  dmp_id: "dmp-1",
+  project_id: "p1",
+  title: "Plan A",
+  description: "",
+  language: "eng",
+  status: "draft",
+  plan_mode: "institutional",
+  active_version: null,
+  created_at: "2025-01-01T00:00:00.000Z",
+  updated_at: "2025-01-03T00:00:00.000Z",
+  archived_at: null,
+  researcher: { user_id: "u1", name: "Aran" },
+  draft: { title: "Plan A" },
+  draft_revision: 3,
+  versions: [],
+  ...overrides,
+});
+
+const planA = (draft: Record<string, unknown> = {}) =>
+  serverPlan({ draft: { title: "Plan A", description: "About A", ...draft }, draft_revision: 3 });
+const planB = (draft: Record<string, unknown> = {}, draft_revision = 9) =>
+  serverPlan({ dmp_id: "dmp-2", title: "Plan B", draft: { title: "Plan B", ...draft }, draft_revision });
+
+/** The server's copies, by plan; tests replace them as the plans move on. */
+let server: Record<string, ServerDmp>;
+
+const open = async (id: string) => {
+  store().openDmp(id);
+  await vi.waitFor(() => expect(store().opening).toBe(false));
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  useDmpStore.setState({ currentDmpId: null, dmps: [], conflict: null, restoredFrom: null, coverage: null, regeneratingFields: {} });
+  server = { "dmp-1": planA(), "dmp-2": planB() };
+  vi.spyOn(dmpsApi, "get").mockImplementation(async (id) => server[id]);
+  vi.spyOn(dmpsApi, "list").mockResolvedValue([]);
+});
+
+afterEach(() => {
+  store().abandonUnsaved();
+  useDmpStore.setState({ currentDmpId: null, conflict: null });
+  vi.restoreAllMocks();
+});
+
+describe("plan actions keep to the plan they started for (F5 layer 2)", () => {
+  it("act(): submitting A uses A's revision, even after switching to B during the save", async () => {
+    await open("dmp-1");
+    const save = deferred<{ draft_revision: number; draft: Record<string, unknown> }>();
+    vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+    const submit = vi.spyOn(dmpsApi, "submit").mockResolvedValue(server["dmp-1"]);
+    store().setField("description", "Edited in A");
+
+    const submitting = store().submitForApproval();
+    await vi.waitFor(() => expect(dmpsApi.saveDraft).toHaveBeenCalled());
+    await open("dmp-2"); // revision 9
+    save.resolve({ draft_revision: 4, draft: {} });
+    await submitting;
+
+    expect(submit).toHaveBeenCalledWith("dmp-1", 4);
+  });
+
+  it("closeDraft(): archiving A doesn't clear B's editor or its conflict", async () => {
+    // B has a clash waiting on the person.
+    await open("dmp-2");
+    vi.spyOn(dmpsApi, "saveDraft").mockRejectedValueOnce(
+      new ApiError({
+        status: 409,
+        code: "draft_conflict",
+        message: "changed",
+        details: { draft: { title: "Theirs" }, draft_revision: 10 },
+      }),
+    );
+    store().setField("title", "Mine");
+    await store().flushDraft();
+    expect(store().conflict?.dmpId).toBe("dmp-2");
+    server["dmp-2"] = planB({ title: "Theirs" }, 10);
+
+    await open("dmp-1");
+    const archive = deferred<ServerDmp>();
+    vi.spyOn(dmpsApi, "archive").mockReturnValueOnce(archive.promise);
+    const closing = store().closeDraft();
+    await vi.waitFor(() => expect(dmpsApi.archive).toHaveBeenCalledWith("dmp-1"));
+    await open("dmp-2");
+    archive.resolve(serverPlan({ archived_at: "2026-12-19T00:00:00.000Z" }));
+    expect(await closing).toBe("archived");
+
+    expect(openId()).toBe("dmp-2");
+    expect(store().draft.title).toBe("Mine");
+    expect(store().conflict?.dmpId).toBe("dmp-2");
+  });
+
+  it("restoreVersion(): restoring A doesn't mark B as restored", async () => {
+    await open("dmp-1");
+    const restore = deferred<ServerDmp>();
+    vi.spyOn(dmpsApi, "restore").mockReturnValueOnce(restore.promise);
+
+    const restoring = store().restoreVersion(1);
+    await vi.waitFor(() => expect(dmpsApi.restore).toHaveBeenCalledWith("dmp-1", 1, 3));
+    await open("dmp-2");
+    restore.resolve(server["dmp-1"]);
+    await restoring;
+
+    expect(openId()).toBe("dmp-2");
+    expect(store().restoredFrom).toBeNull();
+  });
+
+  it("analyzeProposal(): A's redraft doesn't set B's coverage", async () => {
+    await open("dmp-1");
+    const run = deferred<Awaited<ReturnType<typeof aiStream.analyzeProposalStream>>>();
+    vi.spyOn(aiStream, "analyzeProposalStream").mockReturnValueOnce(run.promise);
+
+    const redraft = store().analyzeProposal({ projectId: "p1", fileId: "f1", replace: "dmp-1" });
+    await vi.waitFor(() => expect(aiStream.analyzeProposalStream).toHaveBeenCalled());
+    await open("dmp-2");
+    run.resolve({ text: "", proposals: [], dmpId: "dmp-1", usage: { input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 } });
+    const result = await redraft;
+
+    expect(result.opened).toBe(false);
+    expect(openId()).toBe("dmp-2");
+    expect(store().coverage).toBeNull();
+  });
+
+  it("regenerateField(): A's busy field doesn't show as busy in B", async () => {
+    await open("dmp-1");
+    const run = deferred<Awaited<ReturnType<typeof aiStream.runAiAction>>>();
+    vi.spyOn(aiStream, "runAiAction").mockReturnValueOnce(run.promise);
+    vi.spyOn(useAiThread.getState(), "reload").mockResolvedValue(undefined);
+
+    const regenerating = store().regenerateField("description", "Description", { kind: "formal" });
+    await vi.waitFor(() => expect(aiStream.runAiAction).toHaveBeenCalled());
+    expect(store().regeneratingFields.description).toBe(true); // in A, it is
+    await open("dmp-2");
+    expect(store().regeneratingFields.description).toBeFalsy();
+
+    run.resolve({} as Awaited<ReturnType<typeof aiStream.runAiAction>>);
+    await regenerating;
+  });
+});
+
+describe("other stores keep to the plan too (F5 layer 2)", () => {
+  const proposal = (): ChatProposal => ({
+    id: "prop-1",
+    kind: "field",
+    label: "Description",
+    before: "About A",
+    after: "From the chat",
+    value: "From the chat",
+    beforeValue: "About A",
+    path: "description",
+    needsHumanConfirm: false,
+    status: "pending",
+  });
+  const turn = (): ThreadTurn => ({
+    id: "msg-1",
+    kind: "assistant",
+    text: "Here's a change",
+    at: new Date(),
+    proposals: [proposal()],
+  });
+  const statusInA = () =>
+    (useAiThread.getState().threads["dmp-1"]?.[0] as ThreadTurn | undefined)?.proposals?.[0].status;
+
+  beforeEach(() => {
+    useAiThread.setState({ threads: { "dmp-1": [turn()] } });
+  });
+
+  it("chat: the proposal applies in its own plan (control)", async () => {
+    await open("dmp-1");
+    useChatStore.getState().acceptProposal("msg-1", "prop-1");
+    expect(store().draft.description).toBe("From the chat");
+    expect(statusInA()).toBe("accepted");
+  });
+
+  it("chat: a proposal from A's thread can't be applied to B", async () => {
+    await open("dmp-1");
+    await open("dmp-2");
+    useChatStore.getState().acceptProposal("msg-1", "prop-1");
+    useChatStore.getState().acceptAll("msg-1");
+
+    expect(store().draft.description).toBeUndefined();
+    expect(statusInA()).toBe("pending");
+    await open("dmp-1");
+    expect(store().draft.description).toBe("About A");
+  });
+
+  describe("DCC: a confirmation dialog opened for A", () => {
+    beforeEach(async () => {
+      useAuthStore.setState({ userId: "user-1" });
+      server["dmp-1"] = planA({ ethical_issues_exist: false });
+      server["dmp-2"] = planB({ ethical_issues_exist: false });
+      useDccStore.setState({ dmpId: "dmp-1", mode: "local", answers: {}, suggestions: {}, status: "ready" });
+      await open("dmp-1");
+    });
+
+    /** Starts answering 4.1 (overwrites "no ethical issues": asks first). */
+    const answerWithDialog = () => {
+      const dialog = deferred<boolean>();
+      const confirm = vi.fn((_plan: WritePlan) => dialog.promise);
+      const choosing = useDccStore.getState().choose("4.1", ["a"], { confirm });
+      return { dialog, confirm, choosing };
+    };
+
+    it("writes nothing to B when confirmed after switching to B", async () => {
+      const { dialog, confirm, choosing } = answerWithDialog();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      await open("dmp-2");
+      dialog.resolve(true);
+
+      expect(await choosing).toBe("cancelled");
+      expect(store().draft.ethical_issues_exist).toBe(false);
+      await open("dmp-1");
+      expect(store().draft.ethical_issues_exist).toBe(false);
+    });
+
+    it("writes nothing when A was left and opened again before confirming (A → B → A)", async () => {
+      const { dialog, confirm, choosing } = answerWithDialog();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      await open("dmp-2");
+      await open("dmp-1");
+      dialog.resolve(true);
+
+      // What was confirmed was planned against the A that was left; the
+      // person answers again against the A that's open now.
+      expect(await choosing).toBe("cancelled");
+      expect(store().draft.ethical_issues_exist).toBe(false);
+    });
+  });
+});
