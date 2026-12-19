@@ -1765,7 +1765,13 @@ export const useDmpStore = create<DmpDraftState>()(
           if (session) {
             if (!(await flush(session)))
               throw new Error("Your changes weren't saved, so the plan wasn't redrafted.");
-            base = get().draft;
+            // The plan's own draft as the save left it, wherever it is now:
+            // the editor may hold another plan by now (audit F-1). None if
+            // its session ended meanwhile (signed out): nothing is redrafted.
+            const own = session.closed ? null : editorOf(session);
+            if (!own)
+              throw new Error("The plan was closed, so it wasn't redrafted.");
+            base = own.draft;
             session.base = base;
           }
           try {

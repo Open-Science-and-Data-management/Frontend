@@ -13,6 +13,7 @@ vi.mock("@/api/dccApi", () => ({
 import * as aiStream from "@/api/aiStream";
 import { dmpsApi, type ServerDmp } from "@/api/dmpsApi";
 import { ApiError } from "@/api/http";
+import { setSessionUserId } from "@/config/current-user";
 import type { WritePlan } from "@/config/dcc/writes";
 import { useAiThread, type ThreadTurn } from "@/store/aiThread";
 import { useAuthStore } from "@/store/authStore";
@@ -1050,5 +1051,185 @@ describe("F8 conflicts keep to their plan (F5 layer 2, step 5)", () => {
       expect(saveDraft).toHaveBeenLastCalledWith("dmp-1", expect.objectContaining({ description: "Theirs A v2", language: "th" }), 12);
       user.setSessionUserId(null);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Audit fix F-1: an AI redraft's base is its own plan's draft (Phase 1).
+// ---------------------------------------------------------------------------
+
+describe("AI redraft keeps to its own plan's draft (audit F-1)", () => {
+  type Run = Awaited<ReturnType<typeof aiStream.analyzeProposalStream>>;
+  type Saved = { draft_revision: number; draft: Record<string, unknown> };
+  /** The AI's redraft of A, as the server holds it once the run is done. */
+  const aiDraft = { title: "AI title", description: "AI desc" };
+
+  /**
+   * Every save, by plan, with what was sent. Answers in order; A's first
+   * save can be held back to switch plans while it's out.
+   */
+  const recordSaves = (holdFirstOfA?: Promise<Saved>) => {
+    const sent: { dmpId: string; draft: Record<string, unknown>; revision: number }[] = [];
+    let heldUsed = false;
+    const revisions: Record<string, number> = { "dmp-1": 3, "dmp-2": 9 };
+    vi.spyOn(dmpsApi, "saveDraft").mockImplementation(async (dmpId, draft, revision) => {
+      sent.push({ dmpId, draft: { ...(draft as Record<string, unknown>) }, revision });
+      if (dmpId === "dmp-1" && holdFirstOfA && !heldUsed) {
+        heldUsed = true;
+        return holdFirstOfA;
+      }
+      revisions[dmpId] = Math.max(revisions[dmpId], revision) + 1;
+      return { draft_revision: revisions[dmpId], draft: {} };
+    });
+    const of = (id: string) => sent.filter((s) => s.dmpId === id);
+    return { sent, of };
+  };
+
+  const startRedraft = () => {
+    const run = deferred<Run>();
+    vi.spyOn(aiStream, "analyzeProposalStream").mockReturnValue(run.promise);
+    const redraft = store().analyzeProposal({ projectId: "p1", fileId: "f1", replace: "dmp-1" });
+    return { run, redraft };
+  };
+
+  /** The AI finishes: the server now holds its redraft of A. */
+  const aiAnswers = async (run: ReturnType<typeof deferred<Run>>, redraft: Promise<unknown>) => {
+    server["dmp-1"] = serverPlan({ draft: aiDraft, draft_revision: 50 });
+    run.resolve({ dmpId: "dmp-1" } as Run);
+    await redraft;
+  };
+
+  const noValueOf = (draft: Record<string, unknown>, ...values: string[]) =>
+    values.forEach((v) => expect(Object.values(draft)).not.toContain(v));
+
+  it("control (F20): no switch — the AI's fields stay, what was typed during the run goes on top", async () => {
+    await open("dmp-1");
+    const saves = recordSaves();
+    const { run, redraft } = startRedraft();
+    await vi.waitFor(() => expect(aiStream.analyzeProposalStream).toHaveBeenCalled());
+    store().setField("dmp-1", "ethical_issues_description" as never, "Typed during run" as never);
+    await aiAnswers(run, redraft);
+    // The merged draft is saved now, not after the typing pause.
+    expect(await store().flushDraft("dmp-1")).toBe(true);
+    expect(store().draftRevision).toBeGreaterThan(50);
+
+    expect(store().draft).toMatchObject({ ...aiDraft, ethical_issues_description: "Typed during run" });
+    const last = saves.of("dmp-1").at(-1)!;
+    expect(last.draft).toMatchObject({ ...aiDraft, ethical_issues_description: "Typed during run" });
+    expect(last.revision).toBe(50);
+  });
+
+  it("control: A → B → A after A's pre-run save finished — same result", async () => {
+    await open("dmp-1");
+    const saves = recordSaves();
+    const { run, redraft } = startRedraft();
+    await vi.waitFor(() => expect(aiStream.analyzeProposalStream).toHaveBeenCalled());
+    await open("dmp-2");
+    await open("dmp-1");
+    store().setField("dmp-1", "ethical_issues_description" as never, "Typed during run" as never);
+    await aiAnswers(run, redraft);
+    // The merged draft is saved now, not after the typing pause.
+    expect(await store().flushDraft("dmp-1")).toBe(true);
+    expect(store().draftRevision).toBeGreaterThan(50);
+
+    expect(store().draft).toMatchObject({ ...aiDraft, ethical_issues_description: "Typed during run" });
+    expect(saves.of("dmp-1").at(-1)!.draft).toMatchObject({ ...aiDraft, ethical_issues_description: "Typed during run" });
+  });
+
+  it("A → B while A's pre-run save is out, edits in both during the run: each plan saves only its own", async () => {
+    await open("dmp-1");
+    store().setField("dmp-1", "description", "Typed in A before"); // what the pre-run save sends
+    const firstSave = deferred<Saved>();
+    const saves = recordSaves(firstSave.promise);
+    const { run, redraft } = startRedraft();
+    await vi.waitFor(() => expect(saves.of("dmp-1")).toHaveLength(1));
+
+    // The person looks at B while A saves, and edits B.
+    await open("dmp-2");
+    store().setField("dmp-2", "description", "Typed in B");
+    firstSave.resolve({ draft_revision: 4, draft: {} });
+    await vi.waitFor(() => expect(aiStream.analyzeProposalStream).toHaveBeenCalled());
+
+    // Back to A during the run (B's edit saves as B leaves), and edits A.
+    await open("dmp-1");
+    await vi.waitFor(() => expect(saves.of("dmp-2").length).toBeGreaterThan(0));
+    store().setField("dmp-1", "ethical_issues_description" as never, "Typed in A during run" as never);
+    await aiAnswers(run, redraft);
+    // The merged draft is saved now, not after the typing pause.
+    expect(await store().flushDraft("dmp-1")).toBe(true);
+    expect(store().draftRevision).toBeGreaterThan(50);
+
+    // A, in the store and as sent: the AI's redraft, plus A's own edit.
+    const expectedA = { ...aiDraft, ethical_issues_description: "Typed in A during run" };
+    expect(store().draft).toMatchObject(expectedA);
+    const lastA = saves.of("dmp-1").at(-1)!;
+    expect(lastA.draft).toMatchObject(expectedA);
+    expect(lastA.revision).toBe(50);
+    // Nothing of B, and none of A's text from before the run, ever sent as A after it.
+    saves.of("dmp-1").forEach((s) => noValueOf(s.draft, "Typed in B", "Plan B"));
+    noValueOf(lastA.draft, "Plan A", "Typed in A before");
+
+    // B, as sent: B's own draft only.
+    saves.of("dmp-2").forEach((s) => {
+      expect(s.draft).toMatchObject({ title: "Plan B", description: "Typed in B" });
+      noValueOf(s.draft, "AI title", "AI desc", "Typed in A during run", "Typed in A before", "Plan A");
+    });
+    await open("dmp-2");
+    expect(store().draft).toMatchObject({ title: "Plan B", description: "Typed in B" });
+    expect(store().draft).not.toHaveProperty("ethical_issues_description");
+  });
+
+  it("A parked (A → B) when the session ends during its pre-run save: no redraft either", async () => {
+    setSessionUserId("u1");
+    await open("dmp-1");
+    store().setField("dmp-1", "description", "Typed in A before");
+    const firstSave = deferred<Saved>();
+    const saves = recordSaves(firstSave.promise);
+    const { redraft } = startRedraft();
+    let outcome: string | null = null;
+    void redraft.then(
+      () => (outcome = "redrafted"),
+      (err: Error) => (outcome = err.message),
+    );
+    await vi.waitFor(() => expect(saves.of("dmp-1")).toHaveLength(1));
+    await open("dmp-2"); // A is parked now, its save still out
+
+    setSessionUserId(null);
+    firstSave.resolve({ draft_revision: 4, draft: {} });
+
+    await vi.waitFor(() =>
+      expect(outcome !== null || vi.mocked(aiStream.analyzeProposalStream).mock.calls.length > 0).toBe(true),
+    );
+    expect(aiStream.analyzeProposalStream).not.toHaveBeenCalled();
+    expect(outcome).toBe("The plan was closed, so it wasn't redrafted.");
+    expect(saves.of("dmp-1")).toHaveLength(1);
+  });
+
+  it("A's session ends during its pre-run save: no redraft is asked for, nothing more is saved", async () => {
+    setSessionUserId("u1");
+    await open("dmp-1");
+    store().setField("dmp-1", "description", "Typed in A before");
+    const firstSave = deferred<Saved>();
+    const saves = recordSaves(firstSave.promise);
+    const { redraft } = startRedraft();
+    let outcome: string | null = null;
+    void redraft.then(
+      () => (outcome = "redrafted"),
+      (err: Error) => (outcome = err.message),
+    );
+    await vi.waitFor(() => expect(saves.of("dmp-1")).toHaveLength(1));
+
+    setSessionUserId(null); // signed out: every plan's session ends
+    firstSave.resolve({ draft_revision: 4, draft: {} });
+
+    // Either it stops, or (wrongly) it goes on to ask the AI.
+    await vi.waitFor(() =>
+      expect(outcome !== null || vi.mocked(aiStream.analyzeProposalStream).mock.calls.length > 0).toBe(true),
+    );
+    expect(aiStream.analyzeProposalStream).not.toHaveBeenCalled();
+    expect(outcome).not.toBe("redrafted");
+    expect(saves.sent).toHaveLength(1);
+    expect(store().openDmpId).toBeNull();
+    expect(store().draft).toEqual({});
   });
 });
