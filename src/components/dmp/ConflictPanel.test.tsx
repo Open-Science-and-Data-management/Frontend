@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dmpsApi, type ServerDmp } from "@/api/dmpsApi";
 import { ApiError } from "@/api/http";
 import { useDmpStore } from "@/store/dmpStore";
+import { useToastStore } from "@/store/toastStore";
 import { ConflictPanel } from "./ConflictPanel";
 import { conflictLabel, conflictValue } from "./conflictText";
 
@@ -250,5 +251,36 @@ describe("ConflictPanel across plans (F5 layer 2, step 5)", () => {
     expect(row("title").textContent).toContain("Theirs B");
     expect(text()).not.toContain("couldn't be saved");
     expect(container.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it("control: an apply that lands while its plan is open says so as before", async () => {
+    useToastStore.setState({ toasts: [] });
+    await clashWith(() => useDmpStore.getState().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
+    await click(button("Keep mine", row("title")));
+    vi.mocked(dmpsApi.saveDraft).mockResolvedValueOnce({ draft_revision: 8, draft: { ...base, title: "Mine" } } as never);
+    await click(button("Apply"));
+    await vi.waitFor(() =>
+      expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(["Your choices are saved"]),
+    );
+  });
+
+  it("A's apply landing after the editor moved to B: its notice names A (Phase 4)", async () => {
+    useToastStore.setState({ toasts: [] });
+    await clashWith(() => useDmpStore.getState().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
+    await click(button("Keep mine", row("title")));
+    let answer!: (saved: unknown) => void;
+    vi.mocked(dmpsApi.saveDraft).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }) as never,
+    );
+    await click(button("Apply"));
+    await clashInB();
+    await act(async () => answer({ draft_revision: 8, draft: { ...base, title: "Mine" } }));
+    // A is named by its own copy's title: the one kept here.
+    await vi.waitFor(() =>
+      expect(useToastStore.getState().toasts.map((t) => t.title)).toContain("Your choices are saved \u2014 Mine"),
+    );
+    expect(useToastStore.getState().toasts.map((t) => t.title)).not.toContain("Your choices are saved");
   });
 });

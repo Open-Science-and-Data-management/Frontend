@@ -3,7 +3,7 @@ import { translate as tr } from "@/i18n";
 import { useChangeText } from "@/hooks/useChangeText";
 import { Send, Check, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useDmpStore } from "@/store/dmpStore";
+import { aboutPlan, useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
 import { activation } from "@/config/plan-mode";
@@ -167,9 +167,10 @@ export const PlanChanges: React.FC = () => {
               onClick={async () => {
                 if (route.by === "self") {
                   // Nobody to wait on: the version is raised and decided at once.
-                  if (await finalize(dmpId)) toast({ title: tr("changes.newVersionInForce") });
+                  if (await finalize(dmpId))
+                    toast({ title: aboutPlan(tr("changes.newVersionInForce"), dmpId) });
                 } else if (await submitRevision(dmpId)) {
-                  toast({ title: tr("changes.revisionSubmitted") });
+                  toast({ title: aboutPlan(tr("changes.revisionSubmitted"), dmpId) });
                 }
               }}
             >
@@ -197,7 +198,8 @@ export const PlanChanges: React.FC = () => {
               variant="outline"
               className="w-full"
               onClick={async () => {
-                if (await saveMinorEdits(dmpId)) toast({ title: tr("changes.saved") });
+                if (await saveMinorEdits(dmpId))
+                  toast({ title: aboutPlan(tr("changes.saved"), dmpId) });
               }}
             >
               <Check className="mr-2 h-4 w-4" />
@@ -228,7 +230,9 @@ export const PlanChanges: React.FC = () => {
               })
             ) {
               if (await restoreVersion(dmpId, active.number))
-                toast({ title: tr("changes.backTo", { number: active.number }) });
+                toast({
+                  title: aboutPlan(tr("changes.backTo", { number: active.number }), dmpId),
+                });
             }
           }}
           className="w-full text-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

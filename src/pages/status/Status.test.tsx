@@ -15,6 +15,7 @@ import { ExportPanel } from "@/components/dmp/ExportPanel";
 import { ConfirmProvider } from "@/components/ui/confirm-provider";
 import { useDmpStore, type DmpRecord, type PlanVersion } from "@/store/dmpStore";
 import { useQuotaStore } from "@/store/quotaStore";
+import { useToastStore } from "@/store/toastStore";
 import { useTaskStore } from "@/store/taskStore";
 import { Status } from "./Status";
 
@@ -160,6 +161,80 @@ describe("Status: generating tasks (F5 layer 2)", () => {
     expect(useDmpStore.getState().dmps.find((d) => d.dmp_id === "dmp-2")?.tasks_generated).toBe(false);
     expect(pathname).toBe("/dmp/dmp-2/status");
     expect(text()).not.toContain("Generating tasks…");
+  });
+});
+
+describe("Status: notices after the person moved on (Phase 4)", () => {
+  type Drafted = Awaited<ReturnType<typeof aiResults.draftTasks>>;
+  const drafted: Drafted = {
+    tasks: [{ title: "Back up the survey", lifecycle_stage: "collect", priority: "medium" }] as Drafted["tasks"],
+    result: { usage: { input_tokens: 1, output_tokens: 1, cached_input_tokens: 0 } } as Drafted["result"],
+  };
+  const titles = () => useToastStore.getState().toasts.map((t) => t.title);
+  const original = useDmpStore.getState().finalize;
+  const self = (id: string, extra: Partial<DmpRecord> = {}) =>
+    ({ ...record(id), plan_mode: "independent", ...extra }) as DmpRecord;
+  const moveToB = (status: "approved" | "draft") =>
+    act(async () => {
+      useDmpStore.setState({ openDmpId: "dmp-2", draft: { title: "Plan dmp-2" }, status });
+      go("/dmp/dmp-2/status");
+    });
+
+  beforeEach(() => useToastStore.setState({ toasts: [] }));
+  afterEach(() => useDmpStore.setState({ finalize: original }));
+
+  it("control: tasks generated for the plan still open say so as before", async () => {
+    holdInEditor("dmp-1");
+    vi.spyOn(aiResults, "draftTasks").mockResolvedValue(drafted);
+    useTaskStore.setState({ addGeneratedTasks: vi.fn(async () => true) } as never);
+    await render("/dmp/dmp-1/status");
+    await act(async () => button("Generate tasks").click());
+    await act(async () => button("Generate tasks").click());
+    await vi.waitFor(() => expect(titles()).toEqual(["1 tasks generated"]));
+  });
+
+  it("tasks generated for A after moving to B: named", async () => {
+    holdInEditor("dmp-1");
+    const run = deferred<Drafted>();
+    vi.spyOn(aiResults, "draftTasks").mockReturnValueOnce(run.promise);
+    const add = vi.fn(async () => true);
+    useTaskStore.setState({ addGeneratedTasks: add } as never);
+    await render("/dmp/dmp-1/status");
+    await act(async () => button("Generate tasks").click());
+    await act(async () => button("Generate tasks").click());
+    await moveToB("approved");
+    await act(async () => run.resolve(drafted));
+    await vi.waitFor(() => expect(add).toHaveBeenCalled());
+    await vi.waitFor(() => expect(titles()).toEqual(["1 tasks generated \u2014 Plan dmp-1"]));
+  });
+
+  it("plan finalized after moving to B: named", async () => {
+    useDmpStore.setState({ dmps: [self("dmp-1", { status: "draft" }), self("dmp-2", { status: "draft" })] });
+    useDmpStore.setState({ openDmpId: "dmp-1", draft: { title: "Plan dmp-1" }, status: "draft" });
+    const done = deferred<boolean>();
+    useDmpStore.setState({ finalize: vi.fn(() => done.promise) });
+    await render("/dmp/dmp-1/status");
+    await act(async () => button("Finalize plan").click());
+    await moveToB("draft");
+    await act(async () => done.resolve(true));
+    expect(titles()).toEqual(["Plan finalized \u2014 Plan dmp-1"]);
+  });
+
+  it("a revision finalized after moving to B: named", async () => {
+    const withRevision = (id: string) =>
+      self(id, {
+        active_version: 1,
+        versions: [version(id), { ...version(id), number: 2, status: "pending" } as PlanVersion],
+      });
+    useDmpStore.setState({ dmps: [withRevision("dmp-1"), withRevision("dmp-2")] });
+    holdInEditor("dmp-1");
+    const done = deferred<boolean>();
+    useDmpStore.setState({ finalize: vi.fn(() => done.promise) });
+    await render("/dmp/dmp-1/status");
+    await act(async () => button("Finalize version 2").click());
+    await moveToB("approved");
+    await act(async () => done.resolve(true));
+    expect(titles()).toEqual(["Version 2 is now in force \u2014 Plan dmp-1"]);
   });
 });
 

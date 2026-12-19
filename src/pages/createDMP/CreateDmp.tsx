@@ -24,7 +24,7 @@ import {
   useDmpReadiness,
   type DmpSection,
 } from "@/hooks/useDmpReadiness";
-import { useDmpStore } from "@/store/dmpStore";
+import { aboutPlan, isOtherPlanOpen, useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { isActive, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
@@ -281,12 +281,17 @@ export const CreateDmp: React.FC = () => {
         onConfirm={async () => {
           const outcome = await closeDraft(dmpId);
           if (outcome === "kept") return;
+          // Archiving closes this plan; another one open means the person
+          // moved on meanwhile: named, and not taken home from there.
+          const movedOn = isOtherPlanOpen(dmpId);
           if (outcome === "archived")
             toast({
-              title: tr("editor.archived.title"),
+              title: movedOn
+                ? aboutPlan(tr("editor.archived.title"), dmpId)
+                : tr("editor.archived.title"),
               description: tr("editor.archived.body"),
             });
-          navigate("/");
+          if (!movedOn) navigate("/");
         }}
       />
     </>

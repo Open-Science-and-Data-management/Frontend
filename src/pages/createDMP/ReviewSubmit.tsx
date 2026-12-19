@@ -10,7 +10,7 @@ import { DmpReview } from "@/components/dmp/DmpReview";
 import { ReadyChecklist } from "@/components/dmp/ReadyChecklist";
 import { DccSummary } from "@/components/dcc/DccSummary";
 import { useDmpReadiness } from "@/hooks/useDmpReadiness";
-import { useDmpStore } from "@/store/dmpStore";
+import { aboutPlan, isOnPlan, useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { activation, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
@@ -89,12 +89,13 @@ export const ReviewSubmit: React.FC = () => {
       route.by === "self" ? await finalize(dmpId) : await submitForApproval(dmpId);
     if (!ok) return;
     toast({
-      title:
-        route.by === "self"
-          ? tr("review.finalized")
-          : tr("review.submitted"),
+      title: aboutPlan(
+        route.by === "self" ? tr("review.finalized") : tr("review.submitted"),
+        dmpId,
+      ),
     });
-    navigate(plan.to("status"));
+    // Moved to another plan meanwhile: not taken back to this one.
+    if (isOnPlan(dmpId)) navigate(plan.to("status"));
   };
 
   return (

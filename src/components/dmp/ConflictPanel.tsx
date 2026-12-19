@@ -3,6 +3,7 @@ import { GitMerge } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import {
+  aboutPlan,
   conflictMine,
   useDmpStore,
   type ConflictChoice,
@@ -64,7 +65,8 @@ export const ConflictPanel: React.FC = () => {
       .applyConflicts(dmpId, conflict.revision);
     setBusyFor((id) => (id === dmpId ? null : id));
     const say = (text: string) => setNotice({ dmpId, text });
-    if (result === "applied") toast({ title: tr("conflict.applied") });
+    if (result === "applied")
+      toast({ title: aboutPlan(tr("conflict.applied"), dmpId) });
     else if (result === "stale") say(tr("conflict.stale"));
     else if (result === "conflict") say(tr("conflict.again"));
     else if (result === "failed") say(tr("conflict.failed"));

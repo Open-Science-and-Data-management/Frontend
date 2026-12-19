@@ -845,6 +845,38 @@ let openGeneration = 0;
 /** Who the open plans belong to: the session they were opened in. */
 let sessionOwner: string | null = getSessionUserId();
 
+/**
+ * A plan's name for a notice: its own editor copy's title first (a rename
+ * may not be saved yet), then the library's (audit F-4).
+ */
+const planName = (dmpId: string): string => {
+  const session = sessions.get(dmpId);
+  const title: unknown =
+    (session?.parked?.draft ?? session?.lastSaved)?.title ||
+    useDmpStore.getState().dmps.find((d) => d.dmp_id === dmpId)?.title;
+  return typeof title === "string" && title.trim()
+    ? title.trim()
+    : "Untitled plan";
+};
+
+/** Whether plan `dmpId` is the one open now, so its screens are on show. */
+export const isOnPlan = (dmpId: string | null) =>
+  dmpId !== null && useDmpStore.getState().openDmpId === dmpId;
+
+/** Whether another plan than `dmpId` is open now: the person moved on. */
+export const isOtherPlanOpen = (dmpId: string | null) => {
+  const open = useDmpStore.getState().openDmpId;
+  return open !== null && open !== dmpId;
+};
+
+/**
+ * `title` for a notice about plan `dmpId`, naming the plan when it isn't the
+ * one open: for work that finishes after the person moved on (Phase 4,
+ * after audit F-4). While it's open, "this plan" is clear: `title` as is.
+ */
+export const aboutPlan = (title: string, dmpId: string | null) =>
+  dmpId === null || isOnPlan(dmpId) ? title : `${title} \u2014 ${planName(dmpId)}`;
+
 export const useDmpStore = create<DmpDraftState>()(
   persist(
     (set, get) => {
@@ -866,17 +898,8 @@ export const useDmpStore = create<DmpDraftState>()(
        * is on screen; null while it's the one open, where "this plan" is
        * clear (audit F-4).
        */
-      const elsewhere = (dmpId: string): string | null => {
-        if (owns(dmpId)) return null;
-        // Its own editor copy first (a rename may not be saved yet).
-        const session = sessions.get(dmpId);
-        const title: unknown =
-          (session?.parked?.draft ?? session?.lastSaved)?.title ||
-          get().dmps.find((d) => d.dmp_id === dmpId)?.title;
-        return typeof title === "string" && title.trim()
-          ? title.trim()
-          : "Untitled plan";
-      };
+      const elsewhere = (dmpId: string): string | null =>
+        owns(dmpId) ? null : planName(dmpId);
       /** `title`, naming the plan when it isn't the one on screen. */
       const about = (title: string, dmpId: string) => {
         const name = elsewhere(dmpId);

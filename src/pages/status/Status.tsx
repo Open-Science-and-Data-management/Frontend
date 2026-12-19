@@ -23,7 +23,7 @@ import { AiProgress } from "@/components/ui/ai-progress";
 import { estimateCost } from "@/api/aiApi";
 import { draftTasks } from "@/api/aiResults";
 import { totalTokens } from "@/api/aiContract";
-import { outputsInForce, useDmpStore } from "@/store/dmpStore";
+import { aboutPlan, outputsInForce, useDmpStore } from "@/store/dmpStore";
 import { useTaskStore } from "@/store/taskStore";
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
@@ -127,7 +127,7 @@ export const Status: React.FC = () => {
       if (!(await addGeneratedTasks(forPlan, tasks))) return;
       markTasksGenerated(forPlan);
       toast({
-        title: `${tasks.length} tasks generated`,
+        title: aboutPlan(`${tasks.length} tasks generated`, forPlan),
         description: `Used ${totalTokens(result.usage).toLocaleString()} tokens.`,
       });
       // The tasks belong to the plan they were made for, wherever the person
@@ -250,7 +250,10 @@ export const Status: React.FC = () => {
                 onClick={async () => {
                   if (await finalize(dmpId))
                     toast({
-                      title: `Version ${revision.number} is now in force`,
+                      title: aboutPlan(
+                        `Version ${revision.number} is now in force`,
+                        dmpId,
+                      ),
                     });
                 }}
               >
@@ -382,7 +385,8 @@ export const Status: React.FC = () => {
               className="mt-2"
               size="sm"
               onClick={async () => {
-                if (await finalize(dmpId)) toast({ title: "Plan finalized" });
+                if (await finalize(dmpId))
+                  toast({ title: aboutPlan("Plan finalized", dmpId) });
               }}
             >
               {route.action}

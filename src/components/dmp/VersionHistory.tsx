@@ -4,7 +4,12 @@ import { format } from "date-fns";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
-import { useDmpStore, type PlanVersion } from "@/store/dmpStore";
+import {
+  aboutPlan,
+  isOnPlan,
+  useDmpStore,
+  type PlanVersion,
+} from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
@@ -65,10 +70,11 @@ export const VersionHistory: React.FC = () => {
     });
     if (!ok || !(await restoreVersion(dmpId, v.number))) return;
     toast({
-      title: `Version ${v.number} loaded into the editor`,
+      title: aboutPlan(`Version ${v.number} loaded into the editor`, dmpId),
       description: "Review the changes, then save or submit them.",
     });
-    navigate(plan.edit("general"));
+    // Moved to another plan meanwhile: not taken back to this one.
+    if (isOnPlan(dmpId)) navigate(plan.edit("general"));
   };
 
   return (
