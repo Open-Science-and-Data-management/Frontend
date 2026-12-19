@@ -90,13 +90,12 @@ const applyToDataset = (dataset: Obj, change: DccFieldChange): Obj => {
 const datasetsOf = (): Obj[] =>
   ((useDmpStore.getState().draft as unknown as { dataset?: Obj[] }).dataset ?? []);
 
-/** Writes the plan's changes through the plan store's actions. */
-const applyPlan = (plan: WritePlan) => {
+const applyPlan = (dmpId: string, plan: WritePlan) => {
   const planChanges = plan.changes.filter((c) => c.write.target === "plan");
   for (const change of planChanges) {
     useDmpStore
       .getState()
-      .setField(change.write.field as keyof DmpDraft, change.to as never);
+      .setField(dmpId, change.write.field as keyof DmpDraft, change.to as never);
   }
 
   const datasetChanges = plan.changes.filter(
@@ -120,7 +119,7 @@ const applyPlan = (plan: WritePlan) => {
     for (const key of Object.keys(next)) {
       if (next[key] !== current[key]) patch[key] = next[key];
     }
-    useDmpStore.getState().updateDataset(id, patch);
+    useDmpStore.getState().updateDataset(dmpId, id, patch);
   }
 
   const indexed = datasetChanges.filter((c) => (c.datasetId as string).startsWith("#"));
@@ -130,7 +129,7 @@ const applyPlan = (plan: WritePlan) => {
       const index = Number((change.datasetId as string).slice(1));
       if (list[index]) list[index] = applyToDataset(list[index], change);
     }
-    useDmpStore.getState().setField("dataset", list as never);
+    useDmpStore.getState().setField(dmpId, "dataset", list as never);
   }
 };
 
@@ -155,7 +154,7 @@ const writeOption = async (
   if (needsConfirm(plan) && !(await confirm(plan))) return false;
   // The dialog is async: the open plan may have changed meanwhile.
   if (!canWrite(dmpId)) return false;
-  applyPlan(plan);
+  applyPlan(dmpId, plan);
   return true;
 };
 

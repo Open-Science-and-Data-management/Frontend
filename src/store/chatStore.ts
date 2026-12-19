@@ -72,15 +72,19 @@ const currentContext = (): ToolContext => {
   };
 };
 
-const applyProposal = (proposal: ChatProposal) => {
+/**
+ * Applies a proposal from `dmpId`'s thread to that plan. The plan store
+ * ignores the change unless `dmpId` is the plan open in the editor.
+ */
+const applyProposal = (dmpId: string | null, proposal: ChatProposal) => {
   const dmp = useDmpStore.getState();
 
   if (proposal.kind === "task") {
     const task = proposal.task;
     if (!task) return;
-    if (!dmp.openDmpId) return;
+    if (!dmpId) return;
     void useTaskStore.getState().addTask({
-      dmp_id: dmp.openDmpId,
+      dmp_id: dmpId,
       title: task.title,
       details: task.details,
       lifecycle_stage: task.lifecycle_stage,
@@ -96,6 +100,7 @@ const applyProposal = (proposal: ChatProposal) => {
     if (!dataset) return;
 
     dmp.updateDataset(
+      dmpId,
       proposal.datasetId,
       proposal.preservationField
         ? {
@@ -110,7 +115,7 @@ const applyProposal = (proposal: ChatProposal) => {
   }
 
   if (proposal.path) {
-    dmp.setField(proposal.path as never, proposal.value as never);
+    dmp.setField(dmpId, proposal.path as never, proposal.value as never);
   }
 };
 
@@ -159,7 +164,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (!trimmed || get().isThinking) return;
 
     // The question, and its answer, belong to the plan it was asked about.
-    const ticket = thread().ticket(currentScope());
+    const planId = currentScope();
+    const ticket = thread().ticket(planId);
     const pendingId = makeId();
     thread().append(ticket.scope, {
       id: pendingId,
@@ -172,7 +178,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     try {
       // Pending edits first, so the assistant reads the plan as it is.
-      await useDmpStore.getState().flushDraft();
+      await useDmpStore.getState().flushDraft(planId);
       await runAiAction(
         ticket.scope,
         "chat",
@@ -218,7 +224,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ isThinking: true, pendingTicket: ticket });
     const signal = begin();
     try {
-      await dmp.flushDraft();
+      await dmp.flushDraft(scope);
       const result = await runAiAction(
         scope,
         "suggest",
@@ -285,7 +291,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return;
     }
 
-    applyProposal(proposal);
+    applyProposal(scope, proposal);
     thread().updateEntry(scope, messageId, (e) =>
       withStatus(e as ThreadTurn, (p) => p.id === proposalId, "accepted"),
     );
@@ -309,7 +315,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     pending.forEach((proposal) => {
       const guard = guardBeforeApply(proposal, currentContext());
       if (guard.ok) {
-        applyProposal(proposal);
+        applyProposal(scope, proposal);
         outcomes.set(proposal.id, undefined);
       } else {
         outcomes.set(proposal.id, guard.reason ?? "Couldn't apply this one.");

@@ -76,7 +76,7 @@ afterEach(() => {
 const clashWith = async (edit: () => void, theirs: Record<string, unknown>, revision = 7) => {
   vi.spyOn(dmpsApi, "saveDraft").mockRejectedValueOnce(theirSave(theirs, revision));
   edit();
-  await useDmpStore.getState().flushDraft();
+  await useDmpStore.getState().flushDraft("dmp-1");
   await act(async () => root.render(<ConflictPanel />));
 };
 
@@ -89,8 +89,8 @@ describe("ConflictPanel (F8)", () => {
   it("shows where each clash is, with before, this tab's and the saved value", async () => {
     await clashWith(
       () => {
-        useDmpStore.getState().setField("title", "Mine");
-        useDmpStore.getState().updateDataset("b", { access: "closed" });
+        useDmpStore.getState().setField("dmp-1", "title", "Mine");
+        useDmpStore.getState().updateDataset("dmp-1", "b", { access: "closed" });
       },
       {
         ...base,
@@ -113,8 +113,8 @@ describe("ConflictPanel (F8)", () => {
   it("applies only once every clash has a pick, and saves the picks", async () => {
     await clashWith(
       () => {
-        useDmpStore.getState().setField("title", "Mine");
-        useDmpStore.getState().setField("description", "Mine too");
+        useDmpStore.getState().setField("dmp-1", "title", "Mine");
+        useDmpStore.getState().setField("dmp-1", "description", "Mine too");
       },
       { ...base, title: "Theirs", description: "Theirs too" },
     );
@@ -140,7 +140,7 @@ describe("ConflictPanel (F8)", () => {
   });
 
   it("says so when a newer saved copy cleared a pick", async () => {
-    await clashWith(() => useDmpStore.getState().setField("title", "Mine"), { ...base, title: "Theirs" });
+    await clashWith(() => useDmpStore.getState().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
     await click(button("Keep server", row("title")));
     vi.mocked(dmpsApi.get).mockResolvedValue(plan({ ...base, title: "Theirs again" }, 9));
     await act(async () => {
@@ -154,7 +154,7 @@ describe("ConflictPanel (F8)", () => {
 
   it("shows an output deleted here as removed, and keeps the other outputs", async () => {
     await clashWith(
-      () => useDmpStore.getState().removeDataset("b"),
+      () => useDmpStore.getState().removeDataset("dmp-1", "b"),
       { ...base, dataset: [base.dataset[0], { ...base.dataset[1], title: "Interviews (edited)" }] },
     );
     const item = row("dataset[b]");

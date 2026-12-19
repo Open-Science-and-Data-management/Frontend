@@ -92,13 +92,14 @@ describe("dccStore", () => {
     });
     expect(r).toBe("saved");
     expect(update).toHaveBeenCalledTimes(1);
-    expect(update.mock.calls[0][0]).toBe("ds1");
+    expect(update.mock.calls[0][0]).toBe("p1");
+    expect(update.mock.calls[0][1]).toBe("ds1");
     expect(dataset()[0].preservation).toEqual({ repository: "keep-me" });
     expect((dataset()[0].distribution as { license: string }[])[0].license).toBe(CC_BY);
 
     const r2 = await useDccStore.getState().choose("4.1", ["a"], { confirm: confirmYes });
     expect(r2).toBe("saved");
-    expect(setField).toHaveBeenCalledWith("ethical_issues_exist", true);
+    expect(setField).toHaveBeenCalledWith("p1", "ethical_issues_exist", true);
     expect(setStateSpy).not.toHaveBeenCalled();
 
     expect(save).toHaveBeenCalledWith(
@@ -127,7 +128,7 @@ describe("dccStore", () => {
     const setField = vi.spyOn(useDmpStore.getState(), "setField");
     await useDccStore.getState().choose("4.4", ["a"], { confirm: confirmYes });
     expect(update).not.toHaveBeenCalled();
-    expect(setField).toHaveBeenCalledWith("dataset", expect.any(Array));
+    expect(setField).toHaveBeenCalledWith("p1", "dataset", expect.any(Array));
     expect((dataset()[0].distribution as { license: string }[])[0].license).toBe(CC_BY);
   });
 

@@ -162,7 +162,7 @@ describe("opening and closing a plan", () => {
       .mockResolvedValue(serverPlan({ archived_at: "2025-03-01T00:00:00.000Z" }));
     useDmpStore.setState({ openDmpId: "dmp-1", lastActiveDmpId: "dmp-1", draft: { title: "Set aside" } });
 
-    expect(await useDmpStore.getState().closeDraft()).toBe("archived");
+    expect(await useDmpStore.getState().closeDraft("dmp-1")).toBe("archived");
 
     expect(archive).toHaveBeenCalledWith("dmp-1");
     const kept = useDmpStore.getState().dmps.find((d) => d.dmp_id === "dmp-1");
@@ -177,7 +177,7 @@ describe("opening and closing a plan", () => {
     vi.spyOn(dmpsApi, "archive").mockRejectedValue(new Error("offline"));
     useDmpStore.setState({ openDmpId: "dmp-1", draft: { title: "Still here" } });
 
-    expect(await useDmpStore.getState().closeDraft()).toBe("kept");
+    expect(await useDmpStore.getState().closeDraft("dmp-1")).toBe("kept");
     expect(useDmpStore.getState().openDmpId).toBe("dmp-1");
     expect(useDmpStore.getState().draft.title).toBe("Still here");
   });
@@ -208,8 +208,8 @@ describe("saving the draft", () => {
       )
       .mockResolvedValueOnce({ draft_revision: 8, draft: {} });
 
-    useDmpStore.getState().setField("title", "Mine");
-    expect(await useDmpStore.getState().flushDraft()).toBe(true);
+    useDmpStore.getState().setField("dmp-1", "title", "Mine");
+    expect(await useDmpStore.getState().flushDraft("dmp-1")).toBe(true);
 
     expect(save).toHaveBeenLastCalledWith(
       "dmp-1",
@@ -256,10 +256,10 @@ describe("autosave with a half-filled item", () => {
   it("saves everything else, holds the item back, and says which", async () => {
     await open();
     const save = fakeServer();
-    useDmpStore.getState().addContributor();
-    useDmpStore.getState().setField("description", "Typed elsewhere");
+    useDmpStore.getState().addContributor("dmp-1");
+    useDmpStore.getState().setField("dmp-1", "description", "Typed elsewhere");
 
-    expect(await useDmpStore.getState().flushDraft()).toBe(true);
+    expect(await useDmpStore.getState().flushDraft("dmp-1")).toBe(true);
     const sent = save.mock.lastCall![1];
     expect(sent.description).toBe("Typed elsewhere");
     // Left out, not sent empty: the server refuses an empty list.
@@ -276,12 +276,12 @@ describe("autosave with a half-filled item", () => {
   it("doesn't resend the held item until it's edited", async () => {
     await open();
     const save = fakeServer();
-    useDmpStore.getState().addContributor();
-    await useDmpStore.getState().flushDraft();
+    useDmpStore.getState().addContributor("dmp-1");
+    await useDmpStore.getState().flushDraft("dmp-1");
     save.mockClear();
 
-    useDmpStore.getState().setField("description", "More typing");
-    await useDmpStore.getState().flushDraft();
+    useDmpStore.getState().setField("dmp-1", "description", "More typing");
+    await useDmpStore.getState().flushDraft("dmp-1");
     // One request, not a refusal followed by a retry.
     expect(save).toHaveBeenCalledTimes(1);
   });
@@ -289,12 +289,12 @@ describe("autosave with a half-filled item", () => {
   it("saves the item once it's complete", async () => {
     await open();
     const save = fakeServer();
-    useDmpStore.getState().addContributor();
-    await useDmpStore.getState().flushDraft();
+    useDmpStore.getState().addContributor("dmp-1");
+    await useDmpStore.getState().flushDraft("dmp-1");
 
     const id = useDmpStore.getState().draft.contributor![0].contributor_id!;
-    useDmpStore.getState().updateContributor(id, { name: "Somchai" });
-    await useDmpStore.getState().flushDraft();
+    useDmpStore.getState().updateContributor("dmp-1", id, { name: "Somchai" });
+    await useDmpStore.getState().flushDraft("dmp-1");
 
     expect(save.mock.lastCall![1].contributor?.[0].name).toBe("Somchai");
     expect(useDmpStore.getState().heldBack).toEqual([]);
@@ -306,8 +306,8 @@ describe("autosave with a half-filled item", () => {
     vi.spyOn(dmpsApi, "saveDraft").mockRejectedValue(
       new ApiError({ status: 500, code: "internal", message: "Server error" }),
     );
-    useDmpStore.getState().setField("title", "Changed");
-    expect(await useDmpStore.getState().flushDraft()).toBe(false);
+    useDmpStore.getState().setField("dmp-1", "title", "Changed");
+    expect(await useDmpStore.getState().flushDraft("dmp-1")).toBe(false);
     expect(useDmpStore.getState().saveState).toBe("error");
   });
 });
@@ -327,10 +327,12 @@ describe("adding a contributor from the signed-in user's profile", () => {
 
   beforeEach(() => {
     useAuthStore.setState({ user: me, userId: "u-aran" });
+    // The editor's actions only change the plan open in it.
+    useDmpStore.setState({ openDmpId: "dmp-1" });
   });
 
   it("adds them, linked to their account, as the primary contact", () => {
-    expect(useDmpStore.getState().addContributorFromProfile()).toBe(true);
+    expect(useDmpStore.getState().addContributorFromProfile("dmp-1")).toBe(true);
     const [added] = useDmpStore.getState().draft.contributor ?? [];
     expect(added).toMatchObject({
       user_id: "u-aran",
@@ -353,7 +355,7 @@ describe("adding a contributor from the signed-in user's profile", () => {
         ],
       },
     });
-    useDmpStore.getState().addContributorFromProfile();
+    useDmpStore.getState().addContributorFromProfile("dmp-1");
     const list = useDmpStore.getState().draft.contributor ?? [];
     expect(list).toHaveLength(2);
     expect(list.filter((c) => c.is_contact).map((c) => c.contributor_id)).toEqual(["c-1"]);
@@ -367,13 +369,13 @@ describe("adding a contributor from the signed-in user's profile", () => {
         ],
       },
     });
-    expect(useDmpStore.getState().addContributorFromProfile()).toBe(false);
+    expect(useDmpStore.getState().addContributorFromProfile("dmp-1")).toBe(false);
     expect(useDmpStore.getState().draft.contributor).toHaveLength(1);
   });
 
   it("does nothing when nobody is signed in", () => {
     useAuthStore.setState({ user: null, userId: null });
-    expect(useDmpStore.getState().addContributorFromProfile()).toBe(false);
+    expect(useDmpStore.getState().addContributorFromProfile("dmp-1")).toBe(false);
     expect(useDmpStore.getState().draft.contributor ?? []).toHaveLength(0);
   });
 });
@@ -425,7 +427,7 @@ describe("switching plans while a save is pending (F1)", () => {
       .spyOn(dmpsApi, "saveDraft")
       .mockResolvedValue({ draft_revision: 4, draft: {} });
     vi.useFakeTimers();
-    useDmpStore.getState().setField("title", "Typed in A");
+    useDmpStore.getState().setField("dmp-1", "title", "Typed in A");
     useDmpStore.getState().openDmp("dmp-2");
     await vi.advanceTimersByTimeAsync(1000);
     vi.useRealTimers();
@@ -450,8 +452,8 @@ describe("switching plans while a save is pending (F1)", () => {
     const save = vi
       .spyOn(dmpsApi, "saveDraft")
       .mockReturnValueOnce(inflight.promise as never);
-    useDmpStore.getState().setField("title", "Typed in A");
-    const flushed = useDmpStore.getState().flushDraft();
+    useDmpStore.getState().setField("dmp-1", "title", "Typed in A");
+    const flushed = useDmpStore.getState().flushDraft("dmp-1");
     await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
 
     await openPlan("dmp-2");
@@ -469,7 +471,7 @@ describe("switching plans while a save is pending (F1)", () => {
   it("reopens the old plan with its saved revision, not the stale cached one", async () => {
     await openPlan("dmp-1");
     vi.spyOn(dmpsApi, "saveDraft").mockResolvedValue({ draft_revision: 4, draft: {} });
-    useDmpStore.getState().setField("title", "Typed in A");
+    useDmpStore.getState().setField("dmp-1", "title", "Typed in A");
     await openPlan("dmp-2");
     await vi.waitFor(() =>
       expect(dmpsApi.saveDraft).toHaveBeenCalledTimes(1),
@@ -505,13 +507,13 @@ describe("saves of one plan run one at a time (F22)", () => {
       return { draft_revision: revision, draft: {} };
     });
 
-    useDmpStore.getState().setField("title", "One");
-    const a = useDmpStore.getState().flushDraft();
+    useDmpStore.getState().setField("dmp-1", "title", "One");
+    const a = useDmpStore.getState().flushDraft("dmp-1");
     // Typed while the first PUT is on its way.
     await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    useDmpStore.getState().setField("title", "Two");
-    const b = useDmpStore.getState().flushDraft();
-    const c = useDmpStore.getState().flushDraft();
+    useDmpStore.getState().setField("dmp-1", "title", "Two");
+    const b = useDmpStore.getState().flushDraft("dmp-1");
+    const c = useDmpStore.getState().flushDraft("dmp-1");
     expect(await Promise.all([a, b, c])).toEqual([true, true, true]);
 
     expect(most).toBe(1);
@@ -528,7 +530,7 @@ describe("refreshing the open plan (F2)", () => {
   it("keeps unsaved typing when the server copy hasn't moved", async () => {
     vi.spyOn(dmpsApi, "get").mockResolvedValue(plans["dmp-1"]);
     await openPlan("dmp-1");
-    useDmpStore.getState().setField("description", "Not saved yet");
+    useDmpStore.getState().setField("dmp-1", "description", "Not saved yet");
     await useDmpStore.getState().refreshDmp("dmp-1");
 
     expect(useDmpStore.getState().draft.description).toBe("Not saved yet");
@@ -538,7 +540,7 @@ describe("refreshing the open plan (F2)", () => {
   it("puts unsaved typing on top of a newer server copy", async () => {
     vi.spyOn(dmpsApi, "get").mockResolvedValue(plans["dmp-1"]);
     await openPlan("dmp-1");
-    useDmpStore.getState().setField("description", "Mine");
+    useDmpStore.getState().setField("dmp-1", "description", "Mine");
     vi.mocked(dmpsApi.get).mockResolvedValue(
       // Elsewhere only the title changed: no clash with the description.
       serverPlan({ draft: { title: "Renamed elsewhere" }, draft_revision: 5 }),
@@ -574,15 +576,15 @@ describe("AI redraft of the open plan (F20)", () => {
       return run.promise;
     });
 
-    useDmpStore.getState().setField("title", "Before the run");
+    useDmpStore.getState().setField("dmp-1", "title", "Before the run");
     const redraft = useDmpStore.getState().analyzeProposal({
       projectId: "p1",
       fileId: "f1",
       replace: "dmp-1",
     });
     await vi.waitFor(() => expect(order).toContain("analyze"));
-    useDmpStore.getState().setField("description", "Typed during the run");
-    await useDmpStore.getState().flushDraft();
+    useDmpStore.getState().setField("dmp-1", "description", "Typed during the run");
+    await useDmpStore.getState().flushDraft("dmp-1");
 
     // The AI's draft lands with a newer revision.
     vi.mocked(dmpsApi.get).mockResolvedValue(
@@ -612,7 +614,7 @@ describe("the session ending with unsaved edits (F21)", () => {
     await openPlan("dmp-1");
     const save = vi.spyOn(dmpsApi, "saveDraft").mockResolvedValue({ draft_revision: 4, draft: {} });
     vi.useFakeTimers();
-    useDmpStore.getState().setField("description", "Typed before expiry");
+    useDmpStore.getState().setField("dmp-1", "description", "Typed before expiry");
     setSessionUserId(null);
     await vi.advanceTimersByTimeAsync(2000);
     vi.useRealTimers();
@@ -685,8 +687,8 @@ describe("AI redraft merge policy (review A)", () => {
 
   it("keeps the person's title when they and the AI both changed it (A → B here, A → C from AI)", async () => {
     const { finish } = await startRedraft({ title: "Research A" });
-    useDmpStore.getState().setField("title", "Research B");
-    await useDmpStore.getState().flushDraft();
+    useDmpStore.getState().setField("dmp-1", "title", "Research B");
+    await useDmpStore.getState().flushDraft("dmp-1");
     await finish({ title: "Research C", description: "From the AI" });
 
     expect(useDmpStore.getState().draft.title).toBe("Research B");
@@ -705,7 +707,7 @@ describe("AI redraft merge policy (review A)", () => {
   it("keeps the AI's outputs alongside an output edited during the run", async () => {
     const before = [{ dataset_id: "d1", title: "Survey" }] as DmpDraft["dataset"];
     const { finish } = await startRedraft({ title: "Plan", dataset: before });
-    useDmpStore.getState().setField("dataset", [{ dataset_id: "d1", title: "Survey, renamed" }] as DmpDraft["dataset"]);
+    useDmpStore.getState().setField("dmp-1", "dataset", [{ dataset_id: "d1", title: "Survey, renamed" }] as DmpDraft["dataset"]);
     await finish({
       title: "Plan",
       dataset: [
@@ -720,9 +722,9 @@ describe("AI redraft merge policy (review A)", () => {
 
   it("leaves the draft whole when the AI fails, edits during the run included", async () => {
     const { fail } = await startRedraft({ title: "Before", description: "Kept" });
-    useDmpStore.getState().setField("title", "Typed during the run");
+    useDmpStore.getState().setField("dmp-1", "title", "Typed during the run");
     await fail();
-    await useDmpStore.getState().flushDraft();
+    await useDmpStore.getState().flushDraft("dmp-1");
 
     const state = useDmpStore.getState();
     expect(state.draft).toMatchObject({ title: "Typed during the run", description: "Kept" });
@@ -730,7 +732,7 @@ describe("AI redraft merge policy (review A)", () => {
 
     // The run's snapshot is gone: a later refresh merges against what was
     // saved, so the AI-run baseline can't resurrect old edits.
-    useDmpStore.getState().setField("description", "Local");
+    useDmpStore.getState().setField("dmp-1", "description", "Local");
     vi.mocked(dmpsApi.get).mockResolvedValue(
       serverPlan({ draft: { title: "Renamed elsewhere", description: "Kept" }, draft_revision: 99 }),
     );
@@ -760,7 +762,7 @@ describe("recovering edits across sessions (review C)", () => {
 
   /** The session ends with `description` typed but not saved. */
   const loseSession = () => {
-    useDmpStore.getState().setField("description", "Typed before expiry");
+    useDmpStore.getState().setField("dmp-1", "description", "Typed before expiry");
     setSessionUserId(null);
   };
 
@@ -773,7 +775,7 @@ describe("recovering edits across sessions (review C)", () => {
   it("saves before signing out, and keeps nothing on the device", async () => {
     const save = vi.spyOn(dmpsApi, "saveDraft").mockResolvedValue({ draft_revision: 4, draft: {} });
     const confirm = vi.fn(() => true);
-    useDmpStore.getState().setField("description", "Saved on the way out");
+    useDmpStore.getState().setField("dmp-1", "description", "Saved on the way out");
 
     expect(await saveBeforeSignOut(confirm)).toBe(true);
     expect(save).toHaveBeenCalledWith("dmp-1", expect.objectContaining({ description: "Saved on the way out" }), 3);
@@ -787,7 +789,7 @@ describe("recovering edits across sessions (review C)", () => {
       new ApiError({ status: 500, code: "internal", message: "Server error" }),
     );
     const confirm = vi.fn(() => false);
-    useDmpStore.getState().setField("description", "Not saved");
+    useDmpStore.getState().setField("dmp-1", "description", "Not saved");
 
     expect(await saveBeforeSignOut(confirm)).toBe(false);
     expect(confirm).toHaveBeenCalledOnce();
@@ -801,7 +803,7 @@ describe("recovering edits across sessions (review C)", () => {
     vi.spyOn(dmpsApi, "saveDraft").mockRejectedValue(
       new ApiError({ status: 500, code: "internal", message: "Server error" }),
     );
-    useDmpStore.getState().setField("description", "Discarded");
+    useDmpStore.getState().setField("dmp-1", "description", "Discarded");
 
     expect(await saveBeforeSignOut(() => true)).toBe(true);
     setSessionUserId(null);
@@ -871,7 +873,7 @@ describe("a save refused because the plan was archived elsewhere", () => {
   });
 
   const typeAndAutosave = async (text: string) => {
-    useDmpStore.getState().setField("description", text);
+    useDmpStore.getState().setField("dmp-1", "description", text);
     await vi.advanceTimersByTimeAsync(5_000);
   };
 
@@ -959,7 +961,7 @@ describe("clashes with another session's save (F8)", () => {
   ) => {
     save.mockRejectedValueOnce(theirSave(theirs, revision));
     edit();
-    return useDmpStore.getState().flushDraft();
+    return useDmpStore.getState().flushDraft("dmp-1");
   };
 
   const conflict = () => useDmpStore.getState().conflict!;
@@ -967,7 +969,7 @@ describe("clashes with another session's save (F8)", () => {
 
   it("shows base, mine and theirs for a field both changed, and saves nothing yet", async () => {
     const ok = await clash(
-      () => store().setField("title", "Title from this tab"),
+      () => store().setField("dmp-1", "title", "Title from this tab"),
       { ...base, title: "Title from the other tab" },
     );
     expect(ok).toBe(false);
@@ -987,13 +989,13 @@ describe("clashes with another session's save (F8)", () => {
     expect(store().draft.title).toBe("Title from this tab");
     expect(store().saveState).toBe("unsaved");
     // More typing doesn't send anything either.
-    store().setField("description", "Still typing");
-    expect(await store().flushDraft()).toBe(false);
+    store().setField("dmp-1", "description", "Still typing");
+    expect(await store().flushDraft("dmp-1")).toBe(false);
     expect(save).toHaveBeenCalledTimes(1);
   });
 
   it("keeps this tab's value with Keep mine, and saves it against their revision", async () => {
-    await clash(() => store().setField("title", "Mine"), { ...base, title: "Theirs" });
+    await clash(() => store().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
     save.mockResolvedValueOnce({ draft_revision: 8, draft: {} });
     store().chooseConflict("dmp-1", "title", "mine");
     expect(await store().applyConflicts("dmp-1", 7)).toBe("applied");
@@ -1003,7 +1005,7 @@ describe("clashes with another session's save (F8)", () => {
   });
 
   it("takes the other session's value with Keep theirs", async () => {
-    await clash(() => store().setField("title", "Mine"), { ...base, title: "Theirs" });
+    await clash(() => store().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
     save.mockResolvedValueOnce({ draft_revision: 8, draft: {} });
     store().chooseConflict("dmp-1", "title", "theirs");
     expect(await store().applyConflicts("dmp-1", 7)).toBe("applied");
@@ -1014,9 +1016,9 @@ describe("clashes with another session's save (F8)", () => {
   it("decides each clash separately, and leaves parts without a clash merged", async () => {
     await clash(
       () => {
-        store().setField("title", "Mine");
-        store().setField("description", "Mine too");
-        store().updateDataset("a", { title: "A here" });
+        store().setField("dmp-1", "title", "Mine");
+        store().setField("dmp-1", "description", "Mine too");
+        store().updateDataset("dmp-1", "a", { title: "A here" });
       },
       {
         ...base,
@@ -1044,7 +1046,7 @@ describe("clashes with another session's save (F8)", () => {
 
   it("keeps every other output when an output's deletion clashes with an edit", async () => {
     await clash(
-      () => store().removeDataset("b"),
+      () => store().removeDataset("dmp-1", "b"),
       { ...base, dataset: [ds("a"), ds("b", { title: "B edited there" }), ds("c")] },
     );
     const item = conflict().items[0];
@@ -1062,8 +1064,8 @@ describe("clashes with another session's save (F8)", () => {
   it("refuses to apply while a clash has no pick, and changes nothing", async () => {
     await clash(
       () => {
-        store().setField("title", "Mine");
-        store().setField("description", "Mine too");
+        store().setField("dmp-1", "title", "Mine");
+        store().setField("dmp-1", "description", "Mine too");
       },
       { ...base, title: "Theirs", description: "Theirs too" },
     );
@@ -1078,8 +1080,8 @@ describe("clashes with another session's save (F8)", () => {
   it("won't apply picks made against an older server copy; re-asks what changed again", async () => {
     await clash(
       () => {
-        store().setField("title", "Mine");
-        store().setField("description", "Mine too");
+        store().setField("dmp-1", "title", "Mine");
+        store().setField("dmp-1", "description", "Mine too");
       },
       { ...base, title: "Theirs", description: "Theirs too" },
     );
@@ -1103,10 +1105,10 @@ describe("clashes with another session's save (F8)", () => {
   });
 
   it("comes back with what's new when the server moves on during Apply", async () => {
-    await clash(() => store().setField("title", "Mine"), { ...base, title: "Theirs" });
+    await clash(() => store().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
     store().chooseConflict("dmp-1", "title", "mine");
     save.mockRejectedValueOnce(theirSave({ ...base, title: "Theirs", description: "Changed meanwhile" }, 8));
-    store().setField("description", "Mine meanwhile");
+    store().setField("dmp-1", "description", "Mine meanwhile");
     expect(await store().applyConflicts("dmp-1", 7)).toBe("conflict");
     expect(conflict().items.map((i) => i.key)).toEqual(["description"]);
     expect(conflict().revision).toBe(8);
@@ -1115,7 +1117,7 @@ describe("clashes with another session's save (F8)", () => {
   });
 
   it("keeps a clash with its own plan across switching plans", async () => {
-    await clash(() => store().setField("title", "Mine"), { ...base, title: "Theirs" });
+    await clash(() => store().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
     vi.mocked(dmpsApi.get).mockImplementation(async (id) =>
       id === "dmp-2" ? plans["dmp-2"] : (serverPlan({ draft: { ...base, title: "Theirs" }, draft_revision: 7 }) as ServerDmp),
     );

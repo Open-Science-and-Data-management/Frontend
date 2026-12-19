@@ -98,9 +98,9 @@ describe("plan actions keep to the plan they started for (F5 layer 2)", () => {
     const save = deferred<{ draft_revision: number; draft: Record<string, unknown> }>();
     vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
     const submit = vi.spyOn(dmpsApi, "submit").mockResolvedValue(server["dmp-1"]);
-    store().setField("description", "Edited in A");
+    store().setField("dmp-1", "description", "Edited in A");
 
-    const submitting = store().submitForApproval();
+    const submitting = store().submitForApproval("dmp-1");
     await vi.waitFor(() => expect(dmpsApi.saveDraft).toHaveBeenCalled());
     await open("dmp-2"); // revision 9
     save.resolve({ draft_revision: 4, draft: {} });
@@ -120,15 +120,15 @@ describe("plan actions keep to the plan they started for (F5 layer 2)", () => {
         details: { draft: { title: "Theirs" }, draft_revision: 10 },
       }),
     );
-    store().setField("title", "Mine");
-    await store().flushDraft();
+    store().setField("dmp-2", "title", "Mine");
+    await store().flushDraft("dmp-2");
     expect(store().conflict?.dmpId).toBe("dmp-2");
     server["dmp-2"] = planB({ title: "Theirs" }, 10);
 
     await open("dmp-1");
     const archive = deferred<ServerDmp>();
     vi.spyOn(dmpsApi, "archive").mockReturnValueOnce(archive.promise);
-    const closing = store().closeDraft();
+    const closing = store().closeDraft("dmp-1");
     await vi.waitFor(() => expect(dmpsApi.archive).toHaveBeenCalledWith("dmp-1"));
     await open("dmp-2");
     archive.resolve(serverPlan({ archived_at: "2026-12-19T00:00:00.000Z" }));
@@ -144,7 +144,7 @@ describe("plan actions keep to the plan they started for (F5 layer 2)", () => {
     const restore = deferred<ServerDmp>();
     vi.spyOn(dmpsApi, "restore").mockReturnValueOnce(restore.promise);
 
-    const restoring = store().restoreVersion(1);
+    const restoring = store().restoreVersion("dmp-1", 1);
     await vi.waitFor(() => expect(dmpsApi.restore).toHaveBeenCalledWith("dmp-1", 1, 3));
     await open("dmp-2");
     restore.resolve(server["dmp-1"]);
@@ -176,7 +176,7 @@ describe("plan actions keep to the plan they started for (F5 layer 2)", () => {
     vi.spyOn(aiStream, "runAiAction").mockReturnValueOnce(run.promise);
     vi.spyOn(useAiThread.getState(), "reload").mockResolvedValue(undefined);
 
-    const regenerating = store().regenerateField("description", "Description", { kind: "formal" });
+    const regenerating = store().regenerateField("dmp-1", "description", "Description", { kind: "formal" });
     await vi.waitFor(() => expect(aiStream.runAiAction).toHaveBeenCalled());
     expect(store().regeneratingFields.description).toBe(true); // in A, it is
     await open("dmp-2");
@@ -274,5 +274,98 @@ describe("other stores keep to the plan too (F5 layer 2)", () => {
       expect(await choosing).toBe("cancelled");
       expect(store().draft.ethical_issues_exist).toBe(false);
     });
+  });
+});
+
+describe("plan changes name their plan (F5 layer 2, step 2)", () => {
+  /** A open, then B: B is in the editor, A parked with its own state. */
+  const aThenB = async () => {
+    await open("dmp-1");
+    await open("dmp-2");
+  };
+
+  it("releasing A after B opened leaves B open", async () => {
+    await aThenB();
+    expect(store().releasePlan("dmp-1")).toBe(false);
+    expect(openId()).toBe("dmp-2");
+    expect(store().draft.title).toBe("Plan B");
+  });
+
+  it("every editor action for A is ignored while B is open, and A is untouched", async () => {
+    await aThenB();
+    const save = vi.spyOn(dmpsApi, "saveDraft");
+    const before = store().draft;
+    const a = "dmp-1";
+    store().setField(a, "title", "Written to the wrong plan");
+    store().addContributor(a);
+    store().addContributorFromProfile(a);
+    store().updateContributor(a, "c1", { name: "X" });
+    store().removeContributor(a, "c1");
+    store().setPrimaryContact(a, "c1");
+    store().addCost(a);
+    store().updateCost(a, "k1", { title: "X" });
+    store().removeCost(a, "k1");
+    store().addDataset(a, "raw");
+    store().updateDataset(a, "d1", { title: "X" });
+    store().removeDataset(a, "d1");
+    store().changeDatasetType(a, "d1", "software");
+    store().changeDatasetDomain(a, "d1", "generic");
+
+    expect(store().draft).toBe(before);
+    expect(store().saveState).toBe("saved");
+    await new Promise((r) => setTimeout(r, 900)); // past the autosave delay
+    expect(save).not.toHaveBeenCalled();
+    await open("dmp-1");
+    expect(store().draft).toEqual({ title: "Plan A", description: "About A" });
+  });
+
+  it("an editor action without a plan does nothing", async () => {
+    await open("dmp-1");
+    store().setField(null, "title", "Nowhere");
+    expect(store().addContributorFromProfile(null)).toBe(false);
+    expect(store().draft.title).toBe("Plan A");
+    expect(store().saveState).toBe("saved");
+  });
+
+  it("the open plan's own actions still work", async () => {
+    await open("dmp-2");
+    store().setField("dmp-2", "title", "Renamed B");
+    expect(store().draft.title).toBe("Renamed B");
+    expect(store().saveState).toBe("unsaved");
+  });
+
+  it("workflow actions for A are refused while B is open, and send nothing", async () => {
+    await aThenB();
+    const calls = [
+      vi.spyOn(dmpsApi, "submit"),
+      vi.spyOn(dmpsApi, "finalize"),
+      vi.spyOn(dmpsApi, "saveMinorEdits"),
+      vi.spyOn(dmpsApi, "submitRevision"),
+      vi.spyOn(dmpsApi, "restore"),
+      vi.spyOn(dmpsApi, "saveDraft"),
+      vi.spyOn(dmpsApi, "archive"),
+      vi.spyOn(dmpsApi, "discard"),
+      vi.spyOn(aiStream, "runAiAction"),
+    ];
+    const a = "dmp-1";
+    expect(await store().submitForApproval(a)).toBe(false);
+    expect(await store().finalize(a)).toBe(false);
+    expect(await store().saveMinorEdits(a)).toBe(false);
+    expect(await store().submitRevision(a)).toBe(false);
+    expect(await store().restoreVersion(a, 1)).toBe(false);
+    expect(await store().flushDraft(a)).toBe(false);
+    expect(await store().closeDraft(a)).toBe("kept");
+    await store().regenerateField(a, "description", "Description", { kind: "formal" });
+    for (const call of calls) expect(call).not.toHaveBeenCalled();
+    expect(openId()).toBe("dmp-2");
+    expect(store().regeneratingFields).toEqual({});
+  });
+
+  it("marking tasks generated names the plan, open or not", async () => {
+    await aThenB();
+    store().markTasksGenerated("dmp-1");
+    expect(store().dmps.find((d) => d.dmp_id === "dmp-1")?.tasks_generated).toBe(true);
+    // B's own flag isn't touched.
+    expect(store().tasksGenerated).toBe(false);
   });
 });
