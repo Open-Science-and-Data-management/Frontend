@@ -149,10 +149,20 @@ export const streamAiAction = async (
   }
 
   const result: StreamResult = { text: "", proposals: [], usage: ZERO };
+  const dropped = () =>
+    new AiError({
+      code: "network",
+      retryable: true,
+      userMessage: "The connection dropped. Try again.",
+    });
   const reader = response.body?.getReader();
-  if (!reader) return result;
+  // A 2xx with no stream can't have finished the run.
+  if (!reader) throw dropped();
   const decoder = new TextDecoder();
   let buffer = "";
+  // Exactly one `done` or `error` ends a run; a stream that closes without
+  // either was cut off, however much it sent first.
+  let finished = false;
 
   const handle = (frame: string) => {
     const data = frame
@@ -181,8 +191,10 @@ export const streamAiAction = async (
         result.dmpId =
           typeof event.dmp_id === "string" ? event.dmp_id : undefined;
         result.usage = usageOf(event.usage);
+        finished = true;
         return;
       case "error":
+        finished = true;
         throw aiErrorOf(event);
       default:
         return; // status, tool, and anything newer
@@ -190,17 +202,19 @@ export const streamAiAction = async (
   };
 
   try {
-    for (;;) {
+    while (!finished) {
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       let cut: number;
-      while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      while (!finished && (cut = buffer.indexOf("\n\n")) >= 0) {
         handle(buffer.slice(0, cut));
         buffer = buffer.slice(cut + 2);
       }
     }
-    if (buffer.trim()) handle(buffer);
+    buffer += decoder.decode();
+    if (!finished && buffer.trim()) handle(buffer);
+    if (!finished) throw dropped();
   } catch (err) {
     if (err instanceof AiError) throw err;
     if ((err as Error)?.name === "AbortError")
@@ -209,11 +223,11 @@ export const streamAiAction = async (
         retryable: true,
         userMessage: "Stopped. Tokens already used still count.",
       });
-    throw new AiError({
-      code: "network",
-      retryable: true,
-      userMessage: "The connection dropped. Try again.",
-    });
+    throw dropped();
+  } finally {
+    // Stop reading on every way out, so a thrown event or an early end
+    // doesn't leave the connection open.
+    reader.cancel().catch(() => {});
   }
   return result;
 };

@@ -14,6 +14,7 @@ import { useDmpStore } from "@/store/dmpStore";
 import { DccOptionCard, fieldLabel } from "./DccOptionCard";
 import { canChooseOption } from "./canChooseOption";
 import { stillSet } from "./stillSet";
+import { usePlanPath } from "@/routes/planRoutes";
 
 type Obj = Record<string, unknown>;
 
@@ -79,6 +80,7 @@ interface DccItemCardProps {
 
 export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
   const navigate = useNavigate();
+  const plan = usePlanPath();
   const confirmWrite = useConfirmWrite();
   const draft = useDmpStore((s) => s.draft) as unknown as Obj;
   const answer = useDccStore((s) => s.answers[item.id]);
@@ -157,9 +159,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
   };
 
   const edit = (section: string, field?: string) =>
-    navigate(
-      `/dmp/create?section=${section}${field ? `&field=${encodeURIComponent(field)}` : ""}`,
-    );
+    navigate(plan.edit(section, field));
 
   const stillSetLines = stillSet(item, answer, draft);
 

@@ -20,6 +20,7 @@ import { useProjectStore } from "@/store/projectStore";
 import { ApiError } from "@/api/http";
 import { BackLink } from "@/components/ui/back-link";
 import { reportAiError } from "@/store/aiErrors";
+import { editPath, planPath } from "@/routes/planRoutes";
 
 // Real phases, each advanced when its request finishes.
 const PROGRESS_STEPS = [
@@ -62,6 +63,24 @@ export const Upload: React.FC = () => {
   // Lets the person stop waiting. The server has already read the file by
   // then, so what it spent still counts.
   const abortRef = React.useRef<AbortController | null>(null);
+  // The proposal this page already stored, so trying the analysis again
+  // doesn't upload it again (each upload re-embeds the file and spends
+  // quota; audit F9).
+  const uploadedRef = React.useRef<{
+    file: File;
+    projectId: string;
+    fileId: string;
+  } | null>(null);
+  // Leaving the page stops what it started, and nothing it started may
+  // move the person afterwards.
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const existingProposal = files.find(
     (f) =>
@@ -69,6 +88,20 @@ export const Upload: React.FC = () => {
       f.purpose === "proposal" &&
       !f.superseded_at,
   );
+
+  /**
+   * The proposal this page stored for exactly this file and project, if
+   * it's still the project's current proposal (not replaced by another
+   * upload, say from another tab). Anything else is uploaded again.
+   */
+  const reusableUpload = () => {
+    const done = uploadedRef.current;
+    if (!done || done.file !== file || done.projectId !== projectId) return null;
+    const stored = useProjectStore
+      .getState()
+      .files.find((f) => f.file_id === done.fileId);
+    return stored && !stored.superseded_at ? done.fileId : null;
+  };
 
   const handleFileSelect = (selected: File) => {
     const error = validateProposalFile(selected);
@@ -84,19 +117,27 @@ export const Upload: React.FC = () => {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      // The proposal is stored against the project before AI reads it.
-      const record = await uploadFile({
-        file,
-        projectId,
-        purpose: "proposal",
-        signal: controller.signal,
-      });
+      // The proposal is stored against the project before AI reads it,
+      // once: a retry of the same file reuses it.
+      const fileId =
+        reusableUpload() ??
+          ((
+              await uploadFile({
+                file,
+                projectId,
+                purpose: "proposal",
+                signal: controller.signal,
+              })
+            ).file_id as string);
+      uploadedRef.current = { file, projectId, fileId };
+      if (!mounted.current) return;
       setProgressStep(1);
-      const { opened } = await analyzeProposal({
+      const { opened, dmpId } = await analyzeProposal({
         projectId,
-        fileId: record.file_id as string,
+        fileId,
         signal: controller.signal,
       });
+      if (!mounted.current || controller.signal.aborted) return;
       // The server marked the project active; show it.
       updateProject(projectId, { status: "active" });
       setProgressStep(PROGRESS_STEPS.length);
@@ -106,12 +147,17 @@ export const Upload: React.FC = () => {
       else {
         // The checklist page offers the AI re-draft when the draft is thin.
         useDccStore.getState().setFreshFromAnalysis(true);
-        navigate("/dmp/dcc");
+        navigate(planPath(dmpId, "dcc"));
       }
     } catch (err) {
+      // Stopped by the person or by leaving the page, or an upload failure
+      // the store reported.
+      if (!mounted.current) return;
       setStage("idle");
-      // Stopped by the person, or an upload failure the store reported.
       if (controller.signal.aborted) return;
+      // The server no longer has that file: the next try uploads it again.
+      if (err instanceof ApiError && err.code.startsWith("file_"))
+        uploadedRef.current = null;
       if (!(err instanceof ApiError && err.code.startsWith("file_")))
         reportAiError(err, { what: "analyze the proposal" });
     } finally {
@@ -121,14 +167,15 @@ export const Upload: React.FC = () => {
 
   const handleSkipAi = async () => {
     if (!projectId) return;
-    if (file) {
+    if (file && !reusableUpload()) {
       try {
         await uploadFile({ file, projectId, purpose: "proposal" });
       } catch {
         return; // reported by the store
       }
     }
-    if (await startManual(projectId)) navigate("/dmp/create");
+    const dmpId = await startManual(projectId);
+    if (dmpId && mounted.current) navigate(editPath(dmpId));
   };
 
   const analyzeCost = file ? estimateCost.analyzeProposal(file) : 0;

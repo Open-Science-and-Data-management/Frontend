@@ -15,6 +15,7 @@ import { useAuthStore, useCurrentUser } from "@/store/authStore";
 import { useDmpLibrary } from "@/hooks/useDmpLibrary";
 import { isReviewer } from "@/config/roles";
 import { planModeOf, statusLabel } from "@/config/plan-mode";
+import { planHome } from "@/routes/planRoutes";
 
 export const ProjectDetail: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -54,7 +55,7 @@ export const ProjectDetail: React.FC = () => {
   const openPlan = (plan: DmpRecord) => {
     // Same rule as My DMPs: drafts open in the editor, the rest on Status.
     const opened = openDmp(plan.dmp_id) ?? plan;
-    navigate(opened.status === "draft" ? "/dmp/create" : "/dmp/status");
+    navigate(planHome(opened));
   };
 
   return (

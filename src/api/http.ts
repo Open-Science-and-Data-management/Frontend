@@ -101,19 +101,50 @@ const toApiError = async (response: Response): Promise<ApiError> => {
   });
 };
 
-/** One refresh at a time: every request that needs it waits on the same one. */
+/**
+ * Holds a lock shared by every tab of this browser while `run` goes, so two
+ * tabs never send the same refresh token at once (audit F3). Without Web
+ * Locks it just runs.
+ */
+const acrossTabs = <T>(run: () => Promise<T>): Promise<T> => {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  return locks ? locks.request("thai-dmp:auth-refresh", run) : run();
+};
+
+/** Wait before asking again after `refresh_token_superseded`. */
+export const SUPERSEDED_RETRY_MS = 750;
+
+const postRefresh = () =>
+  fetch(url("/auth/refresh"), { method: "POST", credentials: "include" });
+
+/**
+ * One refresh at a time: every request in this tab that needs it waits on
+ * the same one, and tabs take turns. A tab that still sent the token another
+ * tab had just rotated is told so, and asks once more with the cookie the
+ * browser now holds.
+ */
 export const refreshSession = (): Promise<Session | null> => {
   refreshing ??= (async () => {
     try {
-      const response = await fetch(url("/auth/refresh"), {
-        method: "POST",
-        credentials: "include",
+      return await acrossTabs(async () => {
+        let response = await postRefresh();
+        if (
+          response.status === 401 &&
+          (await toApiError(response.clone())).code ===
+            "refresh_token_superseded"
+        ) {
+          // Give the other tab's Set-Cookie a moment to land first: the
+          // server takes the old token once more as reuse and signs every
+          // session out.
+          await new Promise((resolve) => setTimeout(resolve, SUPERSEDED_RETRY_MS));
+          response = await postRefresh();
+        }
+        if (!response.ok) return null;
+        const session = (await response.json()) as Session;
+        accessToken = session.access_token;
+        hooks.onSession?.(session);
+        return session;
       });
-      if (!response.ok) return null;
-      const session = (await response.json()) as Session;
-      accessToken = session.access_token;
-      hooks.onSession?.(session);
-      return session;
     } catch {
       return null;
     } finally {
@@ -214,8 +245,27 @@ export const request = async <T>(
   if (!response.ok) throw await toApiError(response);
   if (as === "blob") return (await response.blob()) as T;
   if (response.status === 204) return undefined as T;
-  const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    throw new ApiError({
+      status: 0,
+      code: "network",
+      message: "The connection dropped. Check your connection and try again.",
+    });
+  }
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ApiError({
+      status: response.status,
+      code: "invalid_response",
+      message: "The server sent a response the app couldn't read.",
+    });
+  }
 };
 
 export const http = {

@@ -27,4 +27,8 @@ describe("Markdown", () => {
     expect(out).toContain('target="_blank"');
     expect(out).toContain('rel="noopener noreferrer"');
   });
+
+  it("spaces paragraphs with real utility classes", () => {
+    expect(html("one\n\ntwo")).toContain('<p class="mt-2 first:mt-0">two</p>');
+  });
 });

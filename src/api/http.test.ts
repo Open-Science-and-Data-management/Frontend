@@ -124,6 +124,41 @@ describe("an expired access token", () => {
     await expect(http.get("/users/me")).rejects.toMatchObject({ status: 401 });
     expect(onSignedOut).toHaveBeenCalledOnce();
   });
+
+  it("asks again when another tab rotated the token first (F3)", async () => {
+    let refreshes = 0;
+    server({
+      "/users/me": (auth) =>
+        auth === "Bearer token-2"
+          ? json(200, { ok: true })
+          : envelope(401, "token_expired"),
+      "/auth/refresh": () =>
+        ++refreshes === 1
+          ? envelope(401, "refresh_token_superseded")
+          : json(200, session("token-2")),
+    });
+
+    expect(await http.get("/users/me")).toEqual({ ok: true });
+    expect(refreshes).toBe(2);
+    expect(onSignedOut).not.toHaveBeenCalled();
+  });
+
+  it("lets one tab refresh at a time", async () => {
+    const held: string[] = [];
+    const request = vi.fn(async (name: string, run: () => Promise<unknown>) => {
+      held.push(name);
+      return run();
+    });
+    vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+    server({
+      "/users/me": (auth) =>
+        auth === "Bearer token-2" ? json(200, {}) : envelope(401, "token_expired"),
+      "/auth/refresh": () => json(200, session("token-2")),
+    });
+
+    await http.get("/users/me");
+    expect(held).toEqual(["thai-dmp:auth-refresh"]);
+  });
 });
 
 describe("after a reload, with no token in memory", () => {

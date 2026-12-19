@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ChatProposalCard } from "@/components/dmp/ChatProposalCard";
 import { Input } from "@/components/ui/input";
-import { useLocation } from "react-router-dom";
+import { matchPath, useLocation } from "react-router-dom";
 import { estimateTurn, useChatStore } from "@/store/chatStore";
 import {
   NO_ENTRIES,
@@ -80,7 +80,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
   const loadEarlier = useAiThread((s) => s.loadEarlier);
   const { pathname, search } = useLocation();
   // The assistant answers about the plan on screen, so it says which one.
-  const section = pathname.startsWith("/dmp/create")
+  const section = matchPath("/dmp/:dmpId/edit", pathname) !== null
     ? (new URLSearchParams(search).get("section") ?? "general")
     : undefined;
   const [value, setValue] = React.useState("");

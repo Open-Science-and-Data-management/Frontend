@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/ui/confirm-provider";
 import { useDmpStore, type PlanVersion } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
+import { usePlanPath } from "@/routes/planRoutes";
 
 const STATE: Record<
   "in_force" | "superseded" | "rejected" | "pending",
@@ -40,6 +41,7 @@ const stateOf = (v: PlanVersion, active?: number) =>
  */
 export const VersionHistory: React.FC = () => {
   const navigate = useNavigate();
+  const plan = usePlanPath();
   const confirm = useConfirm();
   const toast = useToastStore((s) => s.toast);
   const restoreVersion = useDmpStore((s) => s.restoreVersion);
@@ -65,7 +67,7 @@ export const VersionHistory: React.FC = () => {
       title: `Version ${v.number} loaded into the editor`,
       description: "Review the changes, then save or submit them.",
     });
-    navigate("/dmp/create?section=general");
+    navigate(plan.edit("general"));
   };
 
   return (

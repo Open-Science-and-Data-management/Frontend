@@ -1,5 +1,6 @@
 import React from "react";
 import { BackLink } from "@/components/ui/back-link";
+import { LegacyPlanRedirect, PlanRoute } from "@/routes/planRoutes";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useCurrentUser } from "@/store/authStore";
 import {
@@ -93,21 +94,6 @@ const AdminHome: React.FC = () => (
   </div>
 );
 
-const ComingSoon: React.FC<{
-  label: string;
-  back: { to: string; label: string };
-}> = ({ label, back }) => (
-  <div className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center">
-    <p className="text-lg font-medium">{label}</p>
-    <p className="text-sm text-muted-foreground">
-      This screen is coming in a later phase.
-    </p>
-    <BackLink to={back.to} className="ml-0 mt-2 self-center">
-      {back.label}
-    </BackLink>
-  </div>
-);
-
 const AppRoutes: React.FC = () => {
   return (
     <React.Suspense
@@ -120,19 +106,28 @@ const AppRoutes: React.FC = () => {
       <Routes>
         {/* Researcher DMP flow */}
         <Route path="/upload" element={researcher(<Upload />)} />
-        <Route path="/dmp/create" element={researcher(<CreateDmp />)} />
-        <Route path="/dmp/dcc" element={researcher(<DccChecklist />)} />
-        <Route path="/dmp/review" element={researcher(<ReviewSubmit />)} />
+        {/* Each plan screen names its plan (audit F5). */}
         <Route
-          path="/dmp/:id/edit"
-          element={researcher(
-            <ComingSoon
-              label="Edit DMP"
-              back={{ to: "/dmps", label: "My DMPs" }}
-            />,
-          )}
+          path="/dmp/:dmpId/edit"
+          element={researcher(<PlanRoute><CreateDmp /></PlanRoute>)}
         />
-        <Route path="/dmp/status" element={researcher(<Status />)} />
+        <Route
+          path="/dmp/:dmpId/dcc"
+          element={researcher(<PlanRoute><DccChecklist /></PlanRoute>)}
+        />
+        <Route
+          path="/dmp/:dmpId/review"
+          element={researcher(<PlanRoute><ReviewSubmit /></PlanRoute>)}
+        />
+        <Route
+          path="/dmp/:dmpId/status"
+          element={researcher(<PlanRoute><Status /></PlanRoute>)}
+        />
+        {/* URLs from before: on to the plan last open in this browser. */}
+        <Route path="/dmp/create" element={<LegacyPlanRedirect step="edit" />} />
+        <Route path="/dmp/dcc" element={<LegacyPlanRedirect step="dcc" />} />
+        <Route path="/dmp/review" element={<LegacyPlanRedirect step="review" />} />
+        <Route path="/dmp/status" element={<LegacyPlanRedirect step="status" />} />
         <Route path="/tasks" element={researcher(<TaskDashboard />)} />
         <Route path="/dmps" element={researcher(<MyDmps />)} />
 

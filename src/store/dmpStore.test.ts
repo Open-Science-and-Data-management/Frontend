@@ -4,9 +4,11 @@ import { ApiError } from "@/api/http";
 import {
   buildDmpList,
   draftHasContent,
+  saveBeforeSignOut,
   useDmpStore,
   type DmpRecord,
 } from "@/store/dmpStore";
+import { storageKey } from "@/store/persist";
 import { useAuthStore } from "@/store/authStore";
 import type { DmpDraft } from "@/types/dmp";
 import type { User } from "@/types/user";
@@ -370,5 +372,471 @@ describe("adding a contributor from the signed-in user's profile", () => {
     useAuthStore.setState({ user: null, userId: null });
     expect(useDmpStore.getState().addContributorFromProfile()).toBe(false);
     expect(useDmpStore.getState().draft.contributor ?? []).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Audit 2026-12-16: autosave must never lose or cross-wire edits.
+// ---------------------------------------------------------------------------
+
+/** A promise you settle by hand, to hold a request in flight. */
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (err: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+const plans: Record<string, ServerDmp> = {
+  "dmp-1": serverPlan({ dmp_id: "dmp-1", draft: { title: "Plan A" }, draft_revision: 3 }),
+  "dmp-2": serverPlan({ dmp_id: "dmp-2", draft: { title: "Plan B" }, draft_revision: 9 }),
+};
+
+const openPlan = async (id: string) => {
+  useDmpStore.getState().openDmp(id);
+  await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
+};
+
+describe("switching plans while a save is pending (F1)", () => {
+  beforeEach(() => {
+    vi.spyOn(dmpsApi, "get").mockImplementation(async (id) => plans[id]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("still saves the old plan's typing when the debounce fires after the switch", async () => {
+    await openPlan("dmp-1");
+    const save = vi
+      .spyOn(dmpsApi, "saveDraft")
+      .mockResolvedValue({ draft_revision: 4, draft: {} });
+    vi.useFakeTimers();
+    useDmpStore.getState().setField("title", "Typed in A");
+    useDmpStore.getState().openDmp("dmp-2");
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(
+      "dmp-1",
+      expect.objectContaining({ title: "Typed in A" }),
+      3,
+    );
+    const state = useDmpStore.getState();
+    expect(state.currentDmpId).toBe("dmp-2");
+    expect(state.draft.title).toBe("Plan B");
+    expect(state.draftRevision).toBe(9);
+    expect(state.saveState).toBe("saved");
+  });
+
+  it("keeps the old plan's save result out of the new plan's state", async () => {
+    await openPlan("dmp-1");
+    const inflight = deferred<{ draft_revision: number; draft: object }>();
+    const save = vi
+      .spyOn(dmpsApi, "saveDraft")
+      .mockReturnValueOnce(inflight.promise as never);
+    useDmpStore.getState().setField("title", "Typed in A");
+    const flushed = useDmpStore.getState().flushDraft();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+    await openPlan("dmp-2");
+    inflight.resolve({ draft_revision: 4, draft: {} });
+    expect(await flushed).toBe(true);
+
+    const state = useDmpStore.getState();
+    expect(state.currentDmpId).toBe("dmp-2");
+    expect(state.draftRevision).toBe(9);
+    expect(state.saveState).toBe("saved");
+    // Nothing was sent for B: it has no edits.
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("reopens the old plan with its saved revision, not the stale cached one", async () => {
+    await openPlan("dmp-1");
+    vi.spyOn(dmpsApi, "saveDraft").mockResolvedValue({ draft_revision: 4, draft: {} });
+    useDmpStore.getState().setField("title", "Typed in A");
+    await openPlan("dmp-2");
+    await vi.waitFor(() =>
+      expect(dmpsApi.saveDraft).toHaveBeenCalledTimes(1),
+    );
+    // The server now has A at revision 4.
+    plans["dmp-1"] = serverPlan({ dmp_id: "dmp-1", draft: { title: "Typed in A" }, draft_revision: 4 });
+    await openPlan("dmp-1");
+    expect(useDmpStore.getState().draft.title).toBe("Typed in A");
+    expect(useDmpStore.getState().draftRevision).toBe(4);
+    plans["dmp-1"] = serverPlan({ dmp_id: "dmp-1", draft: { title: "Plan A" }, draft_revision: 3 });
+  });
+});
+
+describe("saves of one plan run one at a time (F22)", () => {
+  beforeEach(() => {
+    vi.spyOn(dmpsApi, "get").mockImplementation(async (id) => plans[id]);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("never sends two PUTs at once, and the second uses the first's revision", async () => {
+    await openPlan("dmp-1");
+    let inFlight = 0;
+    let most = 0;
+    let revision = 3;
+    const save = vi.spyOn(dmpsApi, "saveDraft").mockImplementation(async (_id, _d, rev) => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight -= 1;
+      if (rev !== revision)
+        throw new ApiError({ status: 409, code: "draft_conflict", message: "stale", details: { draft: {}, draft_revision: revision } });
+      revision += 1;
+      return { draft_revision: revision, draft: {} };
+    });
+
+    useDmpStore.getState().setField("title", "One");
+    const a = useDmpStore.getState().flushDraft();
+    // Typed while the first PUT is on its way.
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    useDmpStore.getState().setField("title", "Two");
+    const b = useDmpStore.getState().flushDraft();
+    const c = useDmpStore.getState().flushDraft();
+    expect(await Promise.all([a, b, c])).toEqual([true, true, true]);
+
+    expect(most).toBe(1);
+    expect(save.mock.calls.map((call) => call[2])).toEqual([3, 4]);
+    expect(save.mock.lastCall![1].title).toBe("Two");
+    expect(useDmpStore.getState().draftRevision).toBe(5);
+    expect(useDmpStore.getState().saveState).toBe("saved");
+  });
+});
+
+describe("refreshing the open plan (F2)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("keeps unsaved typing when the server copy hasn't moved", async () => {
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(plans["dmp-1"]);
+    await openPlan("dmp-1");
+    useDmpStore.getState().setField("description", "Not saved yet");
+    await useDmpStore.getState().refreshDmp("dmp-1");
+
+    expect(useDmpStore.getState().draft.description).toBe("Not saved yet");
+    expect(useDmpStore.getState().saveState).toBe("unsaved");
+  });
+
+  it("puts unsaved typing on top of a newer server copy", async () => {
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(plans["dmp-1"]);
+    await openPlan("dmp-1");
+    useDmpStore.getState().setField("description", "Mine");
+    vi.mocked(dmpsApi.get).mockResolvedValue(
+      serverPlan({ draft: { title: "Renamed elsewhere", description: "old" }, draft_revision: 5 }),
+    );
+    await useDmpStore.getState().refreshDmp("dmp-1");
+
+    const state = useDmpStore.getState();
+    expect(state.draft.title).toBe("Renamed elsewhere");
+    expect(state.draft.description).toBe("Mine");
+    expect(state.draftRevision).toBe(5);
+    expect(state.saveState).toBe("unsaved");
+  });
+});
+
+describe("AI redraft of the open plan (F20)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("saves first, and keeps what was typed while the AI ran", async () => {
+    const aiStream = await import("@/api/aiStream");
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(plans["dmp-1"]);
+    await openPlan("dmp-1");
+    vi.spyOn(dmpsApi, "list").mockResolvedValue([]);
+    const order: string[] = [];
+    let revision = 3;
+    vi.spyOn(dmpsApi, "saveDraft").mockImplementation(async () => {
+      order.push("save");
+      revision += 1;
+      return { draft_revision: revision, draft: {} };
+    });
+    const run = deferred<Awaited<ReturnType<typeof aiStream.analyzeProposalStream>>>();
+    vi.spyOn(aiStream, "analyzeProposalStream").mockImplementation(() => {
+      order.push("analyze");
+      return run.promise;
+    });
+
+    useDmpStore.getState().setField("title", "Before the run");
+    const redraft = useDmpStore.getState().analyzeProposal({
+      projectId: "p1",
+      fileId: "f1",
+      replace: "dmp-1",
+    });
+    await vi.waitFor(() => expect(order).toContain("analyze"));
+    useDmpStore.getState().setField("description", "Typed during the run");
+    await useDmpStore.getState().flushDraft();
+
+    // The AI's draft lands with a newer revision.
+    vi.mocked(dmpsApi.get).mockResolvedValue(
+      serverPlan({ draft: { title: "AI title", description: "AI description", language: "tha" }, draft_revision: revision + 1 }),
+    );
+    run.resolve({ text: "", proposals: [], dmpId: "dmp-1", usage: { input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 } });
+    await redraft;
+
+    expect(order.slice(0, 2)).toEqual(["save", "analyze"]);
+    const state = useDmpStore.getState();
+    expect(state.draft.title).toBe("AI title");
+    expect(state.draft.description).toBe("Typed during the run");
+    expect(state.draft.language).toBe("th");
+  });
+});
+
+describe("the session ending with unsaved edits (F21)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("cancels the pending save and keeps the edits for the same person to recover", async () => {
+    const { setSessionUserId } = await import("@/config/current-user");
+    setSessionUserId("u1");
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(plans["dmp-1"]);
+    await openPlan("dmp-1");
+    const save = vi.spyOn(dmpsApi, "saveDraft").mockResolvedValue({ draft_revision: 4, draft: {} });
+    vi.useFakeTimers();
+    useDmpStore.getState().setField("description", "Typed before expiry");
+    setSessionUserId(null);
+    await vi.advanceTimersByTimeAsync(2000);
+    vi.useRealTimers();
+    expect(save).not.toHaveBeenCalled();
+    expect(useDmpStore.getState().draft).toEqual({});
+
+    // Someone else signs in: nothing of the first person's shows.
+    setSessionUserId("u2");
+    useDmpStore.setState({ dmps: [record()] });
+    await openPlan("dmp-1");
+    expect(useDmpStore.getState().draft.description).toBeUndefined();
+    setSessionUserId(null);
+
+    // The same person signs back in and opens the plan: the edits come back.
+    setSessionUserId("u1");
+    useDmpStore.setState({ dmps: [record()] });
+    await openPlan("dmp-1");
+    expect(useDmpStore.getState().draft.description).toBe("Typed before expiry");
+    expect(useDmpStore.getState().saveState).toBe("unsaved");
+    setSessionUserId(null);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pre-deploy review: AI redraft merge semantics (A) and recovery (C).
+// ---------------------------------------------------------------------------
+
+describe("AI redraft merge policy (review A)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Opens dmp-1 with `draft`, starts a redraft, and returns its controls. */
+  const startRedraft = async (draft: DmpDraft) => {
+    const aiStream = await import("@/api/aiStream");
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(serverPlan({ draft, draft_revision: 3 }));
+    await openPlan("dmp-1");
+    vi.spyOn(dmpsApi, "list").mockResolvedValue([]);
+    let revision = 3;
+    const save = vi.spyOn(dmpsApi, "saveDraft").mockImplementation(async () => {
+      revision += 1;
+      return { draft_revision: revision, draft: {} };
+    });
+    const run = deferred<Awaited<ReturnType<typeof aiStream.analyzeProposalStream>>>();
+    vi.spyOn(aiStream, "analyzeProposalStream").mockReturnValue(run.promise);
+    const redraft = useDmpStore
+      .getState()
+      .analyzeProposal({ projectId: "p1", fileId: "f1", replace: "dmp-1" });
+    await vi.waitFor(() => expect(aiStream.analyzeProposalStream).toHaveBeenCalled());
+    return {
+      save,
+      redraft,
+      /** The AI's draft lands on the server, newer than anything saved. */
+      finish: async (aiDraft: DmpDraft) => {
+        vi.mocked(dmpsApi.get).mockResolvedValue(
+          serverPlan({ draft: aiDraft, draft_revision: revision + 1 }),
+        );
+        run.resolve({
+          text: "",
+          proposals: [],
+          dmpId: "dmp-1",
+          usage: { input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 },
+        });
+        await redraft;
+      },
+      fail: async () => {
+        run.reject(new Error("model failed"));
+        await redraft.catch(() => undefined);
+      },
+    };
+  };
+
+  it("keeps the person's title when they and the AI both changed it (A → B here, A → C from AI)", async () => {
+    const { finish } = await startRedraft({ title: "Research A" });
+    useDmpStore.getState().setField("title", "Research B");
+    await useDmpStore.getState().flushDraft();
+    await finish({ title: "Research C", description: "From the AI" });
+
+    expect(useDmpStore.getState().draft.title).toBe("Research B");
+    expect(useDmpStore.getState().draft.description).toBe("From the AI");
+  });
+
+  it("only edits made during the run go on top: untouched fields take the AI's", async () => {
+    const { finish } = await startRedraft({ title: "Before", description: "Before" });
+    await finish({ title: "AI title", description: "AI description" });
+    expect(useDmpStore.getState().draft).toMatchObject({
+      title: "AI title",
+      description: "AI description",
+    });
+  });
+
+  it("keeps the AI's outputs alongside an output edited during the run", async () => {
+    const before = [{ dataset_id: "d1", title: "Survey" }] as DmpDraft["dataset"];
+    const { finish } = await startRedraft({ title: "Plan", dataset: before });
+    useDmpStore.getState().setField("dataset", [{ dataset_id: "d1", title: "Survey, renamed" }] as DmpDraft["dataset"]);
+    await finish({
+      title: "Plan",
+      dataset: [
+        { dataset_id: "ai-1", title: "Interviews" },
+        { dataset_id: "ai-2", title: "Sensor logs" },
+      ] as DmpDraft["dataset"],
+    });
+
+    const titles = (useDmpStore.getState().draft.dataset ?? []).map((d) => d.title);
+    expect(titles).toEqual(["Survey, renamed", "Interviews", "Sensor logs"]);
+  });
+
+  it("leaves the draft whole when the AI fails, edits during the run included", async () => {
+    const { fail } = await startRedraft({ title: "Before", description: "Kept" });
+    useDmpStore.getState().setField("title", "Typed during the run");
+    await fail();
+    await useDmpStore.getState().flushDraft();
+
+    const state = useDmpStore.getState();
+    expect(state.draft).toMatchObject({ title: "Typed during the run", description: "Kept" });
+    expect(state.saveState).toBe("saved");
+
+    // The run's snapshot is gone: a later refresh merges against what was
+    // saved, so the AI-run baseline can't resurrect old edits.
+    useDmpStore.getState().setField("description", "Local");
+    vi.mocked(dmpsApi.get).mockResolvedValue(
+      serverPlan({ draft: { title: "Renamed elsewhere", description: "Kept" }, draft_revision: 99 }),
+    );
+    await useDmpStore.getState().refreshDmp("dmp-1");
+    expect(useDmpStore.getState().draft).toMatchObject({
+      title: "Renamed elsewhere",
+      description: "Local",
+    });
+  });
+});
+
+describe("recovering edits across sessions (review C)", () => {
+  let setSessionUserId: (id: string | null) => void;
+  const unsaved = (user: string) =>
+    localStorage.getItem(storageKey(`unsaved/${user}/dmp-1`));
+
+  beforeEach(async () => {
+    ({ setSessionUserId } = await import("@/config/current-user"));
+    setSessionUserId("u1");
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(plans["dmp-1"]);
+    await openPlan("dmp-1");
+  });
+  afterEach(() => {
+    setSessionUserId(null);
+    vi.restoreAllMocks();
+  });
+
+  /** The session ends with `description` typed but not saved. */
+  const loseSession = () => {
+    useDmpStore.getState().setField("description", "Typed before expiry");
+    setSessionUserId(null);
+  };
+
+  const signBackIn = async (user: string) => {
+    setSessionUserId(user);
+    useDmpStore.setState({ dmps: [record()] });
+    await openPlan("dmp-1");
+  };
+
+  it("saves before signing out, and keeps nothing on the device", async () => {
+    const save = vi.spyOn(dmpsApi, "saveDraft").mockResolvedValue({ draft_revision: 4, draft: {} });
+    const confirm = vi.fn(() => true);
+    useDmpStore.getState().setField("description", "Saved on the way out");
+
+    expect(await saveBeforeSignOut(confirm)).toBe(true);
+    expect(save).toHaveBeenCalledWith("dmp-1", expect.objectContaining({ description: "Saved on the way out" }), 3);
+    expect(confirm).not.toHaveBeenCalled();
+    setSessionUserId(null);
+    expect(unsaved("u1")).toBeNull();
+  });
+
+  it("stays signed in with the edits on screen when saving fails and the person cancels", async () => {
+    vi.spyOn(dmpsApi, "saveDraft").mockRejectedValue(
+      new ApiError({ status: 500, code: "internal", message: "Server error" }),
+    );
+    const confirm = vi.fn(() => false);
+    useDmpStore.getState().setField("description", "Not saved");
+
+    expect(await saveBeforeSignOut(confirm)).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+    const state = useDmpStore.getState();
+    expect(state.draft.description).toBe("Not saved");
+    // Never shown as saved.
+    expect(state.saveState).toBe("error");
+  });
+
+  it("drops the edits, everywhere, when the person chooses to discard them", async () => {
+    vi.spyOn(dmpsApi, "saveDraft").mockRejectedValue(
+      new ApiError({ status: 500, code: "internal", message: "Server error" }),
+    );
+    useDmpStore.getState().setField("description", "Discarded");
+
+    expect(await saveBeforeSignOut(() => true)).toBe(true);
+    setSessionUserId(null);
+    expect(unsaved("u1")).toBeNull();
+    await signBackIn("u1");
+    expect(useDmpStore.getState().draft.description).toBeUndefined();
+  });
+
+  it("never shows one person's edits to another on the same browser", async () => {
+    loseSession();
+    expect(unsaved("u1")).not.toBeNull();
+
+    await signBackIn("u2");
+    expect(useDmpStore.getState().draft.description).toBeUndefined();
+    expect(unsaved("u2")).toBeNull();
+    // Still waiting for its owner.
+    expect(unsaved("u1")).not.toBeNull();
+    setSessionUserId(null);
+
+    await signBackIn("u1");
+    expect(useDmpStore.getState().draft.description).toBe("Typed before expiry");
+    expect(unsaved("u1")).toBeNull();
+  });
+
+  it("forgets recovered edits after 7 days", async () => {
+    loseSession();
+    const kept = JSON.parse(unsaved("u1")!);
+    kept.at = Date.now() - 8 * 24 * 60 * 60 * 1000;
+    localStorage.setItem(storageKey("unsaved/u1/dmp-1"), JSON.stringify(kept));
+
+    await signBackIn("u1");
+    expect(useDmpStore.getState().draft.description).toBeUndefined();
+    expect(unsaved("u1")).toBeNull();
+  });
+
+  it("puts recovered edits on top of a server copy that moved on meanwhile", async () => {
+    loseSession();
+    vi.mocked(dmpsApi.get).mockResolvedValue(
+      serverPlan({ draft: { title: "Renamed in another session" }, draft_revision: 7 }),
+    );
+    await signBackIn("u1");
+
+    const state = useDmpStore.getState();
+    expect(state.draft.title).toBe("Renamed in another session");
+    expect(state.draft.description).toBe("Typed before expiry");
+    expect(state.draftRevision).toBe(7);
+    expect(state.saveState).toBe("unsaved");
   });
 });

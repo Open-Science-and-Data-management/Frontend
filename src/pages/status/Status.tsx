@@ -29,6 +29,7 @@ import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 import { activation, isActive } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
+import { usePlanPath } from "@/routes/planRoutes";
 
 const TRACKER_STAGES = ["Submitted", "Under review", "Decision"];
 /** Independent plans never queue for anyone, so they have no review step. */
@@ -38,6 +39,7 @@ const SELF_STAGES = ["Drafted", "Finalized"];
 const GENERATE_STEPS = ["Drafting tasks with AI", "Saving them to the plan"];
 
 export const Status: React.FC = () => {
+  const plan = usePlanPath();
   const changeText = useChangeText();
   const navigate = useNavigate();
   const { status, tasksGenerated, finalize, markTasksGenerated } =
@@ -163,7 +165,7 @@ export const Status: React.FC = () => {
           )}
           <div className="flex justify-center gap-2">
             <Button asChild>
-              <Link to="/dmp/create">Open the draft</Link>
+              <Link to={plan.edit()}>Open the draft</Link>
             </Button>
             <Button variant="outline" asChild>
               <Link to="/">Back to home</Link>

@@ -10,6 +10,7 @@ import { DmpListCard } from "@/components/dmp/DmpListCard";
 import { buildDmpList, useDmpStore, type DmpRecord } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import { useConfirm } from "@/components/ui/confirm-provider";
+import { planHome } from "@/routes/planRoutes";
 
 type StatusFilter = "all" | DmpRecord["status"] | "archived";
 type SortKey = "updated" | "created" | "title" | "status";
@@ -141,7 +142,7 @@ export const MyDmps: React.FC = () => {
     // Editing an approved or pending plan isn't the researcher's call, so those
     // open on the status screen instead of the editor.
     const opened = openDmp(dmp.dmp_id) ?? dmp;
-    navigate(opened.status === "draft" ? "/dmp/create" : "/dmp/status");
+    navigate(planHome(opened));
   };
 
   return (

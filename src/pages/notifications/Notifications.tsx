@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { useNotificationStore } from "@/store/notificationStore";
 import { useCurrentUser } from "@/store/authStore";
-import { useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { isReviewer } from "@/config/roles";
 import type { Notification } from "@/types/notification";
@@ -17,6 +16,7 @@ import {
   NOTIFICATION_ICONS,
   NOTIFICATION_TONES,
 } from "@/config/notification-style";
+import { planPath } from "@/routes/planRoutes";
 
 const ICONS = NOTIFICATION_ICONS;
 const TONES = NOTIFICATION_TONES;
@@ -68,10 +68,7 @@ export const Notifications: React.FC = () => {
       notification.dmp_id ?? notification.link?.match(/^\/dmps\/([^/]+)/)?.[1];
     if (dmpId) {
       if (isReviewer(user?.role)) navigate(`/review/${dmpId}`);
-      else {
-        useDmpStore.getState().openDmp(dmpId);
-        navigate("/dmp/status");
-      }
+      else navigate(planPath(dmpId, "status"));
       return;
     }
     if (notification.project_id) navigate(`/projects/${notification.project_id}`);

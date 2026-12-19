@@ -8,6 +8,7 @@ import { answeredCount, sectionStatus } from "@/config/dcc/progress";
 import { t, type DccAnswer, type DccSuggestion } from "@/config/dcc/types";
 import type { DccMode } from "@/api/dccApi";
 import { useDccStore } from "@/store/dccStore";
+import { planPath } from "@/routes/planRoutes";
 
 type Props = { dmpId: string; variant: "rail" | "review" | "committee" };
 type LoadStatus = "idle" | "loading" | "ready" | "error";
@@ -25,6 +26,8 @@ const chosenText = (
 };
 
 type ViewProps = {
+  /** The plan these answers belong to: its checklist is a link away. */
+  dmpId: string;
   variant: Props["variant"];
   mode: DccMode | null;
   status: LoadStatus;
@@ -58,6 +61,7 @@ export const DccSummary: React.FC<Props> = ({ dmpId, variant }) => {
   const loaded = storeDmpId === dmpId;
   return (
     <DccSummaryView
+      dmpId={dmpId}
       variant={variant}
       mode={mode}
       status={status}
@@ -70,6 +74,7 @@ export const DccSummary: React.FC<Props> = ({ dmpId, variant }) => {
 };
 
 export const DccSummaryView: React.FC<ViewProps> = ({
+  dmpId,
   variant,
   mode,
   status,
@@ -90,7 +95,7 @@ export const DccSummaryView: React.FC<ViewProps> = ({
           })}
         </p>
         <Link
-          to="/dmp/dcc"
+          to={planPath(dmpId, "dcc")}
           className="text-xs text-primary underline-offset-2 hover:underline"
         >
           {tr("dccSummary.open")}

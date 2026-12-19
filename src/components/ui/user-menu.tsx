@@ -5,6 +5,7 @@ import { ChevronDown, LogOut, Settings as SettingsIcon } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { userFullName, userInitials } from "@/schemas/user";
 import { useAuthStore, useCurrentUser } from "@/store/authStore";
+import { saveBeforeSignOut } from "@/store/dmpStore";
 import { useT } from "@/i18n";
 import { cn } from "@/utils/cn";
 
@@ -23,8 +24,11 @@ export const UserMenu: React.FC = () => {
 
   const roleLabel = tr(`role.${user.role}`);
 
-  const signOut = () => {
+  const signOut = async () => {
     setOpen(false);
+    // Save every plan's edits while the session can still do it (F21).
+    if (!(await saveBeforeSignOut(() => window.confirm(tr("nav.signOutUnsaved")))))
+      return;
     logout();
     // Back to the front door, which is the landing page when signed out.
     navigate("/", { replace: true });
@@ -103,7 +107,7 @@ export const UserMenu: React.FC = () => {
               <SettingsIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
               {tr("nav.profileSettings")}
             </button>
-            <button type="button" onClick={signOut} className={itemClass}>
+            <button type="button" onClick={() => void signOut()} className={itemClass}>
               <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" />
               {tr("nav.signOut")}
             </button>

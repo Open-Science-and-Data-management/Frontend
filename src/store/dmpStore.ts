@@ -40,6 +40,7 @@ import { useToastStore } from "@/store/toastStore";
 import { useAiThread } from "@/store/aiThread";
 import { reportAiError, syncQuota } from "@/store/aiErrors";
 import { sameValue } from "@/utils/sameValue";
+import { merge3 } from "@/utils/merge3";
 import {
   isWordingOnly,
   regenerateMode,
@@ -49,7 +50,7 @@ import {
 } from "@/config/field-policy";
 import { getDomainProfile } from "@/schemas/dataset/domain-profiles";
 import { diffPlans, type FieldChange } from "@/config/plan-diff";
-import { onSessionChange } from "@/config/current-user";
+import { getSessionUserId, onSessionChange } from "@/config/current-user";
 
 /**
  * Plans, backed by the server (`/dmps`). The backend owns every decision and
@@ -407,6 +408,10 @@ interface DmpDraftState {
   openDmp: (id: string) => DmpRecord | undefined;
   /** Saves any pending edits to the server now. */
   flushDraft: () => Promise<boolean>;
+  /** Saves every plan with edits, open or not. False if any are left. */
+  flushAll: () => Promise<boolean>;
+  /** Drops every unsaved edit, e.g. when signing out anyway. */
+  abandonUnsaved: () => void;
   unarchiveDmp: (id: string) => Promise<boolean>;
 
   activeVersion: () => PlanVersion | undefined;
@@ -489,31 +494,288 @@ const emptyDraft: DmpDraft = {};
 // ── Autosave ──────────────────────────────────────────────────────────────
 
 const SAVE_DELAY_MS = 800;
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let saving: Promise<boolean> | null = null;
-/** The draft as the server last confirmed it: the base for rebasing. */
-let lastSaved: DmpDraft = {};
 
-/** What the server refused in the open draft, and for which plan. */
-const refused: Refusals = new Map();
-let refusedFor: string | null = null;
+/**
+ * Autosave bookkeeping for one plan. Every save, timer and server answer is
+ * tied to the plan it started for, never to "whichever plan is open when it
+ * finishes" (audit F1, F22).
+ */
+interface EditorSession {
+  dmpId: string;
+  /** The pending debounced save. */
+  timer: ReturnType<typeof setTimeout> | null;
+  /** The tail of this plan's saves: each runs after the one before. */
+  queue: Promise<unknown>;
+  /** Saves queued or running. */
+  busy: number;
+  /** The draft as the server last confirmed it: the base for rebasing. */
+  lastSaved: DmpDraft;
+  /** What the server refused in this plan's draft. */
+  refused: Refusals;
+  /**
+   * While the AI redrafts the plan: the draft as it stood when the run
+   * started. Everything typed since is the person's, and goes on top of the
+   * AI's draft (F20).
+   */
+  base?: DmpDraft;
+  /**
+   * The plan's editor state while another plan is open, kept until it's
+   * open again so no edit or revision is lost in between.
+   */
+  parked?: { draft: DmpDraft; revision: number; dirty: boolean };
+  /** Ended (plan closed, or session over): nothing more is written. */
+  closed?: boolean;
+}
 
-/** Fields changed here since the last confirmed save. */
-const changedKeys = (draft: DmpDraft) =>
-  (Object.keys({ ...draft, ...lastSaved }) as (keyof DmpDraft)[]).filter(
-    (key) => !sameValue(draft[key], lastSaved[key]),
-  );
+const sessions = new Map<string, EditorSession>();
+
+const sessionOf = (dmpId: string): EditorSession => {
+  let session = sessions.get(dmpId);
+  if (!session) {
+    session = {
+      dmpId,
+      timer: null,
+      queue: Promise.resolve(),
+      busy: 0,
+      lastSaved: {},
+      refused: new Map(),
+    };
+    sessions.set(dmpId, session);
+  }
+  return session;
+};
+
+const stopTimer = (session: EditorSession) => {
+  if (session.timer) clearTimeout(session.timer);
+  session.timer = null;
+};
+
+/** Ends a plan's session: its timer stops and late answers are ignored. */
+const endSession = (dmpId: string) => {
+  const session = sessions.get(dmpId);
+  if (!session) return;
+  stopTimer(session);
+  session.closed = true;
+  sessions.delete(dmpId);
+};
+
+/**
+ * `theirs`, with what changed here since `base` merged in, down to single
+ * fields of single items (see merge3): where both sides changed the same
+ * thing, the edit made here wins.
+ */
+const rebase = (current: DmpDraft, base: DmpDraft, theirs: DmpDraft) =>
+  merge3(base, current, theirs);
+
+// --- Unsaved edits kept across a lost session (F21) -----------------------
+// Kept per person and plan, offered back only to the same person, and only
+// for a week. Never written when the person chose to drop their edits.
+
+const UNSAVED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const unsavedKey = (userId: string, dmpId: string) =>
+  storageKey(`unsaved/${userId}/${dmpId}`);
+
+interface UnsavedEdits {
+  draft: DmpDraft;
+  base: DmpDraft;
+  at: number;
+}
+
+const keepUnsaved = (userId: string, dmpId: string, edits: UnsavedEdits) => {
+  try {
+    localStorage.setItem(unsavedKey(userId, dmpId), JSON.stringify(edits));
+  } catch {
+    /* storage full or blocked: nothing more to do */
+  }
+};
+
+const takeUnsaved = (
+  userId: string | null,
+  dmpId: string,
+): UnsavedEdits | null => {
+  if (!userId) return null;
+  const key = unsavedKey(userId, dmpId);
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    localStorage.removeItem(key);
+    const edits = JSON.parse(raw) as UnsavedEdits;
+    return Date.now() - edits.at < UNSAVED_TTL_MS ? edits : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Who the open plans belong to: the session they were opened in. */
+let sessionOwner: string | null = getSessionUserId();
 
 export const useDmpStore = create<DmpDraftState>()(
   persist(
     (set, get) => {
+      /** Saves the plan's edits a moment after the typing stops. */
+      const schedule = (session: EditorSession) => {
+        stopTimer(session);
+        session.timer = setTimeout(() => {
+          session.timer = null;
+          void flush(session);
+        }, SAVE_DELAY_MS);
+      };
+
       const touch = () => {
         set({ saveState: "unsaved", draftUpdatedAt: new Date() });
-        if (saveTimer) clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => {
-          saveTimer = null;
-          void get().flushDraft();
-        }, SAVE_DELAY_MS);
+        const id = get().currentDmpId;
+        if (id) schedule(sessionOf(id));
+      };
+
+      /** The plan's editor state: the store's if it's open, else parked. */
+      const editorOf = (session: EditorSession) =>
+        session.parked
+          ? { draft: session.parked.draft, revision: session.parked.revision }
+          : get().currentDmpId === session.dmpId && !session.closed
+            ? { draft: get().draft, revision: get().draftRevision }
+            : null;
+
+      const isDirty = (session: EditorSession) =>
+        session.parked
+          ? session.parked.dirty
+          : get().currentDmpId === session.dmpId &&
+            get().saveState !== "saved";
+
+      /** Writes to the plan's own editor state, wherever it lives now. */
+      const writeEditor = (
+        session: EditorSession,
+        patch: {
+          draft?: DmpDraft;
+          revision?: number;
+          saveState?: DmpDraftState["saveState"];
+          heldBack?: HeldItem[];
+        },
+      ) => {
+        if (session.closed) return;
+        if (session.parked) {
+          const parked = session.parked;
+          if (patch.draft) parked.draft = patch.draft;
+          if (patch.revision !== undefined) parked.revision = patch.revision;
+          if (patch.saveState) parked.dirty = patch.saveState !== "saved";
+          // Keep the library card in step with what the server now holds.
+          if (patch.revision !== undefined)
+            set((state) => ({
+              dmps: state.dmps.map((d) =>
+                d.dmp_id === session.dmpId
+                  ? {
+                      ...d,
+                      draft: parked.draft,
+                      draft_revision: parked.revision,
+                    }
+                  : d,
+              ),
+            }));
+          return;
+        }
+        if (get().currentDmpId !== session.dmpId) return;
+        set({
+          ...(patch.draft ? { draft: patch.draft } : {}),
+          ...(patch.revision !== undefined
+            ? { draftRevision: patch.revision }
+            : {}),
+          ...(patch.saveState ? { saveState: patch.saveState } : {}),
+          ...(patch.heldBack ? { heldBack: patch.heldBack } : {}),
+        });
+      };
+
+      /** One save of the plan's current edits. Runs only from `flush`. */
+      const saveOnce = async (session: EditorSession): Promise<boolean> => {
+        const id = session.dmpId;
+        const start = editorOf(session);
+        if (!start || session.closed || !isDirty(session)) return true;
+        writeEditor(session, { saveState: "saving" });
+        const { refused } = session;
+        const attempt = async (draft: DmpDraft, revision: number) => {
+          let send = withoutRefused(draft, refused);
+          // Each refusal holds back one part; a draft only has so many.
+          for (let tries = 0; ; tries++) {
+            try {
+              const saved = await dmpsApi.saveDraft(id, send, revision);
+              session.lastSaved = send;
+              writeEditor(session, { revision: saved.draft_revision });
+              return;
+            } catch (err) {
+              const part = tries < 25 ? refusedPart(send, err) : null;
+              if (!part) throw err;
+              refused.set(part.key, {
+                field: part.field,
+                message: part.message,
+              });
+              send = withoutRefused(send, refused);
+            }
+          }
+        };
+        try {
+          try {
+            await attempt(start.draft, start.revision);
+          } catch (err) {
+            if (!(err instanceof ApiError) || err.code !== "draft_conflict")
+              throw err;
+            // Someone saved first: take theirs, put ours on top. Rebase
+            // what's in the editor now, so typing during the failed save
+            // isn't dropped.
+            const conflict = err.details as unknown as DraftConflict;
+            const current = editorOf(session)?.draft ?? start.draft;
+            const theirs = readDraft(conflict.draft);
+            const merged = rebase(
+              current,
+              session.base ?? session.lastSaved,
+              theirs,
+            );
+            session.lastSaved = theirs;
+            writeEditor(session, { draft: merged });
+            await attempt(merged, conflict.draft_revision);
+          }
+          // Edits made while saving stay unsaved. Held-back parts don't
+          // count: they wait for an edit, not another save.
+          const now = editorOf(session)?.draft;
+          if (!now) return true;
+          prune(now, refused);
+          const dirty = !sameValue(
+            withoutRefused(now, refused),
+            session.lastSaved,
+          );
+          writeEditor(session, {
+            saveState: dirty ? "unsaved" : "saved",
+            heldBack: describeHeld(now, refused),
+          });
+          if (dirty && !session.closed) schedule(session);
+          return true;
+        } catch (err) {
+          // A session that ended (sign-out, plan closed) has nobody to tell.
+          if (session.closed) return false;
+          writeEditor(session, { saveState: "error" });
+          return fail("Your changes weren't saved", err);
+        }
+      };
+
+      /**
+       * Saves the plan now. Saves of one plan never overlap: each caller
+       * waits its turn, then saves whatever is still unsaved by then, with
+       * the revision the save before it got back.
+       */
+      const flush = (session: EditorSession): Promise<boolean> => {
+        stopTimer(session);
+        session.busy += 1;
+        const run = session.queue
+          .then(() => saveOnce(session))
+          .finally(() => {
+            session.busy -= 1;
+          });
+        session.queue = run.catch(() => undefined);
+        return run;
+      };
+
+      /** Runs after any save of the plan that's queued or running. */
+      const afterSaves = (session: EditorSession, step: () => void) => {
+        const run = session.queue.then(step);
+        session.queue = run.catch(() => undefined);
+        return run;
       };
 
       /** Applies a change to the open draft and schedules the save. */
@@ -539,15 +801,64 @@ export const useDmpStore = create<DmpDraftState>()(
         );
         putRecord(record);
         if (get().currentDmpId === plan.dmp_id && plan.draft) {
-          lastSaved = record.draft;
           set({
-            draft: record.draft,
-            draftRevision: plan.draft_revision ?? 0,
             status: record.status,
             draftCreatedAt: record.created_at,
             draftUpdatedAt: record.updated_at,
-            saveState: "saved",
           });
+          const session = sessionOf(plan.dmp_id);
+          const revision = plan.draft_revision ?? 0;
+          const take = () => {
+            if (get().currentDmpId !== plan.dmp_id || session.closed) return;
+            if (get().saveState === "saved" && !session.base) {
+              // Nothing unsaved here: the server's copy is the draft.
+              session.lastSaved = record.draft;
+              set({
+                draft: record.draft,
+                draftRevision: revision,
+                saveState: "saved",
+              });
+            } else if (revision > get().draftRevision) {
+              // Unsaved edits, and the server moved on: their draft with
+              // ours on top (F2, F20).
+              const current = get().draft;
+              const merged = rebase(
+                current,
+                session.base ?? session.lastSaved,
+                record.draft,
+              );
+              session.lastSaved = record.draft;
+              const dirty = !sameValue(
+                withoutRefused(merged, session.refused),
+                record.draft,
+              );
+              set({
+                draft: merged,
+                draftRevision: revision,
+                saveState: dirty ? "unsaved" : "saved",
+              });
+              if (dirty) schedule(session);
+            }
+            // Otherwise our copy is as new as the server's, plus edits that
+            // are still to be saved: keep it.
+            const kept = takeUnsaved(sessionOwner, plan.dmp_id);
+            if (kept) {
+              // Edits left unsaved when the last session ended (F21).
+              set({
+                draft: rebase(kept.draft, kept.base, get().draft),
+              });
+              touch();
+              useToastStore.getState().toast({
+                title: "Unsaved changes recovered",
+                description:
+                  "Changes you made before your session ended are back, and are being saved.",
+              });
+            }
+          };
+          // Never under a save that's in flight: its answer would land on
+          // top of this copy.
+          if (session.busy > 0) void afterSaves(session, take);
+          else take();
         }
         return record;
       };
@@ -630,19 +941,38 @@ export const useDmpStore = create<DmpDraftState>()(
           if (get().currentDmpId === id && !get().opening)
             return get().dmps.find((d) => d.dmp_id === id);
           const cached = get().dmps.find((d) => d.dmp_id === id);
-          lastSaved = cached?.draft ?? {};
+          // The plan being left keeps its edits, and saves them now (F1).
+          const leaving = get().currentDmpId;
+          if (leaving && leaving !== id) {
+            const left = sessionOf(leaving);
+            const dirty = get().saveState !== "saved";
+            left.parked = {
+              draft: get().draft,
+              revision: get().draftRevision,
+              dirty,
+            };
+            stopTimer(left);
+            if (dirty) void flush(left);
+          }
+          const session = sessionOf(id);
+          const parked = session.parked;
+          session.parked = undefined;
+          if (!parked) session.lastSaved = cached?.draft ?? {};
           set({
             currentDmpId: id,
             opening: true,
-            draft: cached?.draft ?? emptyDraft,
+            draft: parked?.draft ?? cached?.draft ?? emptyDraft,
             status: cached?.status ?? "draft",
-            draftRevision: cached?.draft_revision ?? 0,
+            draftRevision: parked?.revision ?? cached?.draft_revision ?? 0,
             provenance: cached?.provenance ?? null,
             coverage: null,
             restoredFrom: null,
-            saveState: "saved",
-            heldBack: [],
+            saveState: parked?.dirty ? "unsaved" : "saved",
+            heldBack: parked
+              ? describeHeld(parked.draft, session.refused)
+              : [],
           });
+          if (parked?.dirty && session.busy === 0) schedule(session);
           get()
             .refreshDmp(id)
             .catch((err) => fail("Couldn't open the plan", err))
@@ -651,82 +981,28 @@ export const useDmpStore = create<DmpDraftState>()(
         },
 
         flushDraft: async () => {
-          if (saveTimer) {
-            clearTimeout(saveTimer);
-            saveTimer = null;
-          }
-          if (saving) await saving;
           const id = get().currentDmpId;
-          if (!id || get().saveState === "saved") return true;
+          if (!id) return true;
+          return flush(sessionOf(id));
+        },
 
-          saving = (async () => {
-            set({ saveState: "saving" });
-            if (refusedFor !== id) {
-              refused.clear();
-              refusedFor = id;
-            }
-            const attempt = async (draft: DmpDraft, revision: number) => {
-              let send = withoutRefused(draft, refused);
-              // Each refusal holds back one part; a draft only has so many.
-              for (let tries = 0; ; tries++) {
-                try {
-                  const saved = await dmpsApi.saveDraft(id, send, revision);
-                  lastSaved = send;
-                  set({ draftRevision: saved.draft_revision });
-                  return;
-                } catch (err) {
-                  const part = tries < 25 ? refusedPart(send, err) : null;
-                  if (!part) throw err;
-                  refused.set(part.key, {
-                    field: part.field,
-                    message: part.message,
-                  });
-                  send = withoutRefused(send, refused);
-                }
-              }
-            };
-            const draft = get().draft;
-            try {
-              try {
-                await attempt(draft, get().draftRevision);
-              } catch (err) {
-                if (!(err instanceof ApiError) || err.code !== "draft_conflict")
-                  throw err;
-                // Someone saved first: take theirs, put ours on top.
-                const conflict = err.details as unknown as DraftConflict;
-                // Rebase what's on screen now, so typing during the failed
-                // save isn't dropped.
-                const current = get().draft;
-                const theirs = readDraft(conflict.draft);
-                const mine = changedKeys(current);
-                const merged = { ...theirs } as Record<string, unknown>;
-                mine.forEach((key) => {
-                  merged[key] = current[key];
-                });
-                lastSaved = theirs;
-                set({ draft: merged as DmpDraft });
-                await attempt(merged as DmpDraft, conflict.draft_revision);
-              }
-              // Edits made while saving stay unsaved. Held-back parts don't
-              // count: they wait for an edit, not another save.
-              const now = get().draft;
-              prune(now, refused);
-              set({
-                saveState: sameValue(withoutRefused(now, refused), lastSaved)
-                  ? "saved"
-                  : "unsaved",
-                heldBack: describeHeld(now, refused),
-              });
-              if (get().saveState === "unsaved") touch();
-              return true;
-            } catch (err) {
-              set({ saveState: "error" });
-              return fail("Your changes weren't saved", err);
-            } finally {
-              saving = null;
-            }
-          })();
-          return saving;
+        flushAll: async () => {
+          const results = await Promise.all(
+            [...sessions.values()]
+              .filter(
+                (session) =>
+                  session.busy > 0 ||
+                  session.timer !== null ||
+                  isDirty(session),
+              )
+              .map((session) => flush(session)),
+          );
+          return results.every(Boolean) && !hasUnsavedEdits();
+        },
+
+        abandonUnsaved: () => {
+          [...sessions.keys()].forEach(endSession);
+          set({ saveState: "saved" });
         },
 
         unarchiveDmp: async (id) => {
@@ -1039,6 +1315,19 @@ export const useDmpStore = create<DmpDraftState>()(
           signal,
         }) => {
           const from = get().currentDmpId;
+          // Redrafting the open plan replaces its draft on the server: save
+          // what's typed first, and remember where the run started, so
+          // anything typed while it runs goes on top of the AI's draft
+          // instead of under it (F20).
+          const session =
+            replace && replace === from ? sessionOf(replace) : null;
+          let base: DmpDraft | undefined;
+          if (session) {
+            if (!(await flush(session)))
+              throw new Error("Your changes weren't saved, so the plan wasn't redrafted.");
+            base = get().draft;
+            session.base = base;
+          }
           try {
             const result = await analyzeProposalStream(
               {
@@ -1066,6 +1355,10 @@ export const useDmpStore = create<DmpDraftState>()(
             return { coverage, dmpId, opened };
           } finally {
             syncQuota();
+            if (session)
+              void afterSaves(session, () => {
+                if (session.base === base) session.base = undefined;
+              });
           }
         },
 
@@ -1203,7 +1496,7 @@ export const useDmpStore = create<DmpDraftState>()(
           const id = get().currentDmpId;
           const record = get().dmps.find((d) => d.dmp_id === id);
           const clear = () => {
-            lastSaved = {};
+            if (id) endSession(id);
             set({
               currentDmpId: null,
               draft: emptyDraft,
@@ -1215,14 +1508,15 @@ export const useDmpStore = create<DmpDraftState>()(
               restoredFrom: null,
             });
           };
-          if (saveTimer) {
-            clearTimeout(saveTimer);
-            saveTimer = null;
-          }
           if (!id) {
             clear();
             return "cleared";
           }
+          // Leaving the plan drops its unsaved edits, but a save already on
+          // its way must land before the plan is discarded or archived.
+          const session = sessionOf(id);
+          stopTimer(session);
+          await session.queue;
           try {
             if (record && record.versions.length > 0) {
               // Submitted: only the unsubmitted edits go.
@@ -1253,9 +1547,53 @@ export const useDmpStore = create<DmpDraftState>()(
   ),
 );
 
-// One account's plans never outlive its session in a shared tab.
+/**
+ * Before signing out on purpose: saves every plan while the session can
+ * still do it. If something can't be saved, the person decides: stay signed
+ * in with the edits on screen, or sign out and drop them (nothing is kept
+ * on the device then). True when signing out may go ahead.
+ */
+export const saveBeforeSignOut = async (confirmDiscard: () => boolean) => {
+  const dmps = useDmpStore.getState();
+  if (await dmps.flushAll()) return true;
+  if (!confirmDiscard()) return false;
+  dmps.abandonUnsaved();
+  return true;
+};
+
+/** Edits not yet confirmed by the server, in any plan. */
+export const hasUnsavedEdits = () => {
+  const state = useDmpStore.getState();
+  if (state.currentDmpId && state.saveState !== "saved") return true;
+  return [...sessions.values()].some(
+    (session) =>
+      session.busy > 0 || session.timer !== null || !!session.parked?.dirty,
+  );
+};
+
+// One account's plans never outlive its session in a shared tab. Edits that
+// weren't saved yet are kept on this device for the same person (F21): the
+// session ending isn't the person choosing to throw them away.
 onSessionChange(() => {
-  lastSaved = {};
+  const owner = sessionOwner;
+  sessionOwner = getSessionUserId();
+  const state = useDmpStore.getState();
+  if (owner) {
+    sessions.forEach((session) => {
+      const editor = session.parked
+        ? session.parked
+        : state.currentDmpId === session.dmpId
+          ? { draft: state.draft, dirty: state.saveState !== "saved" }
+          : null;
+      if (editor?.dirty && !session.closed)
+        keepUnsaved(owner, session.dmpId, {
+          draft: editor.draft,
+          base: session.lastSaved,
+          at: Date.now(),
+        });
+    });
+  }
+  [...sessions.keys()].forEach(endSession);
   useDmpStore.setState({
     dmps: [],
     libraryStatus: "idle",
@@ -1269,3 +1607,12 @@ onSessionChange(() => {
     restoredFrom: null,
   });
 });
+
+// Closing or reloading the tab with edits still unsaved asks first (F21).
+// The browser can't be relied on to finish a save while the page unloads.
+if (typeof window !== "undefined")
+  window.addEventListener("beforeunload", (event) => {
+    if (!hasUnsavedEdits()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });

@@ -28,6 +28,7 @@ import { useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { isActive, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
+import { usePlanPath } from "@/routes/planRoutes";
 
 // One list of sections, shared with the readiness checklist.
 const SECTIONS = DMP_SECTIONS;
@@ -39,6 +40,7 @@ const isSection = (value: string | null): value is Section =>
 
 export const CreateDmp: React.FC = () => {
   const navigate = useNavigate();
+  const plan = usePlanPath();
   const [searchParams, setSearchParams] = useSearchParams();
   const { closeDraft } = useDmpStore();
   const toast = useToastStore((s) => s.toast);
@@ -167,7 +169,7 @@ export const CreateDmp: React.FC = () => {
                 <Button
                   className="w-full"
                   disabled={!canSubmit}
-                  onClick={() => navigate("/dmp/review")}
+                  onClick={() => navigate(plan.to("review"))}
                 >
                   {tr("editor.reviewSubmit")}
                 </Button>
@@ -235,7 +237,7 @@ export const CreateDmp: React.FC = () => {
                 )}
                 <Button
                   disabled={!canSubmit}
-                  onClick={() => navigate("/dmp/review")}
+                  onClick={() => navigate(plan.to("review"))}
                 >
                   {tr("editor.reviewSubmit")}
                   <ArrowRight className="ml-1.5 h-4 w-4" />

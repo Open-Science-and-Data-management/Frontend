@@ -31,6 +31,10 @@ export const shellMessages = {
   "nav.account": { th: "บัญชี: {name}, {role}", en: "Account: {name}, {role}" },
   "nav.profileSettings": { th: "โปรไฟล์และการตั้งค่า", en: "Profile & settings" },
   "nav.signOut": { th: "ออกจากระบบ", en: "Sign out" },
+  "nav.signOutUnsaved": {
+    th: "การแก้ไขบางส่วนยังบันทึกไม่ได้ ออกจากระบบและทิ้งการแก้ไขเหล่านั้นหรือไม่",
+    en: "Some changes couldn't be saved. Sign out anyway and discard them?",
+  },
   "nav.toggleTheme": { th: "สลับโหมดสว่าง/มืด", en: "Toggle theme" },
   "nav.language": { th: "เปลี่ยนภาษา", en: "Change language" },
 

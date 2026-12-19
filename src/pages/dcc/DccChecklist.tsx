@@ -27,6 +27,7 @@ import { isDccEditable, useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import { useQuotaStore } from "@/store/quotaStore";
+import { usePlanPath } from "@/routes/planRoutes";
 
 const HintLine: React.FC<{ hint: { text: string; warn: boolean } }> = ({ hint }) => (
   <p className={`text-xs ${hint.warn ? "text-warn" : "text-muted-foreground"}`}>
@@ -64,6 +65,7 @@ type Busy = "adjust" | "redraft" | "suggest" | null;
 
 export const DccChecklist: React.FC = () => {
   const navigate = useNavigate();
+  const plan = usePlanPath();
   const currentDmpId = useDmpStore((s) => s.currentDmpId);
   const planStatus = useDmpStore((s) => s.status);
   const load = useDccStore((s) => s.load);
@@ -215,7 +217,7 @@ export const DccChecklist: React.FC = () => {
 
   const goToEditor = () => {
     useDccStore.getState().setFreshFromAnalysis(false);
-    navigate("/dmp/create");
+    navigate(plan.edit());
   };
 
   const sectionIndex = DCC_SECTIONS.findIndex((s) => s.section === section);

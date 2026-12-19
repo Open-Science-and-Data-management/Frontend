@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { majorTriggers } from "@/config/plan-diff";
+import { usePlanPath } from "@/routes/planRoutes";
 
 /** What sends an approved plan back for sign-off, from the policy itself. */
 export const MajorEditList: React.FC<{ className?: string }> = ({
@@ -26,7 +27,9 @@ export const MajorEditList: React.FC<{ className?: string }> = ({
 export const EditApprovedPlan: React.FC<{
   activeVersion: number;
   bySelf: boolean;
-}> = ({ activeVersion, bySelf }) => (
+}> = ({ activeVersion, bySelf }) => {
+  const plan = usePlanPath();
+  return (
   <section
     aria-label={tr("approved.editThis")}
     className="rounded-lg border bg-card p-5 text-left"
@@ -46,11 +49,12 @@ export const EditApprovedPlan: React.FC<{
         <MajorEditList />
       </div>
       <Button asChild size="sm">
-        <Link to="/dmp/create?section=general">
+        <Link to={plan.edit("general")}>
           <Pencil className="mr-1.5 h-3.5 w-3.5" />
           {tr("approved.editPlan")}
         </Link>
       </Button>
     </div>
   </section>
-);
+  );
+};

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import type { ChatProposal } from "@/store/chatTools";
 import { cn } from "@/utils/cn";
+import { usePlanPath } from "@/routes/planRoutes";
 
 interface ChatProposalCardProps {
   proposal: ChatProposal;
@@ -30,6 +31,7 @@ export const ChatProposalCard: React.FC<ChatProposalCardProps> = ({
   onReject,
 }) => {
   const navigate = useNavigate();
+  const plan = usePlanPath();
   const settled = proposal.status !== "pending";
 
   return (
@@ -97,7 +99,7 @@ export const ChatProposalCard: React.FC<ChatProposalCardProps> = ({
               size="sm"
               variant="ghost"
               onClick={() =>
-                navigate(`/dmp/create?section=${proposal.section}`)
+                navigate(plan.edit(proposal.section))
               }
             >
               <ExternalLink className="mr-1 h-3.5 w-3.5" />

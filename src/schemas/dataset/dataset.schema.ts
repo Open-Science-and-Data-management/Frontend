@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { webUrlSchema } from "../shared/web-url";
 import { YesNoUnknown, DataAccess, DatasetStatus } from "../shared/enums";
 import { distributionSchema } from "./distribution.schema";
 import { DomainKeyEnum, validateDomainMetadata } from "./domain-profiles";
@@ -57,7 +58,7 @@ const datasetVariants = z.discriminatedUnion("type", [
   }),
   datasetBase.extend({
     type: z.literal("software"),
-    repository_url: z.string().url().or(z.literal("")).optional(),
+    repository_url: webUrlSchema.optional(),
     software_version: z.string().optional(),
   }),
   datasetBase.extend({ type: z.literal("publication") }),

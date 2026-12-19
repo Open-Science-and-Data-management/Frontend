@@ -14,6 +14,7 @@ import type {
 import type { PlanVersion } from "@/store/dmpStore";
 import type { User } from "@/types/user";
 import { cn } from "@/utils/cn";
+import { planHome } from "@/routes/planRoutes";
 
 const STATE_CHIP: Record<
   ApprovalState,
@@ -84,7 +85,7 @@ export const PlanApprovals: React.FC<{ items: PlanApproval[] }> = ({
   const open = (item: PlanApproval) => {
     // Same rule as My DMPs: a draft opens in the editor, the rest on Status.
     const opened = openDmp(item.plan.dmp_id) ?? item.plan;
-    navigate(opened.status === "draft" ? "/dmp/create" : "/dmp/status");
+    navigate(planHome(opened));
   };
 
   return (

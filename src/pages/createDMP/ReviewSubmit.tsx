@@ -14,9 +14,11 @@ import { useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { activation, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
+import { usePlanPath } from "@/routes/planRoutes";
 
 export const ReviewSubmit: React.FC = () => {
   const navigate = useNavigate();
+  const plan = usePlanPath();
   const draft = useDmpStore((s) => s.draft);
   const currentDmpId = useDmpStore((s) => s.currentDmpId);
   const submitForApproval = useDmpStore((s) => s.submitForApproval);
@@ -41,9 +43,7 @@ export const ReviewSubmit: React.FC = () => {
     !versions?.some((v) => v.status === "approved" || v.status === "pending");
 
   const goToSection = (section: string, field?: string) =>
-    navigate(
-      `/dmp/create?section=${section}${field ? `&field=${encodeURIComponent(field)}` : ""}`,
-    );
+    navigate(plan.edit(section, field));
 
   if (!draft.title && !draft.description) {
     return (
@@ -70,7 +70,7 @@ export const ReviewSubmit: React.FC = () => {
             ? tr("review.stuckBody")
             : tr("review.submittedBody")}
         </p>
-        <Button onClick={() => navigate("/dmp/create")}>
+        <Button onClick={() => navigate(plan.edit())}>
           {tr("review.backToEditor")}
         </Button>
       </div>
@@ -93,7 +93,7 @@ export const ReviewSubmit: React.FC = () => {
           ? tr("review.finalized")
           : tr("review.submitted"),
     });
-    navigate("/dmp/status");
+    navigate(plan.to("status"));
   };
 
   return (
@@ -111,7 +111,7 @@ export const ReviewSubmit: React.FC = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate("/dmp/create")}
+            onClick={() => navigate(plan.edit())}
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
             {tr("review.backToEditing")}

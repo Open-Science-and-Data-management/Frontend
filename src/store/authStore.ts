@@ -62,6 +62,25 @@ interface AuthState {
   logout: () => void;
 }
 
+/**
+ * What's kept in localStorage between visits: enough to draw the header
+ * until `restore()` re-reads the profile. Contact details (email, phone,
+ * ORCID, affiliation, address) and quota stay in memory only: any script on
+ * the page can read localStorage (audit F13).
+ */
+const shownUser = (user: User | null): User | null =>
+  user
+    ? ({
+        user_id: user.user_id,
+        username: user.username,
+        title: user.title,
+        name: user.name,
+        surname: user.surname,
+        role: user.role,
+        account_type: user.account_type,
+      } as User)
+    : null;
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -112,11 +131,19 @@ export const useAuthStore = create<AuthState>()(
     {
       name: storageKey("auth"),
       storage: jsonStorage,
-      version: 3,
-      // Accounts used to live in the browser; nobody stays signed in across
-      // the move to the server.
-      migrate: () => ({ userId: null, user: null }),
-      partialize: (state) => ({ userId: state.userId, user: state.user }),
+      version: 4,
+      // Before v3 accounts lived in the browser: nobody stays signed in
+      // across the move to the server. v3 kept the whole profile.
+      migrate: (persisted, version) => {
+        const old = persisted as Partial<AuthState> | undefined;
+        return version === 3 && old?.userId
+          ? { userId: old.userId, user: shownUser(old.user ?? null) }
+          : { userId: null, user: null };
+      },
+      partialize: (state) => ({
+        userId: state.userId,
+        user: shownUser(state.user),
+      }),
     },
   ),
 );

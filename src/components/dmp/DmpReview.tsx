@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { contributorFullName } from "@/schemas/contributor";
+import { isWebUrl } from "@/schemas/shared/web-url";
 import { useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import type { DmpDraft } from "@/types/dmp";
@@ -102,7 +103,10 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                 {draft.ethical_issues_description}
               </Field>
               <Field label={tr("summary.report")}>
-                {draft.ethical_issues_report ? (
+                {/* Plans saved before http(s)-only validation may hold any
+                    scheme: only a web link becomes clickable. */}
+                {draft.ethical_issues_report &&
+                isWebUrl(draft.ethical_issues_report) ? (
                   <a
                     href={draft.ethical_issues_report}
                     target="_blank"
@@ -111,7 +115,9 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                   >
                     {draft.ethical_issues_report}
                   </a>
-                ) : null}
+                ) : (
+                  draft.ethical_issues_report || null
+                )}
               </Field>
             </>
           )}

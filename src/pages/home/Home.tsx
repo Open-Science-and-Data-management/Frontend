@@ -25,6 +25,7 @@ import { draftHasContent, useDmpStore } from "@/store/dmpStore";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { useCurrentUser } from "@/store/authStore";
 import { toLocalDay } from "@/utils/calendarDate";
+import { usePlanPath } from "@/routes/planRoutes";
 
 const greeting = (hour: number) =>
   hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -81,6 +82,7 @@ const Dashboard: React.FC<{
   data: ReturnType<typeof useResearcherDashboard>;
 }> = ({ data }) => {
   const navigate = useNavigate();
+  const plan = usePlanPath();
   const user = useCurrentUser();
   const draft = useDmpStore((s) => s.draft);
   const status = useDmpStore((s) => s.status);
@@ -130,7 +132,7 @@ const Dashboard: React.FC<{
           Upload proposal
         </Button>
         {openDraft ? (
-          <Button onClick={() => navigate("/dmp/create")}>
+          <Button onClick={() => navigate(plan.edit())}>
             <PenLine className="mr-2 h-4 w-4" />
             Continue “{openDraft.title?.trim() || "Untitled DMP"}”
           </Button>

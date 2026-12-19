@@ -26,6 +26,7 @@ const html = (variant: "rail" | "review" | "committee") => {
   return renderToStaticMarkup(
     <MemoryRouter>
       <DccSummaryView
+        dmpId="dmp-1"
         variant={variant}
         mode={s.mode}
         status={s.status}
@@ -66,7 +67,7 @@ describe("DccSummary", () => {
     const out = html("rail");
     expect(out).toContain("DCC checklist: 1/33 answered");
     expect(out).toContain("Open checklist");
-    expect(out).toContain('href="/dmp/dcc"');
+    expect(out).toContain('href="/dmp/dmp-1/dcc"');
   });
 
   it("committee variant shows the not-on-server note in local mode", () => {
