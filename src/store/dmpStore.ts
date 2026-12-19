@@ -861,6 +861,28 @@ export const useDmpStore = create<DmpDraftState>()(
       const owns = (dmpId: string | null): dmpId is string =>
         dmpId !== null && get().openDmpId === dmpId;
 
+      /**
+       * The plan's name, for a notice about it that comes once another plan
+       * is on screen; null while it's the one open, where "this plan" is
+       * clear (audit F-4).
+       */
+      const elsewhere = (dmpId: string): string | null => {
+        if (owns(dmpId)) return null;
+        // Its own editor copy first (a rename may not be saved yet).
+        const session = sessions.get(dmpId);
+        const title: unknown =
+          (session?.parked?.draft ?? session?.lastSaved)?.title ||
+          get().dmps.find((d) => d.dmp_id === dmpId)?.title;
+        return typeof title === "string" && title.trim()
+          ? title.trim()
+          : "Untitled plan";
+      };
+      /** `title`, naming the plan when it isn't the one on screen. */
+      const about = (title: string, dmpId: string) => {
+        const name = elsewhere(dmpId);
+        return name ? `${title} \u2014 ${name}` : title;
+      };
+
       /** Marks the open plan's draft changed and schedules its save. */
       const touch = (dmpId: string) => {
         set({ saveState: "unsaved", draftUpdatedAt: new Date() });
@@ -1041,8 +1063,11 @@ export const useDmpStore = create<DmpDraftState>()(
               });
             stopTimer(session);
             writeEditor(session, { saveState: "unsaved" });
+            const name = elsewhere(id);
             useToastStore.getState().toast({
-              title: "This plan was archived",
+              title: name
+                ? `\u201c${name}\u201d was archived`
+                : "This plan was archived",
               description:
                 "Your changes weren't saved. They're kept, and come back if you unarchive the plan.",
             });
@@ -1052,7 +1077,7 @@ export const useDmpStore = create<DmpDraftState>()(
             return false;
           }
           writeEditor(session, { saveState: "error" });
-          return fail("Your changes weren't saved", err);
+          return fail(about("Your changes weren't saved", id), err);
         }
       };
 
@@ -1207,7 +1232,7 @@ export const useDmpStore = create<DmpDraftState>()(
           await get()
             .refreshDmp(id)
             .catch(() => undefined);
-          return fail(label, err);
+          return fail(about(label, id), err);
         }
       };
 
@@ -1832,6 +1857,10 @@ export const useDmpStore = create<DmpDraftState>()(
 
         startManual: async (projectId) => {
           const signedIn = currentSession();
+          // Which plan was on screen: if the person opens another while
+          // this one is made, the new plan is listed, not opened over it.
+          const startedUnder = openGeneration;
+          const from = get().openDmpId;
           try {
             let plan = await dmpsApi.create(projectId);
             // Written in Thai unless the researcher changes it. Saved before
@@ -1855,6 +1884,10 @@ export const useDmpStore = create<DmpDraftState>()(
             }
             // Made for someone who has signed out since: not opened here.
             if (!isCurrentSession(signedIn)) return undefined;
+            if (startedUnder !== openGeneration || get().openDmpId !== from) {
+              putRecord(toRecord(plan));
+              return plan.dmp_id;
+            }
             get().openDmp(plan.dmp_id);
             load(plan);
             return plan.dmp_id;
@@ -1899,15 +1932,17 @@ export const useDmpStore = create<DmpDraftState>()(
             // The suggestion is on the plan's thread; it shows under the field.
             await useAiThread.getState().reload(id);
             useToastStore.getState().toast({
-              title: `${label}: suggestion ready`,
+              title: about(`${label}: suggestion ready`, id),
               description:
                 "Review it under the field. Nothing changes until you accept it.",
             });
           } catch (err) {
+            // Once another plan is open, Try again would do nothing there.
             reportAiError(err, {
-              what: `regenerate ${label}`,
-              retry: () =>
-                void get().regenerateField(id, target, label, direction),
+              what: about(`regenerate ${label}`, id),
+              retry: owns(id)
+                ? () => void get().regenerateField(id, target, label, direction)
+                : undefined,
             });
           } finally {
             // Only this plan's flag for this field goes.

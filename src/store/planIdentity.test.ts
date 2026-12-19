@@ -21,6 +21,7 @@ import { useChatStore } from "@/store/chatStore";
 import type { ChatProposal } from "@/store/chatTools";
 import { useDccStore } from "@/store/dccStore";
 import { isRegenerating, useDmpStore } from "@/store/dmpStore";
+import { useToastStore } from "@/store/toastStore";
 
 /**
  * F5 Layer 2, step 0: what an action started for one plan may do once the
@@ -1231,5 +1232,194 @@ describe("AI redraft keeps to its own plan's draft (audit F-1)", () => {
     expect(saves.sent).toHaveLength(1);
     expect(store().openDmpId).toBeNull();
     expect(store().draft).toEqual({});
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Audit fixes F-3, F-4, F-5 (Phase 3): what finishes after the person moved on.
+// ---------------------------------------------------------------------------
+
+describe("work finishing after the person moved to another plan (audit F-3/F-4/F-5)", () => {
+  type Saved = { draft_revision: number; draft: Record<string, unknown> };
+  const toasts = () => vi.spyOn(useToastStore.getState(), "toast");
+  const titles = (spy: ReturnType<typeof toasts>) => spy.mock.calls.map(([t]) => t.title);
+
+  describe("F-3 starting a plan by hand", () => {
+    it("control: nobody moved — the new plan opens", async () => {
+      server["dmp-3"] = serverPlan({ dmp_id: "dmp-3", title: "New", draft: { title: "New", language: "th" }, draft_revision: 1 });
+      vi.spyOn(dmpsApi, "create").mockResolvedValueOnce(server["dmp-3"]);
+      expect(await store().startManual("p1")).toBe("dmp-3");
+      expect(openId()).toBe("dmp-3");
+    });
+
+    it("the person opened B while it was being made: B stays open, the new plan is listed", async () => {
+      const created = deferred<ServerDmp>();
+      vi.spyOn(dmpsApi, "create").mockReturnValueOnce(created.promise);
+      const starting = store().startManual("p1");
+      await open("dmp-2");
+      store().setField("dmp-2", "description", "Typed in B");
+      server["dmp-3"] = serverPlan({ dmp_id: "dmp-3", title: "New", draft: { title: "New", language: "th" }, draft_revision: 1 });
+      created.resolve(server["dmp-3"]);
+
+      expect(await starting).toBe("dmp-3");
+      expect(openId()).toBe("dmp-2");
+      expect(store().draft).toMatchObject({ title: "Plan B", description: "Typed in B" });
+      expect(store().dmps.some((d) => d.dmp_id === "dmp-3")).toBe(true);
+    });
+
+    it("…or when the person closed A meanwhile: nothing is opened, the new plan is listed", async () => {
+      await open("dmp-1");
+      const created = deferred<ServerDmp>();
+      vi.spyOn(dmpsApi, "create").mockReturnValueOnce(created.promise);
+      const starting = store().startManual("p1");
+      expect(store().releasePlan("dmp-1")).toBe(true); // e.g. the editor was left
+      server["dmp-3"] = serverPlan({ dmp_id: "dmp-3", title: "New", draft: { title: "New", language: "th" }, draft_revision: 1 });
+      created.resolve(server["dmp-3"]);
+
+      expect(await starting).toBe("dmp-3");
+      expect(openId()).toBeNull();
+      expect(store().dmps.some((d) => d.dmp_id === "dmp-3")).toBe(true);
+    });
+
+    it("…and after A → B → A too: A stays open, as the person left it", async () => {
+      await open("dmp-1");
+      const created = deferred<ServerDmp>();
+      vi.spyOn(dmpsApi, "create").mockReturnValueOnce(created.promise);
+      const starting = store().startManual("p1");
+      await open("dmp-2");
+      await open("dmp-1");
+      server["dmp-3"] = serverPlan({ dmp_id: "dmp-3", title: "New", draft: { title: "New", language: "th" }, draft_revision: 1 });
+      created.resolve(server["dmp-3"]);
+
+      expect(await starting).toBe("dmp-3");
+      expect(openId()).toBe("dmp-1");
+      expect(store().draft.title).toBe("Plan A");
+    });
+  });
+
+  describe("F-4 notices name the plan when it isn't the one open", () => {
+    it("archived elsewhere: 'This plan…' while it's open (control); by name once B is open", async () => {
+      await open("dmp-1");
+      const spy = toasts();
+      // As the server has it once archived elsewhere.
+      const archived = (id: string) => {
+        server[id] = { ...server[id], archived_at: "2026-12-19T00:00:00Z" } as ServerDmp;
+        return new ApiError({ status: 409, code: "plan_archived", message: "archived" });
+      };
+      vi.spyOn(dmpsApi, "saveDraft").mockImplementationOnce(async () => {
+        throw archived("dmp-1");
+      });
+      store().setField("dmp-1", "description", "Typed in A");
+      await store().flushDraft("dmp-1");
+      expect(titles(spy)).toEqual(["This plan was archived"]);
+
+      spy.mockClear();
+      await open("dmp-2");
+      const save = deferred<Saved>();
+      vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+      store().setField("dmp-2", "description", "Typed in B");
+      await open("dmp-1"); // leaving B saves it, with B parked
+      save.reject(archived("dmp-2"));
+      // (A, archived with its edits still on it, may report its own save too.)
+      await vi.waitFor(() => expect(titles(spy)).toContain("\u201cPlan B\u201d was archived"));
+      expect(titles(spy)).not.toContain("This plan was archived");
+    });
+
+    it("a parked plan's failed save is named; the open plan's isn't (control)", async () => {
+      await open("dmp-1");
+      const spy = toasts();
+      vi.spyOn(dmpsApi, "saveDraft").mockRejectedValueOnce(new Error("offline"));
+      store().setField("dmp-1", "description", "Typed in A");
+      await store().flushDraft("dmp-1");
+      expect(titles(spy)).toEqual(["Your changes weren't saved"]);
+
+      spy.mockClear();
+      const save = deferred<Saved>();
+      vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+      store().setField("dmp-1", "description", "Typed in A again");
+      store().setField("dmp-1", "title", "Plan A, renamed"); // not saved yet
+      await open("dmp-2"); // leaving A saves it
+      save.reject(new Error("offline"));
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      expect(titles(spy)).toEqual(["Your changes weren't saved \u2014 Plan A, renamed"]);
+    });
+
+    it("A's submit failing after the person opened B is named", async () => {
+      await open("dmp-1");
+      store().setField("dmp-1", "description", "Typed in A");
+      const save = deferred<Saved>();
+      vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+      const submit = deferred<ServerDmp>();
+      vi.spyOn(dmpsApi, "submit").mockReturnValueOnce(submit.promise);
+      const spy = toasts();
+      const submitting = store().submitForApproval("dmp-1");
+      await vi.waitFor(() => expect(dmpsApi.saveDraft).toHaveBeenCalled());
+      await open("dmp-2");
+      save.resolve({ draft_revision: 4, draft: {} });
+      await vi.waitFor(() => expect(dmpsApi.submit).toHaveBeenCalled());
+      submit.reject(new Error("refused"));
+      expect(await submitting).toBe(false);
+      expect(titles(spy)).toEqual(["The plan wasn't submitted \u2014 Plan A"]);
+    });
+
+    it("A's reworded field: named once B is open, and no Try again that would do nothing", async () => {
+      await open("dmp-1");
+      vi.spyOn(useAiThread.getState(), "reload").mockResolvedValue(undefined);
+      const spy = toasts();
+      const run = vi.spyOn(aiStream, "runAiAction");
+
+      // Control: still on A.
+      run.mockRejectedValueOnce(new Error("offline"));
+      await store().regenerateField("dmp-1", "description", "Description", { kind: "formal" });
+      expect(spy.mock.calls.at(-1)![0]).toMatchObject({ title: "Couldn't regenerate Description" });
+      expect(spy.mock.calls.at(-1)![0].action).toBeDefined();
+
+      const done = deferred<Awaited<ReturnType<typeof aiStream.runAiAction>>>();
+      run.mockReturnValueOnce(done.promise);
+      const ok = store().regenerateField("dmp-1", "description", "Description", { kind: "formal" });
+      await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+      await open("dmp-2");
+      done.resolve({} as never);
+      await ok;
+      expect(spy.mock.calls.at(-1)![0].title).toBe("Description: suggestion ready \u2014 Plan A");
+
+      await open("dmp-1");
+      const failed = deferred<Awaited<ReturnType<typeof aiStream.runAiAction>>>();
+      run.mockReturnValueOnce(failed.promise);
+      const bad = store().regenerateField("dmp-1", "description", "Description", { kind: "formal" });
+      await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(3));
+      await open("dmp-2");
+      failed.reject(new Error("offline"));
+      await bad;
+      const last = spy.mock.calls.at(-1)![0];
+      expect(last.title).toBe("Couldn't regenerate Description \u2014 Plan A");
+      expect(last.action).toBeUndefined();
+    });
+  });
+
+  describe("F-5 what a checklist answer reports", () => {
+    it("saved for A while the checklist moved to B: A has it, B's answers untouched, no error shown", async () => {
+      useAuthStore.setState({ userId: "user-1" });
+      server["dmp-1"] = planA({ ethical_issues_exist: false });
+      useDccStore.setState({ dmpId: "dmp-1", mode: "local", answers: {}, suggestions: {}, status: "ready" });
+      await open("dmp-1");
+      const saved = deferred<unknown>();
+      const { dccApi } = await import("@/api/dccApi");
+      vi.mocked(dccApi.save).mockReturnValueOnce(saved.promise as never);
+      vi.mocked(dccApi.load).mockResolvedValueOnce({ mode: "local", answers: [], suggestions: [] } as never);
+
+      const choosing = useDccStore.getState().choose("4.1", ["a"], { confirm: async () => true });
+      await vi.waitFor(() => expect(dccApi.save).toHaveBeenCalled());
+      await open("dmp-2");
+      await useDccStore.getState().load("dmp-2");
+      saved.resolve({ item_id: "4.1", status: "answered", option_ids: ["a"] });
+
+      // "cancelled" by contract (dccStore.test pins it), kept as accepted
+      // behaviour (audit F-5); the card shows an error only for "error".
+      expect(await choosing).not.toBe("error");
+      expect(vi.mocked(dccApi.save).mock.calls.at(-1)![0]).toBe("dmp-1");
+      expect(useDccStore.getState().dmpId).toBe("dmp-2");
+      expect(useDccStore.getState().answers).toEqual({});
+    });
   });
 });

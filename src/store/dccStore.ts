@@ -35,6 +35,12 @@ interface DccState {
   suggestions: Record<string, DccSuggestion>;
   status: "idle" | "loading" | "ready" | "error";
   load: (dmpId: string) => Promise<void>;
+  /**
+   * "cancelled" also covers an answer that was saved after the checklist
+   * moved to another plan: it's kept for its own plan, just not shown on
+   * this one. Accepted behaviour (audit F-5): callers show an error only for
+   * "error", so the two read the same to the person.
+   */
   choose: (
     itemId: string,
     optionIds: string[],
