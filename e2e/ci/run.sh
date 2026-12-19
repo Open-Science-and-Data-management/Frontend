@@ -18,7 +18,7 @@ cleanup() {
     $compose logs --no-color --tail 60 backend || true
   fi
   $compose --profile test down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -rf "$work"
+  rm -rf "$work" "$repo/backend/.e2e-seed.mjs"
   exit "$status"
 }
 trap cleanup EXIT INT TERM
@@ -28,5 +28,4 @@ $compose up -d --wait db backend web
 # from inside backend/ (the repo is mounted there).
 cp "$here/seed.mjs" "$repo/backend/.e2e-seed.mjs"
 $compose exec -T backend node .e2e-seed.mjs
-rm -f "$repo/backend/.e2e-seed.mjs"
 $compose --profile test run --rm playwright npx playwright test "$@"

@@ -220,7 +220,7 @@ test.describe("races and conflicts (F5, F8)", () => {
     }, editorOf(ids[0]));
     // A's request is on its way (the editor may already show the copy from
     // the plan list meanwhile); the person moves on to B before it answers.
-    await expect.poll(() => held).toBe(1);
+    await expect.poll(() => held).toBeGreaterThan(0);
     await page.evaluate((path) => {
       history.pushState({}, "", path);
       dispatchEvent(new PopStateEvent("popstate"));

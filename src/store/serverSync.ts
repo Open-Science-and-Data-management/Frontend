@@ -6,6 +6,7 @@ import { useTaskStore } from "@/store/taskStore";
 import { useAuthStore } from "@/store/authStore";
 import { isResearcher, isReviewer } from "@/config/roles";
 import type { User } from "@/types/user";
+import { ApiError } from "@/api/http";
 
 /**
  * Fills the browser's caches from the backend. Pages read the stores; this
@@ -180,12 +181,25 @@ const loadAll = async (): Promise<void> => {
     })),
   }));
 
-  // A plan left open in the editor before a reload comes back.
-  const open = useDmpStore.getState().currentDmpId;
-  if (open && isResearcher(user.role)) {
+  // The plan last open in this browser comes back up to date, for Home's
+  // "continue". A plan screen opens its own plan from the URL (F5): when one
+  // is doing so, leave it be. Only a plan that's gone (404) is let go, and
+  // only if it's still the one open: a network blip or a slow answer must
+  // not close the plan a tab is working on.
+  const { currentDmpId: open, opening } = useDmpStore.getState();
+  if (open && !opening && isResearcher(user.role)) {
     await useDmpStore
       .getState()
       .refreshDmp(open)
-      .catch(() => useDmpStore.setState({ currentDmpId: null }));
+      .catch((err) => {
+        const state = useDmpStore.getState();
+        if (
+          err instanceof ApiError &&
+          err.status === 404 &&
+          state.currentDmpId === open &&
+          !state.opening
+        )
+          useDmpStore.setState({ currentDmpId: null });
+      });
   }
 };

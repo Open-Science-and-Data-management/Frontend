@@ -3,7 +3,24 @@
 These drive the real app against a real backend. Nothing is mocked, and by
 default they make no AI calls, so they cost no tokens.
 
-## Running
+## Running everything in Docker (what CI does)
+
+```sh
+frontend/e2e/ci/run.sh                 # the whole suite
+frontend/e2e/ci/run.sh plan-identity   # one spec; other arguments go to playwright
+```
+
+It needs Docker and `node_modules` in `frontend/` and `backend/`. It starts
+its own stack (`e2e/ci/compose.yml`, project `thai-dmp-e2e`): a throwaway
+Postgres in tmpfs, the backend from source with `ai.mock` and `rdm.mock` on,
+the app on Vite, and the Playwright image. It makes its two accounts
+(`e2e/ci/seed.mjs`), runs the tests, prints the backend log if they fail,
+and removes the stack either way. It never touches the deployed stack in the
+repo root's `docker-compose.yml`, its database or its passwords.
+
+`.github/workflows/e2e.yml` runs the same script on every pull request.
+
+## Running against a backend you started yourself
 
 1. Start the backend, then `npm run dev` (Vite proxies `/api` to `BACKEND_URL`).
 2. Give the tests two accounts on that backend, a researcher and a committee
@@ -42,11 +59,20 @@ Each run creates a project and two plans with unique names, submits both, and
 has the committee approve one and send the other back. Use a development
 database.
 
+## What `plan-identity.spec.ts` covers
+
+Which plan a tab is on (audit F5), with autosave and its merge underneath:
+two tabs on two plans, a reload, a link opened in a new browser, Back after
+archiving, an old `/dmp/create` URL, an unknown plan id, a slow answer for a
+plan already left, and two tabs editing one plan (different fields, and the
+same field). One test is marked `fixme` until the backend refuses saves to an
+archived plan (409 `plan_archived`).
+
 ## Known backend limits the tests work around
 
-- The backend revokes a session on its second token refresh, so the tests
-  move around with client-side navigation and keep full page reloads to the
-  one test that checks session restore.
+- Full page loads used to cost a session (a second token refresh revoked it).
+  Since the refresh-rotation fix (audit F3) the plan-identity tests reload
+  and open links freely; the older specs still move around client-side.
 - A plan sent back on its first submission can't be submitted again. The
   "sent back" test checks that the app says so; update it when the backend
   allows resubmitting.
