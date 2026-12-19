@@ -19,7 +19,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useChatStore } from "@/store/chatStore";
 import type { ChatProposal } from "@/store/chatTools";
 import { useDccStore } from "@/store/dccStore";
-import { useDmpStore } from "@/store/dmpStore";
+import { isRegenerating, useDmpStore } from "@/store/dmpStore";
 
 /**
  * F5 Layer 2, step 0: what an action started for one plan may do once the
@@ -33,6 +33,8 @@ import { useDmpStore } from "@/store/dmpStore";
  */
 
 const openId = () => useDmpStore.getState().openDmpId;
+const busy = (dmpId: string, flag: string) =>
+  isRegenerating(useDmpStore.getState().regenerating, dmpId, flag);
 const store = () => useDmpStore.getState();
 
 const deferred = <T,>() => {
@@ -80,7 +82,7 @@ const open = async (id: string) => {
 
 beforeEach(() => {
   localStorage.clear();
-  useDmpStore.setState({ openDmpId: null, dmps: [], conflict: null, restoredFrom: null, coverage: null, regeneratingFields: {} });
+  useDmpStore.setState({ openDmpId: null, dmps: [], conflict: null, restoredFrom: null, coverage: null, regenerating: {} });
   server = { "dmp-1": planA(), "dmp-2": planB() };
   vi.spyOn(dmpsApi, "get").mockImplementation(async (id) => server[id]);
   vi.spyOn(dmpsApi, "list").mockResolvedValue([]);
@@ -178,9 +180,10 @@ describe("plan actions keep to the plan they started for (F5 layer 2)", () => {
 
     const regenerating = store().regenerateField("dmp-1", "description", "Description", { kind: "formal" });
     await vi.waitFor(() => expect(aiStream.runAiAction).toHaveBeenCalled());
-    expect(store().regeneratingFields.description).toBe(true); // in A, it is
+    expect(busy("dmp-1", "description")).toBe(true); // in A, it is
     await open("dmp-2");
-    expect(store().regeneratingFields.description).toBeFalsy();
+    expect(busy("dmp-2", "description")).toBe(false);
+    expect(busy("dmp-1", "description")).toBe(true); // still A's
 
     run.resolve({} as Awaited<ReturnType<typeof aiStream.runAiAction>>);
     await regenerating;
@@ -296,6 +299,7 @@ describe("plan changes name their plan (F5 layer 2, step 2)", () => {
     const save = vi.spyOn(dmpsApi, "saveDraft");
     const before = store().draft;
     const a = "dmp-1";
+    vi.useFakeTimers();
     store().setField(a, "title", "Written to the wrong plan");
     store().addContributor(a);
     store().addContributorFromProfile(a);
@@ -313,7 +317,12 @@ describe("plan changes name their plan (F5 layer 2, step 2)", () => {
 
     expect(store().draft).toBe(before);
     expect(store().saveState).toBe("saved");
-    await new Promise((r) => setTimeout(r, 900)); // past the autosave delay
+    // No autosave was scheduled for either plan: run every pending timer.
+    try {
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(save).not.toHaveBeenCalled();
     await open("dmp-1");
     expect(store().draft).toEqual({ title: "Plan A", description: "About A" });
@@ -358,7 +367,7 @@ describe("plan changes name their plan (F5 layer 2, step 2)", () => {
     await store().regenerateField(a, "description", "Description", { kind: "formal" });
     for (const call of calls) expect(call).not.toHaveBeenCalled();
     expect(openId()).toBe("dmp-2");
-    expect(store().regeneratingFields).toEqual({});
+    expect(store().regenerating).toEqual({});
   });
 
   it("marking tasks generated names the plan, open or not", async () => {
@@ -367,5 +376,188 @@ describe("plan changes name their plan (F5 layer 2, step 2)", () => {
     expect(store().dmps.find((d) => d.dmp_id === "dmp-1")?.tasks_generated).toBe(true);
     // B's own flag isn't touched.
     expect(store().tasksGenerated).toBe(false);
+  });
+});
+
+describe("async work after the person moves on (F5 layer 2, step 3)", () => {
+  type Saved = { draft_revision: number; draft: Record<string, unknown> };
+  type Stream = Awaited<ReturnType<typeof aiStream.analyzeProposalStream>>;
+  type AiRun = Awaited<ReturnType<typeof aiStream.runAiAction>>;
+  const streamResult = (dmpId: string): Stream => ({
+    text: "",
+    proposals: [],
+    dmpId,
+    usage: { input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 },
+  });
+
+  it("act(): A → B → A during the save still finalizes A at A's revision", async () => {
+    await open("dmp-1");
+    const save = deferred<Saved>();
+    vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+    const finalize = vi.spyOn(dmpsApi, "finalize").mockResolvedValue(server["dmp-1"]);
+    store().setField("dmp-1", "description", "Edited in A");
+
+    const finalizing = store().finalize("dmp-1");
+    await vi.waitFor(() => expect(dmpsApi.saveDraft).toHaveBeenCalled());
+    await open("dmp-2");
+    await open("dmp-1");
+    save.resolve({ draft_revision: 4, draft: {} });
+    expect(await finalizing).toBe(true);
+    expect(finalize).toHaveBeenCalledWith("dmp-1", 4);
+  });
+
+  it("act(): A's save failing after a switch sends nothing", async () => {
+    await open("dmp-1");
+    const save = deferred<Saved>();
+    vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+    const submit = vi.spyOn(dmpsApi, "submit");
+    store().setField("dmp-1", "description", "Edited in A");
+
+    const submitting = store().submitForApproval("dmp-1");
+    await vi.waitFor(() => expect(dmpsApi.saveDraft).toHaveBeenCalled());
+    await open("dmp-2");
+    save.reject(new Error("offline"));
+    expect(await submitting).toBe(false);
+    expect(submit).not.toHaveBeenCalled();
+    expect(openId()).toBe("dmp-2");
+  });
+
+  it("closeDraft(): A → B → A during the archive closes A as before", async () => {
+    await open("dmp-1");
+    const archive = deferred<ServerDmp>();
+    vi.spyOn(dmpsApi, "archive").mockReturnValueOnce(archive.promise);
+    const closing = store().closeDraft("dmp-1");
+    await vi.waitFor(() => expect(dmpsApi.archive).toHaveBeenCalledWith("dmp-1"));
+    await open("dmp-2");
+    await open("dmp-1");
+    archive.resolve(serverPlan({ archived_at: "2026-12-19T00:00:00.000Z" }));
+    expect(await closing).toBe("archived");
+    expect(openId()).toBeNull();
+    expect(store().lastActiveDmpId).toBeNull();
+    expect(store().draft).toEqual({});
+  });
+
+  it("closeDraft(): a plan closed after B opened isn't the one to continue, B is", async () => {
+    await open("dmp-1");
+    const archive = deferred<ServerDmp>();
+    vi.spyOn(dmpsApi, "archive").mockReturnValueOnce(archive.promise);
+    const closing = store().closeDraft("dmp-1");
+    await vi.waitFor(() => expect(dmpsApi.archive).toHaveBeenCalled());
+    await open("dmp-2");
+    archive.resolve(serverPlan({ archived_at: "2026-12-19T00:00:00.000Z" }));
+    await closing;
+    expect(store().lastActiveDmpId).toBe("dmp-2");
+    expect(store().draft.title).toBe("Plan B");
+    // A's session is over: reopening it starts afresh from the server.
+    expect(store().dmps.find((d) => d.dmp_id === "dmp-1")?.archived_at).toBeInstanceOf(Date);
+  });
+
+  it("restoreVersion(): A → B → A shows A's restore on A", async () => {
+    await open("dmp-1");
+    const restore = deferred<ServerDmp>();
+    vi.spyOn(dmpsApi, "restore").mockReturnValueOnce(restore.promise);
+    const restoring = store().restoreVersion("dmp-1", 1);
+    await vi.waitFor(() => expect(dmpsApi.restore).toHaveBeenCalledWith("dmp-1", 1, 3));
+    await open("dmp-2");
+    await open("dmp-1");
+    restore.resolve(server["dmp-1"]);
+    expect(await restoring).toBe(true);
+    expect(openId()).toBe("dmp-1");
+    expect(store().restoredFrom).toBe(1);
+  });
+
+  it("analyzeProposal(): A's redraft finishing after A → B → A doesn't reopen anything, and its coverage shows on A", async () => {
+    await open("dmp-1");
+    const run = deferred<Stream>();
+    vi.spyOn(aiStream, "analyzeProposalStream").mockReturnValueOnce(run.promise);
+    const openSpy = vi.spyOn(store(), "openDmp");
+
+    const redraft = store().analyzeProposal({ projectId: "p1", fileId: "f1", replace: "dmp-1" });
+    await vi.waitFor(() => expect(aiStream.analyzeProposalStream).toHaveBeenCalled());
+    await open("dmp-2");
+    await open("dmp-1");
+    openSpy.mockClear();
+    run.resolve(streamResult("dmp-1"));
+    const result = await redraft;
+
+    expect(result.opened).toBe(false);
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(openId()).toBe("dmp-1");
+    expect(store().coverage).toBe("ok");
+  });
+
+  it("analyzeProposal(): a new plan made while the person went A → B → A isn't opened over A", async () => {
+    await open("dmp-1");
+    server["dmp-3"] = serverPlan({ dmp_id: "dmp-3", draft: { title: "New from AI" } });
+    const run = deferred<Stream>();
+    vi.spyOn(aiStream, "analyzeProposalStream").mockReturnValueOnce(run.promise);
+
+    const analyzing = store().analyzeProposal({ projectId: "p1", fileId: "f1" });
+    await vi.waitFor(() => expect(aiStream.analyzeProposalStream).toHaveBeenCalled());
+    await open("dmp-2");
+    await open("dmp-1");
+    run.resolve(streamResult("dmp-3"));
+    const result = await analyzing;
+
+    expect(result).toMatchObject({ dmpId: "dmp-3", opened: false });
+    expect(openId()).toBe("dmp-1");
+    expect(store().draft.title).toBe("Plan A");
+    expect(store().coverage).toBeNull();
+  });
+
+  it("analyzeProposal(): with no switch, the new plan opens and shows its coverage (control)", async () => {
+    await open("dmp-1");
+    server["dmp-3"] = serverPlan({ dmp_id: "dmp-3", draft: { title: "New from AI" } });
+    vi.spyOn(aiStream, "analyzeProposalStream").mockResolvedValueOnce(streamResult("dmp-3"));
+    const result = await store().analyzeProposal({ projectId: "p1", fileId: "f1" });
+    expect(result.opened).toBe(true);
+    expect(openId()).toBe("dmp-3");
+    expect(store().coverage).toBe("ok");
+  });
+
+  it("regenerateField(): the same field in A and B each keep their own spinner", async () => {
+    vi.spyOn(useAiThread.getState(), "reload").mockResolvedValue(undefined);
+    const runs = { a: deferred<AiRun>(), b: deferred<AiRun>() };
+    vi.spyOn(aiStream, "runAiAction")
+      .mockReturnValueOnce(runs.a.promise)
+      .mockReturnValueOnce(runs.b.promise);
+    server["dmp-2"] = planB({ description: "About B" });
+
+    await open("dmp-1");
+    const inA = store().regenerateField("dmp-1", "description", "Description", { kind: "formal" });
+    await vi.waitFor(() => expect(aiStream.runAiAction).toHaveBeenCalledTimes(1));
+    await open("dmp-2");
+    expect(busy("dmp-2", "description")).toBe(false);
+    const inB = store().regenerateField("dmp-2", "description", "Description", { kind: "formal" });
+    await vi.waitFor(() => expect(aiStream.runAiAction).toHaveBeenCalledTimes(2));
+    expect(aiStream.runAiAction).toHaveBeenNthCalledWith(1, "dmp-1", "regenerate-field", expect.anything());
+    expect(aiStream.runAiAction).toHaveBeenNthCalledWith(2, "dmp-2", "regenerate-field", expect.anything());
+    expect(busy("dmp-1", "description")).toBe(true);
+    expect(busy("dmp-2", "description")).toBe(true);
+
+    // A finishes first: its cleanup leaves B's spinner alone.
+    runs.a.resolve({} as AiRun);
+    await inA;
+    expect(busy("dmp-1", "description")).toBe(false);
+    expect(busy("dmp-2", "description")).toBe(true);
+
+    runs.b.resolve({} as AiRun);
+    await inB;
+    expect(store().regenerating).toEqual({});
+  });
+
+  it("regenerateField(): going back to A during its run shows A's spinner again", async () => {
+    vi.spyOn(useAiThread.getState(), "reload").mockResolvedValue(undefined);
+    const run = deferred<AiRun>();
+    vi.spyOn(aiStream, "runAiAction").mockReturnValueOnce(run.promise);
+    await open("dmp-1");
+    const regenerating = store().regenerateField("dmp-1", "title", "Title", { kind: "formal" });
+    await vi.waitFor(() => expect(aiStream.runAiAction).toHaveBeenCalled());
+    await open("dmp-2");
+    await open("dmp-1");
+    expect(busy("dmp-1", "title")).toBe(true);
+    run.reject(new Error("failed"));
+    await regenerating;
+    expect(busy("dmp-1", "title")).toBe(false);
   });
 });

@@ -8,7 +8,7 @@ import { FormField } from "@/components/ui/form-field";
 import { InlineSuggestion } from "@/components/dmp/InlineSuggestion";
 import { dmpFieldPolicy } from "@/config/field-policy";
 import { IdentifierType, LANGUAGE_CODES } from "@/schemas/shared";
-import { useDmpStore } from "@/store/dmpStore";
+import { isRegenerating, useDmpStore } from "@/store/dmpStore";
 import type { RegenerateDirection } from "@/api/aiApi";
 import { useRoutePlanId } from "@/routes/planRoutes";
 
@@ -29,7 +29,7 @@ const LANGUAGE_CHOICES = LANGUAGE_CODES.flatMap((code) => {
 }).sort((a, b) => a.label.localeCompare(b.label));
 
 export const GeneralSection: React.FC = () => {
-  const { draft, regeneratingFields, setField, regenerateField } =
+  const { draft, regenerating, setField, regenerateField } =
     useDmpStore();
   const dmpId = useRoutePlanId();
   // Only what the analysis reported. Absent, the fields make no claim about
@@ -50,7 +50,7 @@ export const GeneralSection: React.FC = () => {
         required
         provenance={provenance?.title}
         onRegenerate={runRegenerate("title", tr("field.title"))}
-        isRegenerating={regeneratingFields.title}
+        isRegenerating={isRegenerating(regenerating, dmpId, "title")}
         suggestion={
           <InlineSuggestion
             match={{ path: "title" }}
@@ -73,7 +73,7 @@ export const GeneralSection: React.FC = () => {
         required
         provenance={provenance?.description}
         onRegenerate={runRegenerate("description", tr("field.description"))}
-        isRegenerating={regeneratingFields.description}
+        isRegenerating={isRegenerating(regenerating, dmpId, "description")}
         suggestion={
           <InlineSuggestion
             match={{ path: "description" }}

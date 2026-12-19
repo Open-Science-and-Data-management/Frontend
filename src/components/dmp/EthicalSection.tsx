@@ -6,7 +6,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { FormField } from "@/components/ui/form-field";
 import { InlineSuggestion } from "@/components/dmp/InlineSuggestion";
 import { dmpFieldPolicy } from "@/config/field-policy";
-import { useDmpStore } from "@/store/dmpStore";
+import { isRegenerating, useDmpStore } from "@/store/dmpStore";
 import { dmpDraftSchema } from "@/schemas/dmp";
 import { useRoutePlanId } from "@/routes/planRoutes";
 
@@ -15,7 +15,7 @@ const isValidReportUrl = (value: string | undefined) =>
   !value || dmpDraftSchema.shape.ethical_issues_report.safeParse(value).success;
 
 export const EthicalSection: React.FC = () => {
-  const { draft, setField, regenerateField, regeneratingFields } =
+  const { draft, setField, regenerateField, regenerating } =
     useDmpStore();
   const dmpId = useRoutePlanId();
 
@@ -56,7 +56,11 @@ export const EthicalSection: React.FC = () => {
                 direction,
               )
             }
-            isRegenerating={regeneratingFields.ethical_issues_description}
+            isRegenerating={isRegenerating(
+              regenerating,
+              dmpId,
+              "ethical_issues_description",
+            )}
             suggestion={
               <InlineSuggestion
                 match={{ path: "ethical_issues_description" }}

@@ -333,7 +333,14 @@ export type RegenerateTarget =
   | keyof DmpDraft
   | { datasetId: string; field: keyof Dataset | "preservation.statement" };
 
-/** The key `regeneratingFields` uses, so a field can show it's busy. */
+/** The key a field's regeneration goes by, so it can show it's busy. */
+/** Whether the AI is rewriting `flag` of `dmpId` right now. */
+export const isRegenerating = (
+  regenerating: DmpDraftState["regenerating"],
+  dmpId: string | null,
+  flag: string,
+) => (dmpId ? regenerating[dmpId]?.[flag] === true : false);
+
 export const regenerateFlag = (target: RegenerateTarget) =>
   typeof target === "string"
     ? target
@@ -385,7 +392,11 @@ const fail = (title: string, err: unknown) => {
 
 interface DmpDraftState {
   draft: DmpDraft;
-  regeneratingFields: Record<string, boolean>;
+  /**
+   * Fields being rewritten by the AI, by plan, then by `regenerateFlag`:
+   * a run for one plan never shows on another (F5 layer 2).
+   */
+  regenerating: Record<string, Record<string, true>>;
   coverage: Coverage | null;
   provenance: ProvenanceMap | null;
   status: DmpStatus;
@@ -1176,9 +1187,15 @@ export const useDmpStore = create<DmpDraftState>()(
       ) => {
         if (!owns(dmpId)) return false;
         const id = dmpId;
+        const session = sessionOf(id);
         if (!(await get().flushDraft(id))) return false;
+        // The revision of this plan as its last save left it, wherever its
+        // editor state is now (open, or parked if another plan was opened
+        // meanwhile). Never the open editor's: that may be another plan's.
+        const revision = editorOf(session)?.revision;
+        if (revision === undefined) return false;
         try {
-          await run(id, get().draftRevision);
+          await run(id, revision);
           await get().refreshDmp(id);
           return true;
         } catch (err) {
@@ -1191,7 +1208,7 @@ export const useDmpStore = create<DmpDraftState>()(
 
       return {
         draft: emptyDraft,
-        regeneratingFields: {},
+        regenerating: {},
         coverage: null,
         provenance: null,
         status: "draft",
@@ -1468,11 +1485,13 @@ export const useDmpStore = create<DmpDraftState>()(
           const ok = await act(dmpId, "That version wasn't restored", (id, rev) =>
             dmpsApi.restore(id, number, rev),
           );
-          if (ok)
-            set({
-              restoredFrom:
-                number === get().activeVersion()?.number ? null : number,
-            });
+          // Shown with the plan it was for: if another plan is open now, it
+          // isn't told (and A's notice is reset when A opens again anyway).
+          if (ok && get().openDmpId === dmpId) {
+            const active = get().dmps.find((d) => d.dmp_id === dmpId)
+              ?.active_version;
+            set({ restoredFrom: number === active ? null : number });
+          }
           return ok;
         },
 
@@ -1733,6 +1752,9 @@ export const useDmpStore = create<DmpDraftState>()(
           signal,
         }) => {
           const from = get().openDmpId;
+          // Which open this run started under: any plan opened since (even
+          // the same one again, A → B → A) means the person moved on.
+          const startedUnder = openGeneration;
           // Redrafting the open plan replaces its draft on the server: save
           // what's typed first, and remember where the run started, so
           // anything typed while it runs goes on top of the AI's draft
@@ -1758,15 +1780,18 @@ export const useDmpStore = create<DmpDraftState>()(
             );
             const dmpId = result.dmpId ?? replace;
             if (!dmpId) throw new Error("The analysis didn't produce a plan.");
-            // Still where they started? Then take them to the new plan.
-            const opened = get().openDmpId === from;
+            // Still where they started (nothing opened since)? Then take
+            // them to the plan.
+            const opened =
+              startedUnder === openGeneration && get().openDmpId === from;
             if (opened) get().openDmp(dmpId);
             const record = await get().refreshDmp(dmpId);
             // The server doesn't report coverage; a draft that leaves much of
             // the submission checklist open counts as thin.
             const unmet = record?.readiness?.unmet_items.length ?? 0;
             const coverage: Coverage = unmet > 3 ? "low" : "ok";
-            set({ coverage });
+            // It describes this plan: shown only while it's the open one.
+            if (get().openDmpId === dmpId) set({ coverage });
             void get()
               .loadLibrary()
               .catch(() => undefined);
@@ -1826,7 +1851,10 @@ export const useDmpStore = create<DmpDraftState>()(
             return;
           const flag = regenerateFlag(target);
           set((s) => ({
-            regeneratingFields: { ...s.regeneratingFields, [flag]: true },
+            regenerating: {
+              ...s.regenerating,
+              [id]: { ...s.regenerating[id], [flag]: true },
+            },
           }));
           try {
             if (!(await get().flushDraft(id))) return;
@@ -1854,9 +1882,17 @@ export const useDmpStore = create<DmpDraftState>()(
                 void get().regenerateField(id, target, label, direction),
             });
           } finally {
-            set((s) => ({
-              regeneratingFields: { ...s.regeneratingFields, [flag]: false },
-            }));
+            // Only this plan's flag for this field goes.
+            set((s) => {
+              const { [flag]: _done, ...rest } = s.regenerating[id] ?? {};
+              const { [id]: _plan, ...others } = s.regenerating;
+              return {
+                regenerating:
+                  Object.keys(rest).length > 0
+                    ? { ...others, [id]: rest }
+                    : others,
+              };
+            });
             syncQuota();
           }
         },
@@ -1918,6 +1954,13 @@ export const useDmpStore = create<DmpDraftState>()(
           const record = get().dmps.find((d) => d.dmp_id === id);
           const clear = () => {
             endSession(id);
+            // Another plan opened while this one was being closed: its
+            // editor, draft and conflict are its own. Only "continue" can
+            // still point here.
+            if (get().openDmpId !== id) {
+              if (get().lastActiveDmpId === id) set({ lastActiveDmpId: null });
+              return;
+            }
             set((state) => ({
               ...(state.lastActiveDmpId === id ? { lastActiveDmpId: null } : {}),
               conflict: null,

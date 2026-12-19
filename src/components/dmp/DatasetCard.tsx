@@ -33,7 +33,7 @@ import {
   DataAccess,
   YesNoUnknown,
 } from "@/schemas/shared";
-import { regenerateFlag, useDmpStore } from "@/store/dmpStore";
+import { isRegenerating, regenerateFlag, useDmpStore } from "@/store/dmpStore";
 import type { RegenerateDirection } from "@/api/aiApi";
 import type { Dataset } from "@/types/dataset";
 import { cn } from "@/utils/cn";
@@ -84,7 +84,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
     changeDatasetDomain,
     removeDataset,
     regenerateField,
-    regeneratingFields,
+    regenerating,
   } = useDmpStore();
   const dmpId = useRoutePlanId();
   const confirm = useConfirm();
@@ -112,7 +112,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
       onRegenerate: (direction: RegenerateDirection) =>
         regenerateField(dmpId, { datasetId: id, field }, label, direction),
       isRegenerating:
-        regeneratingFields[regenerateFlag({ datasetId: id, field })],
+        isRegenerating(regenerating, dmpId, regenerateFlag({ datasetId: id, field })),
       hasText: Boolean(value?.trim()),
       suggestion: (
         <InlineSuggestion
