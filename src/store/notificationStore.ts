@@ -1,6 +1,10 @@
 import { create } from "zustand";
 import { notificationsApi } from "@/api/notificationsApi";
-import { onSessionChange } from "@/config/current-user";
+import {
+  currentSession,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
 import type { Notification } from "@/types/notification";
 
 /**
@@ -31,11 +35,15 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
   status: "idle",
 
   load: async () => {
+    const session = currentSession();
     if (get().status === "idle") set({ status: "loading" });
     try {
       const { notifications, unreadCount } = await notificationsApi.list();
+      // Asked for someone who has signed out since: not theirs to see.
+      if (!isCurrentSession(session)) return;
       set({ notifications, unread: unreadCount, status: "ready" });
     } catch (err) {
+      if (!isCurrentSession(session)) return;
       set({ status: "error" });
       throw err;
     }

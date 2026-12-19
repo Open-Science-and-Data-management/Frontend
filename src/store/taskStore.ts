@@ -2,7 +2,11 @@ import { create } from "zustand";
 import { tasksApi, type ServerReopenOffer, type TaskInput } from "@/api/tasksApi";
 import { ApiError } from "@/api/http";
 import { useToastStore } from "@/store/toastStore";
-import { onSessionChange } from "@/config/current-user";
+import {
+  currentSession,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
 import type { Task, TaskChecklistItem, TaskEvidence } from "@/types/task";
 
 /**
@@ -109,6 +113,7 @@ interface TaskState {
 }
 
 export const useTaskStore = create<TaskState>()((set, get) => {
+  /** Each answer is for the person who asked: see `isCurrentSession`. */
   const put = (task: Task) =>
     set((s) => ({
       tasks: s.tasks.some((t) => t.task_id === task.task_id)
@@ -124,11 +129,14 @@ export const useTaskStore = create<TaskState>()((set, get) => {
     optimistic?: (task: Task) => Task,
   ) => {
     const before = get().tasks.find((t) => t.task_id === taskId);
+    const session = currentSession();
     if (before && optimistic) put(optimistic(before));
     try {
-      put(await request());
+      const saved = await request();
+      if (isCurrentSession(session)) put(saved);
       return true;
     } catch (err) {
+      if (!isCurrentSession(session)) return false;
       if (before) put(before);
       fail(title, err);
       return false;
@@ -136,7 +144,9 @@ export const useTaskStore = create<TaskState>()((set, get) => {
   };
 
   const reloadPlan = async (dmpId: string) => {
+    const session = currentSession();
     const fresh = await tasksApi.list({ dmp_id: dmpId });
+    if (!isCurrentSession(session)) return;
     set((s) => ({
       tasks: [...s.tasks.filter((t) => t.dmp_id !== dmpId), ...fresh],
       loadedFor: { ...s.loadedFor, [dmpId]: true },
@@ -152,9 +162,10 @@ export const useTaskStore = create<TaskState>()((set, get) => {
     },
 
     addTask: async (task) => {
+      const session = currentSession();
       try {
         const created = await tasksApi.create(task);
-        put(created);
+        if (isCurrentSession(session)) put(created);
         return created;
       } catch (err) {
         fail("The task wasn't created", err);
@@ -259,8 +270,10 @@ export const useTaskStore = create<TaskState>()((set, get) => {
       ),
 
     completeTask: async (taskId) => {
+      const session = currentSession();
       try {
-        put(await tasksApi.complete(taskId));
+        const done = await tasksApi.complete(taskId);
+        if (isCurrentSession(session)) put(done);
         return true;
       } catch (err) {
         // Missing evidence is explained by the caller, with what's needed.
@@ -295,8 +308,10 @@ export const useTaskStore = create<TaskState>()((set, get) => {
     reopenOffers: [],
 
     loadReopenOffers: async (dmpId) => {
+      const session = currentSession();
       try {
         const offers = (await tasksApi.reopenOffers(dmpId)).map(toOffer);
+        if (!isCurrentSession(session)) return;
         set((s) => ({
           reopenOffers: [
             ...s.reopenOffers.filter((o) => o.dmp_id !== dmpId),

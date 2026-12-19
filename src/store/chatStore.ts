@@ -9,6 +9,11 @@ import { useDmpStore } from "@/store/dmpStore";
 import { useTaskStore } from "@/store/taskStore";
 import { useToastStore } from "@/store/toastStore";
 import {
+  currentSession,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
+import {
   useAiThread,
   type ThreadTicket,
   type ThreadTurn,
@@ -187,7 +192,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const trimmed = text.trim();
     if (!planId || !trimmed || get().isThinking) return;
 
-    // The question, and its answer, belong to the plan it was asked about.
+    // The question, and its answer, belong to the plan it was asked about,
+    // and to the person who asked (audit F-2).
+    const session = currentSession();
     const ticket = thread().ticket(planId);
     const pendingId = makeId();
     thread().append(ticket.scope, {
@@ -214,6 +221,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // The server wrote both turns; show its copy.
       await thread().reload(thread().resolve(ticket));
     } catch (err) {
+      // Stopped by a change of person: nothing of it is kept for the next.
+      if (!isCurrentSession(session)) return;
       const e = asAiError(err);
       thread().append(thread().resolve(ticket), {
         id: makeId(),
@@ -229,7 +238,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
           : { failed: { retryable: e.retryable, request: trimmed } }),
       });
     } finally {
-      settle(set);
+      // The next person's chat, if any, isn't this one's to settle.
+      if (isCurrentSession(session)) settle(set);
     }
   },
 
@@ -244,6 +254,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       .filter((t) => (targetIds ?? []).includes(t.id));
     if (source === "current" && targets.length === 0) return null;
 
+    const session = currentSession();
     const ticket = thread().ticket(scope);
     set({ isThinking: true, pendingTicket: ticket });
     const signal = begin();
@@ -284,6 +295,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         stale,
       };
     } catch (err) {
+      if (!isCurrentSession(session)) return null;
       reportAiError(err, {
         what: "draft the changes",
         retry: () =>
@@ -297,7 +309,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       });
       return null;
     } finally {
-      settle(set);
+      if (isCurrentSession(session)) settle(set);
     }
   },
 
@@ -390,3 +402,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (dmpId) thread().clear(dmpId);
   },
 }));
+
+// A question still running when the person signed in changes is stopped:
+// its answer is the previous person's (audit F-2).
+onSessionChange(() => {
+  controller?.abort();
+  controller = null;
+  useChatStore.setState({ isThinking: false, pendingTicket: null });
+});

@@ -8,6 +8,7 @@ import {
   type WritePlan,
 } from "@/config/dcc/writes";
 import { useAuthStore } from "@/store/authStore";
+import { onSessionChange } from "@/config/current-user";
 import {
   editorStamp,
   isEditorStampCurrent,
@@ -303,4 +304,18 @@ export const useDccStore = create<DccState>()((set, get) => {
       return true;
     },
   };
+});
+
+// One person's checklist never outlives their session in a shared tab: the
+// plan and answers go, and a load still running is dropped (audit F-2).
+onSessionChange(() => {
+  loadToken += 1;
+  useDccStore.setState({
+    dmpId: null,
+    mode: null,
+    answers: {},
+    suggestions: {},
+    status: "idle",
+    freshFromAnalysis: false,
+  });
 });

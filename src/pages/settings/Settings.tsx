@@ -11,6 +11,7 @@ import { useToastStore } from "@/store/toastStore";
 import { userProfileSchema } from "@/schemas/user";
 import { authApi } from "@/api/authApi";
 import { ApiError } from "@/api/http";
+import { currentSession, isCurrentSession } from "@/config/current-user";
 
 type ProfileField = "title" | "name" | "surname" | "email";
 
@@ -67,11 +68,16 @@ const ProfileSection: React.FC = () => {
     const patch = { ...result.data, title: result.data.title || undefined };
 
     // The server checks the email is free and answers with the saved user.
+    const session = currentSession();
     try {
       const saved = await authApi.updateMe(patch);
+      // Signed out, or someone else signed in, meanwhile: it was saved for
+      // its owner, but isn't shown as whoever is signed in now (F-2).
+      if (!isCurrentSession(session)) return;
       updateUser(user.user_id, saved);
       useAuthStore.getState().setUser(saved);
     } catch (err) {
+      if (!isCurrentSession(session)) return;
       if (err instanceof ApiError && err.code === "email_taken")
         setErrors({ email: "Another account already uses this email." });
       else

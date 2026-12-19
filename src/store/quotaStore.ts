@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import type { AiQuota } from "@/api/aiContract";
 import { http } from "@/api/http";
-import { onSessionChange } from "@/config/current-user";
+import {
+  currentSession,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
 
 /** `GET /ai/quota`. A limit of 0 means no limit. */
 const fetchQuota = async (): Promise<AiQuota> => {
@@ -36,7 +40,8 @@ interface QuotaState {
   hasTokensFor: (cost: number) => boolean;
 }
 
-let inFlight: Promise<void> | null = null;
+/** The read running, for the session that asked (audit F-2). */
+let inFlight: { session: number; run: Promise<void> } | null = null;
 
 export const useQuotaStore = create<QuotaState>()((set, get) => ({
   quota: null,
@@ -44,17 +49,23 @@ export const useQuotaStore = create<QuotaState>()((set, get) => ({
 
   refresh: () => {
     // Several AI calls finishing together need one answer, not several.
-    inFlight ??= (async () => {
+    // Someone who signed in since gets their own read, not the last one's.
+    const session = currentSession();
+    if (inFlight?.session === session) return inFlight.run;
+    const entry = { session } as { session: number; run: Promise<void> };
+    entry.run = (async () => {
       set((s) => ({ status: s.quota ? s.status : "loading" }));
       try {
-        set({ quota: await fetchQuota(), status: "ready" });
+        const quota = await fetchQuota();
+        if (isCurrentSession(session)) set({ quota, status: "ready" });
       } catch {
-        set({ status: "error" });
+        if (isCurrentSession(session)) set({ status: "error" });
       } finally {
-        inFlight = null;
+        if (inFlight === entry) inFlight = null;
       }
     })();
-    return inFlight;
+    inFlight = entry;
+    return entry.run;
   },
 
   tokensLeft: () => {

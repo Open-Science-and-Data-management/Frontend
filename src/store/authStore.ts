@@ -2,7 +2,11 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { jsonStorage, storageKey } from "@/store/persist";
 import { useProjectStore } from "@/store/projectStore";
-import { setSessionUserId } from "@/config/current-user";
+import {
+  currentSession,
+  isCurrentSession,
+  setSessionUserId,
+} from "@/config/current-user";
 import type { Registration } from "@/schemas/user";
 import type { User } from "@/types/user";
 import { authApi } from "@/api/authApi";
@@ -114,8 +118,13 @@ export const useAuthStore = create<AuthState>()(
 
       restore: async () => {
         if (!get().userId) return;
+        const session = currentSession();
         try {
-          get().setUser(await authApi.me());
+          const me = await authApi.me();
+          // Signed out, or someone else signed in, while it was asked: the
+          // answer is the old session's, and doesn't sign it back in (F-2).
+          if (!isCurrentSession(session)) return;
+          get().setUser(me);
         } catch (err) {
           // No session to restore: the HTTP client has already signed out.
           if (!(err instanceof ApiError) || err.status !== 401) throw err;

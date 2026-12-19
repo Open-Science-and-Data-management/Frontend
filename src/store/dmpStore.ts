@@ -58,7 +58,12 @@ import {
 } from "@/config/field-policy";
 import { getDomainProfile } from "@/schemas/dataset/domain-profiles";
 import { diffPlans, type FieldChange } from "@/config/plan-diff";
-import { getSessionUserId, onSessionChange } from "@/config/current-user";
+import {
+  currentSession,
+  getSessionUserId,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
 
 /**
  * Plans, backed by the server (`/dmps`). The backend owns every decision and
@@ -1228,12 +1233,15 @@ export const useDmpStore = create<DmpDraftState>()(
         restoredFrom: null,
 
         loadLibrary: async () => {
+          const signedIn = currentSession();
           set({ libraryStatus: "loading" });
           try {
             const [live, archived] = await Promise.all([
               dmpsApi.list({ include: "versions" }),
               dmpsApi.list({ archived: true, include: "versions" }),
             ]);
+            // Asked for someone who has signed out since: not theirs to see.
+            if (!isCurrentSession(signedIn)) return;
             const known = new Map(get().dmps.map((d) => [d.dmp_id, d]));
             set({
               dmps: [...live, ...archived].map((p) => {
@@ -1253,13 +1261,16 @@ export const useDmpStore = create<DmpDraftState>()(
               libraryStatus: "ready",
             });
           } catch (err) {
+            if (!isCurrentSession(signedIn)) return;
             set({ libraryStatus: "error" });
             throw err;
           }
         },
 
         refreshDmp: async (id) => {
+          const signedIn = currentSession();
           const plan = await dmpsApi.get(id);
+          if (!isCurrentSession(signedIn)) return undefined;
           return load(plan);
         },
 
@@ -1435,8 +1446,11 @@ export const useDmpStore = create<DmpDraftState>()(
         },
 
         unarchiveDmp: async (id) => {
+          const signedIn = currentSession();
           try {
-            putRecord(toRecord(await dmpsApi.unarchive(id)));
+            const unarchived = await dmpsApi.unarchive(id);
+            if (!isCurrentSession(signedIn)) return false;
+            putRecord(toRecord(unarchived));
             // Still open here (it was archived from elsewhere): edits held
             // back while it was archived come back now, and save.
             if (get().openDmpId === id)
@@ -1752,6 +1766,7 @@ export const useDmpStore = create<DmpDraftState>()(
           signal,
         }) => {
           const from = get().openDmpId;
+          const signedIn = currentSession();
           // Which open this run started under: any plan opened since (even
           // the same one again, A → B → A) means the person moved on.
           const startedUnder = openGeneration;
@@ -1786,6 +1801,10 @@ export const useDmpStore = create<DmpDraftState>()(
             );
             const dmpId = result.dmpId ?? replace;
             if (!dmpId) throw new Error("The analysis didn't produce a plan.");
+            // The person who asked has signed out: the plan is theirs, on
+            // the server; nothing of it is fetched or opened here (F-2).
+            if (!isCurrentSession(signedIn))
+              return { coverage: "ok" as Coverage, dmpId, opened: false };
             // Still where they started (nothing opened since)? Then take
             // them to the plan.
             const opened =
@@ -1812,6 +1831,7 @@ export const useDmpStore = create<DmpDraftState>()(
         },
 
         startManual: async (projectId) => {
+          const signedIn = currentSession();
           try {
             let plan = await dmpsApi.create(projectId);
             // Written in Thai unless the researcher changes it. Saved before
@@ -1833,6 +1853,8 @@ export const useDmpStore = create<DmpDraftState>()(
                   draft_revision: saved.draft_revision,
                 };
             }
+            // Made for someone who has signed out since: not opened here.
+            if (!isCurrentSession(signedIn)) return undefined;
             get().openDmp(plan.dmp_id);
             load(plan);
             return plan.dmp_id;
@@ -1957,6 +1979,7 @@ export const useDmpStore = create<DmpDraftState>()(
           // Only the plan open in the editor is closed from it.
           if (!owns(dmpId)) return "kept";
           const id = dmpId;
+          const signedIn = currentSession();
           const record = get().dmps.find((d) => d.dmp_id === id);
           const clear = () => {
             endSession(id);
@@ -1994,7 +2017,8 @@ export const useDmpStore = create<DmpDraftState>()(
               return "discarded";
             }
             // Never submitted: set aside, never deleted.
-            putRecord(toRecord(await dmpsApi.archive(id)));
+            const archived = await dmpsApi.archive(id);
+            if (isCurrentSession(signedIn)) putRecord(toRecord(archived));
             clear();
             return "archived";
           } catch (err) {
@@ -2097,6 +2121,9 @@ export const hasUnsavedEdits = () => {
 // weren't saved yet are kept on this device for the same person (F21): the
 // session ending isn't the person choosing to throw them away.
 onSessionChange(() => {
+  // Whatever was opened, asked or confirmed in the old session is done:
+  // late answers (an open, an analysis) don't open anything now.
+  openGeneration += 1;
   const owner = sessionOwner;
   sessionOwner = getSessionUserId();
   const state = useDmpStore.getState();
@@ -2117,6 +2144,11 @@ onSessionChange(() => {
   }
   [...sessions.keys()].forEach(endSession);
   useDmpStore.setState({
+    regenerating: {},
+    opening: false,
+    openError: null,
+    heldBack: [],
+    tasksGenerated: false,
     conflict: null,
     dmps: [],
     libraryStatus: "idle",

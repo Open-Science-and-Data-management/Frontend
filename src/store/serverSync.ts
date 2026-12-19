@@ -7,6 +7,7 @@ import { useAuthStore } from "@/store/authStore";
 import { isResearcher, isReviewer } from "@/config/roles";
 import type { User } from "@/types/user";
 import { ApiError } from "@/api/http";
+import { currentSession, isCurrentSession } from "@/config/current-user";
 
 /**
  * Fills the browser's caches from the backend. Pages read the stores; this
@@ -35,11 +36,17 @@ const rememberMembers = (members: ServerMember[]) => {
   });
 };
 
-let loading: Promise<void> | null = null;
+let loading: { session: number; load: Promise<void> } | null = null;
 
-/** Projects, their members and their files. One load at a time. */
+/**
+ * Projects, their members and their files. One load at a time, per session:
+ * someone who signs in while the previous person's load runs gets their own.
+ */
 export const loadProjectsFromServer = (): Promise<void> => {
-  loading ??= (async () => {
+  const session = currentSession();
+  if (loading?.session === session) return loading.load;
+  const entry = { session } as { session: number; load: Promise<void> };
+  entry.load = (async () => {
     try {
       const projects = await projectsApi.list();
       const perProject = await Promise.all(
@@ -52,6 +59,8 @@ export const loadProjectsFromServer = (): Promise<void> => {
           return { members, files };
         }),
       );
+      // Asked for someone who has signed out since: not theirs to see.
+      if (!isCurrentSession(session)) return;
       const members = perProject.flatMap((p) => p.members);
       rememberMembers(members);
       useProjectStore.setState({
@@ -64,10 +73,11 @@ export const loadProjectsFromServer = (): Promise<void> => {
         files: perProject.flatMap((p) => p.files),
       });
     } finally {
-      loading = null;
+      if (loading === entry) loading = null;
     }
   })();
-  return loading;
+  loading = entry;
+  return entry.load;
 };
 
 /** `POST /projects`, then into the cache with its creator as member. */
@@ -75,9 +85,11 @@ export const createProjectOnServer = async (input: {
   project_name: string;
   description?: string;
 }) => {
+  const session = currentSession();
   const project = await projectsApi.create(input);
   const id = project.project_id as string;
   const members = await projectsApi.members(id);
+  if (!isCurrentSession(session)) return project;
   rememberMembers(members);
   useProjectStore.setState((state) => ({
     projects: [...state.projects, project],
@@ -95,7 +107,9 @@ export const createProjectOnServer = async (input: {
 
 /** Archives a file on the server and marks it archived in the cache. */
 export const archiveFileOnServer = async (fileId: string) => {
+  const session = currentSession();
   const archived = await projectsApi.archive(fileId);
+  if (!isCurrentSession(session)) return;
   useProjectStore.setState((state) => ({
     files: state.files.map((f) => (f.file_id === fileId ? archived : f)),
   }));
@@ -129,8 +143,12 @@ const loadAll = async (): Promise<void> => {
   await useAuthStore.getState().restore();
   const user = useAuthStore.getState().user;
   if (!user || !(isResearcher(user.role) || isReviewer(user.role))) return;
+  // Each step is for this person: once someone else signs in, it stops.
+  const session = currentSession();
+  const stale = () => !isCurrentSession(session);
 
   await loadProjectsFromServer();
+  if (stale()) return;
 
   if (isResearcher(user.role)) {
     await useDmpStore.getState().loadLibrary();
@@ -149,12 +167,14 @@ const loadAll = async (): Promise<void> => {
         ),
       )
     ).flat();
+    if (stale()) return;
     useDmpStore.setState({
       dmps: plans.map((plan) => toRecord(plan)),
       libraryStatus: "ready",
     });
   }
 
+  if (stale()) return;
   // Tasks exist only for plans in force.
   const inForce = useDmpStore
     .getState()
@@ -171,7 +191,9 @@ const loadAll = async (): Promise<void> => {
           .catch(() => {}),
       ),
     );
+  if (stale()) return;
   await useTaskStore.getState().loadForPlans(inForce);
+  if (stale()) return;
   // The library knows which plans have tasks once they're loaded.
   const withTasks = new Set(useTaskStore.getState().tasks.map((t) => t.dmp_id));
   useDmpStore.setState((state) => ({

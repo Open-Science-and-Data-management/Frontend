@@ -4,7 +4,11 @@ import type { FileRecord } from "@/types/file";
 import type { User } from "@/types/user";
 import { fileApi } from "@/api/fileApi";
 import { useToastStore } from "@/store/toastStore";
-import { onSessionChange } from "@/config/current-user";
+import {
+  currentSession,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
 
 /**
  * Projects, their members and files, and the users the app has met: a
@@ -89,9 +93,12 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
     get().files.find((f) => f.file_id === project.proposal_file_id),
 
   uploadFile: async ({ file, projectId, purpose, signal }) => {
+    const session = currentSession();
     set({ uploadingFor: projectId });
     try {
       const record = await fileApi.upload({ file, projectId, purpose, signal });
+      // Uploaded for someone who has signed out since: not theirs to see.
+      if (!isCurrentSession(session)) return record;
       const supersededAt = new Date();
       set((state) => ({
         // The server keeps earlier proposals, marked superseded; mirror it.
@@ -118,6 +125,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       }));
       return record;
     } catch (err) {
+      if (!isCurrentSession(session)) throw err;
       set({ uploadingFor: null });
       // Stopped on purpose: nothing went wrong.
       if (signal?.aborted) throw err;
@@ -131,7 +139,9 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
   },
 
   removeFile: async (fileId) => {
+    const session = currentSession();
     await fileApi.remove(fileId);
+    if (!isCurrentSession(session)) return;
     set((state) => ({
       files: state.files.filter((f) => f.file_id !== fileId),
       projects: state.projects.map((p) =>

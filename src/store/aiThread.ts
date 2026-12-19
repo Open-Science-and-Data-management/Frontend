@@ -4,7 +4,11 @@ import { runToolCall } from "@/store/chatTools";
 import { totalTokens, type AiUsage } from "@/api/aiContract";
 import { aiThreadApi, type ServerThreadEntry } from "@/api/aiThreadApi";
 import { useToastStore } from "@/store/toastStore";
-import { onSessionChange } from "@/config/current-user";
+import {
+  currentSession,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
 import type { DmpDraft } from "@/types/dmp";
 
 /**
@@ -235,7 +239,9 @@ interface AiThreadState {
 
 export const useAiThread = create<AiThreadState>()((set, get) => {
   const render = async (key: string) => {
+    const session = currentSession();
     const draft = await draftOf(key);
+    if (!isCurrentSession(session)) return;
     const local = (get().threads[key] ?? []).filter(
       (e) => e.kind !== "event" && (e as ThreadTurn).local,
     );
@@ -258,11 +264,14 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
       loading: false,
       hasMore: false,
     };
+    const session = currentSession();
     set((s) => ({
       paging: { ...s.paging, [key]: { ...paging, loading: true } },
     }));
     try {
       const page = await aiThreadApi.list(key, { before });
+      // Asked for someone who has signed out since: not theirs to see.
+      if (!isCurrentSession(session)) return;
       set((s) => {
         const older = before ? page.entries : [];
         const newest = before ? (s.raw[key] ?? []) : page.entries;
@@ -289,6 +298,7 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
         }));
       await render(key);
     } catch (err) {
+      if (!isCurrentSession(session)) return;
       set((s) => ({
         paging: { ...s.paging, [key]: { ...paging, loading: false } },
       }));
