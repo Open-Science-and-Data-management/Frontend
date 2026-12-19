@@ -294,12 +294,40 @@ test.describe("races and conflicts (F5, F8)", () => {
     await context.close();
   });
 
-  test.fixme(
-    "a save to a plan archived in another tab is refused (needs the backend's 409 plan_archived)",
-    async () => {
-      // Waits on the backend's archived-plan protection: PUT /dmps/:id/draft
-      // on an archived plan should answer 409 plan_archived, and the editor
-      // should keep the edits and say the plan is archived.
-    },
-  );
+  test("a save to a plan archived in another tab is refused, and the edits are kept", async ({
+    browser,
+    request,
+  }) => {
+    const title = unique("E2E archived elsewhere");
+    const { api, ids } = await makePlans(request, title);
+    const context = await browser.newContext();
+    const tab1 = await context.newPage();
+    await signIn(tab1, "researcher");
+    await openByLink(tab1, ids[0]);
+    const tab2 = await context.newPage();
+    await openByLink(tab2, ids[0]);
+
+    // Tab 1 archives the plan; tab 2 doesn't know yet and keeps typing.
+    await tab1.getByRole("button", { name: "Cancel", exact: true }).click();
+    await tab1.getByRole("dialog").getByRole("button", { name: "Archive draft" }).click();
+    await expect(tab1).toHaveURL(/\/$/);
+    await retype(tab2, "#title", `${title} typed after the archive`);
+
+    // The backend refuses the save (409 plan_archived); tab 2 says so and
+    // keeps what was typed.
+    await expect(tab2.getByText("This plan is archived")).toBeVisible({ timeout: 15_000 });
+    await expect(tab2.getByText("Unsaved changes in this tab are still kept")).toBeVisible();
+    const refused = await api.get(`/dmps/${ids[0]}?include=draft`);
+    expect(refused.archived_at).not.toBeNull();
+    expect(refused.draft.title).toBe(title);
+
+    // Unarchived (here through the API): tab 2's edits come back and save.
+    await api.post(`/dmps/${ids[0]}/unarchive`);
+    await lookAgain(tab2);
+    await expect(tab2.locator("#title")).toHaveValue(`${title} typed after the archive`);
+    await expect
+      .poll(async () => (await serverDraft(api, ids[0])).title, { timeout: 15_000 })
+      .toBe(`${title} typed after the archive`);
+    await context.close();
+  });
 });

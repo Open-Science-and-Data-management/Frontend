@@ -840,3 +840,69 @@ describe("recovering edits across sessions (review C)", () => {
     expect(state.saveState).toBe("unsaved");
   });
 });
+
+describe("a save refused because the plan was archived elsewhere", () => {
+  let setSessionUserId: (id: string | null) => void;
+  const unsaved = () => localStorage.getItem(storageKey("unsaved/u1/dmp-1"));
+  const archivedPlan = serverPlan({ archived_at: "2025-03-01T00:00:00.000Z" } as Partial<ServerDmp>);
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    ({ setSessionUserId } = await import("@/config/current-user"));
+    setSessionUserId("u1");
+    vi.spyOn(dmpsApi, "get").mockResolvedValue(plans["dmp-1"]);
+    await openPlan("dmp-1");
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    setSessionUserId(null);
+    vi.restoreAllMocks();
+  });
+
+  const typeAndAutosave = async (text: string) => {
+    useDmpStore.getState().setField("description", text);
+    await vi.advanceTimersByTimeAsync(5_000);
+  };
+
+  it("stops trying, keeps the edits, and picks up that the plan is archived", async () => {
+    const save = vi
+      .spyOn(dmpsApi, "saveDraft")
+      .mockRejectedValue(new ApiError({ status: 409, code: "plan_archived", message: "archived" }));
+    vi.mocked(dmpsApi.get).mockResolvedValue(archivedPlan);
+
+    await typeAndAutosave("Typed after the archive");
+
+    const state = useDmpStore.getState();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(state.saveState).toBe("unsaved");
+    expect(state.draft.description).toBe("Typed after the archive");
+    expect(JSON.parse(unsaved()!).draft.description).toBe("Typed after the archive");
+    // The plan's record now says archived, for its screen to show.
+    expect(state.dmps.find((d) => d.dmp_id === "dmp-1")?.archived_at).toBeDefined();
+    // No retry loop.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the kept edits once the plan is unarchived", async () => {
+    const save = vi
+      .spyOn(dmpsApi, "saveDraft")
+      .mockRejectedValueOnce(new ApiError({ status: 409, code: "plan_archived", message: "archived" }))
+      .mockResolvedValue({ draft_revision: 4, draft: {} });
+    vi.mocked(dmpsApi.get).mockResolvedValue(archivedPlan);
+    await typeAndAutosave("Kept while archived");
+
+    vi.spyOn(dmpsApi, "unarchive").mockResolvedValue(plans["dmp-1"]);
+    vi.mocked(dmpsApi.get).mockResolvedValue(plans["dmp-1"]);
+    expect(await useDmpStore.getState().unarchiveDmp("dmp-1")).toBe(true);
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(save).toHaveBeenLastCalledWith(
+      "dmp-1",
+      expect.objectContaining({ description: "Kept while archived" }),
+      expect.any(Number),
+    );
+    expect(useDmpStore.getState().saveState).toBe("saved");
+    expect(unsaved()).toBeNull();
+  });
+});

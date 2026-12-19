@@ -764,6 +764,30 @@ export const useDmpStore = create<DmpDraftState>()(
         } catch (err) {
           // A session that ended (sign-out, plan closed) has nobody to tell.
           if (session.closed) return false;
+          if (err instanceof ApiError && err.code === "plan_archived") {
+            // Archived elsewhere (another tab, another device): retrying
+            // can't help. Keep the edits where sign-out keeps them, so they
+            // come back if the plan is unarchived, and fetch the plan so its
+            // screen says it's archived.
+            const now = editorOf(session)?.draft ?? start.draft;
+            if (sessionOwner)
+              keepUnsaved(sessionOwner, id, {
+                draft: now,
+                base: session.lastSaved,
+                at: Date.now(),
+              });
+            stopTimer(session);
+            writeEditor(session, { saveState: "unsaved" });
+            useToastStore.getState().toast({
+              title: "This plan was archived",
+              description:
+                "Your changes weren't saved. They're kept, and come back if you unarchive the plan.",
+            });
+            void get()
+              .refreshDmp(id)
+              .catch(() => {});
+            return false;
+          }
           writeEditor(session, { saveState: "error" });
           return fail("Your changes weren't saved", err);
         }
@@ -859,7 +883,11 @@ export const useDmpStore = create<DmpDraftState>()(
             }
             // Otherwise our copy is as new as the server's, plus edits that
             // are still to be saved: keep it.
-            const kept = takeUnsaved(sessionOwner, plan.dmp_id);
+            // Not into an archived plan: it takes no saves. They wait for
+            // it to be unarchived.
+            const kept = record.archived_at
+              ? null
+              : takeUnsaved(sessionOwner, plan.dmp_id);
             if (kept) {
               // Edits left unsaved when the last session ended (F21).
               set({
@@ -1074,6 +1102,12 @@ export const useDmpStore = create<DmpDraftState>()(
         unarchiveDmp: async (id) => {
           try {
             putRecord(toRecord(await dmpsApi.unarchive(id)));
+            // Still open here (it was archived from elsewhere): edits held
+            // back while it was archived come back now, and save.
+            if (get().currentDmpId === id)
+              await get()
+                .refreshDmp(id)
+                .catch(() => {});
             return true;
           } catch (err) {
             return fail("Couldn't restore the plan", err);
