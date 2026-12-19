@@ -711,3 +711,344 @@ describe("cross-store identity (F5 layer 2, step 4)", () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Step 5: F8 conflict resolution under the identity split.
+// ---------------------------------------------------------------------------
+
+describe("F8 conflicts keep to their plan (F5 layer 2, step 5)", () => {
+  type Saved = { draft_revision: number; draft: Record<string, unknown> };
+  const clash = (draft: Record<string, unknown>, revision: number) =>
+    new ApiError({ status: 409, code: "draft_conflict", message: "changed", details: { draft, draft_revision: revision } });
+
+  /** Edits `field` in the open plan; its save meets another session's. */
+  const conflictIn = async (dmpId: string, edits: Record<string, string>, theirs: Record<string, unknown>, revision: number) => {
+    vi.spyOn(dmpsApi, "saveDraft").mockRejectedValueOnce(clash(theirs, revision));
+    for (const [field, value] of Object.entries(edits)) store().setField(dmpId, field as never, value as never);
+    expect(await store().flushDraft(dmpId)).toBe(false);
+    expect(store().conflict?.dmpId).toBe(dmpId);
+  };
+  const item = (key: string) => store().conflict?.items.find((i) => i.key === key);
+
+  /** A: description clashes at revision 10, picked "mine". */
+  const conflictInA = async () => {
+    await open("dmp-1");
+    await conflictIn("dmp-1", { description: "Mine A" }, { title: "Plan A", description: "Theirs A" }, 10);
+    store().chooseConflict("dmp-1", "description", "mine");
+  };
+  /** B: title clashes at revision 20, picked "theirs". */
+  const conflictInB = async () => {
+    await open("dmp-2");
+    await conflictIn("dmp-2", { title: "Mine B" }, { title: "Theirs B" }, 20);
+    store().chooseConflict("dmp-2", "title", "theirs");
+  };
+
+  describe("ownership", () => {
+    it("A's clash isn't B's: not shown on B, and A's actions while B is open change nothing", async () => {
+      await conflictInA();
+      server["dmp-1"] = planA({ description: "Theirs A" });
+      server["dmp-1"].draft_revision = 10;
+      await open("dmp-2");
+      expect(store().conflict).toBeNull();
+      const bDraft = store().draft;
+
+      store().chooseConflict("dmp-1", "description", "theirs");
+      store().chooseAllConflicts("dmp-1", "theirs");
+      const save = vi.spyOn(dmpsApi, "saveDraft");
+      expect(await store().applyConflicts("dmp-1", 10)).toBe("none");
+      expect(save).not.toHaveBeenCalled();
+      expect(store().draft).toBe(bDraft);
+      expect(store().conflict).toBeNull();
+
+      // A → B → A: A's clash, as it was left, pick included.
+      await open("dmp-1");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-1", revision: 10 });
+      expect(item("description")).toMatchObject({ base: "About A", mine: "Mine A", theirs: "Theirs A", choice: "mine" });
+      expect(store().draft.description).toBe("Mine A");
+    });
+  });
+
+  describe("parked sessions", () => {
+    it("A and B each keep their own draft, revision, clash and picks across A → B → A → B", async () => {
+      await conflictInA();
+      server["dmp-1"] = serverPlan({ draft: { title: "Plan A", description: "Theirs A" }, draft_revision: 10 });
+      await conflictInB();
+      server["dmp-2"] = planB({ title: "Theirs B" }, 20);
+      const save = vi.spyOn(dmpsApi, "saveDraft");
+
+      await open("dmp-1");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-1", revision: 10 });
+      expect(store().conflict?.items.map((i) => [i.key, i.choice])).toEqual([["description", "mine"]]);
+      expect(store().draftRevision).toBe(10);
+      expect(store().draft).toMatchObject({ title: "Plan A", description: "Mine A" });
+      expect(store().saveState).toBe("unsaved");
+
+      await open("dmp-2");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-2", revision: 20 });
+      expect(store().conflict?.items.map((i) => [i.key, i.choice])).toEqual([["title", "theirs"]]);
+      expect(store().draftRevision).toBe(20);
+      expect(store().draft.title).toBe("Mine B");
+      expect(store().draft.description).toBeUndefined();
+
+      // Neither clash was saved over while the other plan was open.
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("a clash found while A is parked lands in A's session, shows only when A is open again", async () => {
+      await open("dmp-1");
+      store().setField("dmp-1", "description", "Mine A");
+      // Leaving A saves it; that save meets another session's.
+      const save = deferred<Saved>();
+      vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+      await open("dmp-2");
+      save.reject(clash({ title: "Plan A", description: "Theirs A" }, 10));
+      await vi.waitFor(() => expect(store().dmps.length).toBeGreaterThan(0));
+      await Promise.resolve();
+      expect(store().conflict).toBeNull();
+      expect(store().draft.title).toBe("Plan B");
+
+      server["dmp-1"] = serverPlan({ draft: { title: "Plan A", description: "Theirs A" }, draft_revision: 10 });
+      await open("dmp-1");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-1", revision: 10 });
+      expect(item("description")).toMatchObject({ mine: "Mine A", theirs: "Theirs A", choice: undefined });
+    });
+
+    it("a closed session's clash is gone: an apply from the old screen writes nothing", async () => {
+      const { setSessionUserId } = await import("@/config/current-user");
+      setSessionUserId("u1");
+      await conflictInA();
+      const old = store().conflict!;
+      // The session ends (sign-out), and A is opened again with no one's
+      // kept edits to bring back.
+      setSessionUserId(null);
+      server["dmp-1"] = serverPlan({ draft: { title: "Plan A", description: "Theirs A" }, draft_revision: 10 });
+      await open("dmp-1");
+      const save = vi.spyOn(dmpsApi, "saveDraft");
+      expect(await store().applyConflicts(old.dmpId, old.revision)).toBe("none");
+      expect(save).not.toHaveBeenCalled();
+      expect(store().draft.description).toBe("Theirs A");
+    });
+  });
+
+  describe("applying", () => {
+    it("applying A's picks while B is open does nothing to either; B's apply uses B's picks only", async () => {
+      await conflictInA();
+      server["dmp-1"] = serverPlan({ draft: { title: "Plan A", description: "Theirs A" }, draft_revision: 10 });
+      await conflictInB();
+      server["dmp-2"] = planB({ title: "Theirs B" }, 20);
+
+      expect(await store().applyConflicts("dmp-1", 10)).toBe("none");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-2", revision: 20 });
+
+      const save = vi.spyOn(dmpsApi, "saveDraft").mockResolvedValueOnce({ draft_revision: 21, draft: {} });
+      expect(await store().applyConflicts("dmp-2", 20)).toBe("applied");
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledWith("dmp-2", expect.objectContaining({ title: "Theirs B" }), 20);
+      expect(save.mock.calls[0][1]).not.toHaveProperty("description");
+
+      // A's clash and pick are still there for A.
+      await open("dmp-1");
+      expect(item("description")?.choice).toBe("mine");
+    });
+
+    it("A's apply finishing after the person opened B: saved as A's, B untouched", async () => {
+      await conflictInA();
+      const save = deferred<Saved>();
+      const saveDraft = vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+      const applying = store().applyConflicts("dmp-1", 10);
+      await vi.waitFor(() => expect(saveDraft).toHaveBeenCalled());
+      await open("dmp-2");
+      const bDraft = store().draft;
+      save.resolve({ draft_revision: 11, draft: {} });
+
+      expect(await applying).toBe("applied");
+      expect(saveDraft).toHaveBeenCalledWith("dmp-1", expect.objectContaining({ description: "Mine A" }), 10);
+      expect(store().draft).toBe(bDraft);
+      expect(store().draftRevision).toBe(9);
+      expect(store().conflict).toBeNull();
+
+      server["dmp-1"] = serverPlan({ draft: { title: "Plan A", description: "Mine A" }, draft_revision: 11 });
+      await open("dmp-1");
+      expect(store().conflict).toBeNull();
+      expect(store().draftRevision).toBe(11);
+      expect(store().saveState).toBe("saved");
+    });
+
+    it("rejects picks made against an older copy after A → B → A brought a newer one", async () => {
+      await conflictInA();
+      const old = store().conflict!;
+      await open("dmp-2");
+      // Meanwhile the other session changed A's description again.
+      server["dmp-1"] = serverPlan({ draft: { title: "Plan A", description: "Theirs A again" }, draft_revision: 11 });
+      await open("dmp-1");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-1", revision: 11 });
+      const save = vi.spyOn(dmpsApi, "saveDraft");
+
+      expect(await store().applyConflicts("dmp-1", old.revision)).toBe("stale");
+      expect(save).not.toHaveBeenCalled();
+      expect(store().draft.description).toBe("Mine A");
+      // The newer server value cleared the pick made against the older.
+      expect(item("description")).toMatchObject({ base: "About A", theirs: "Theirs A again", choice: undefined });
+    });
+
+    it("a second server save during the apply clashes again, in A's session, while B is open", async () => {
+      await conflictInA();
+      const save = deferred<Saved>();
+      vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(save.promise);
+      const applying = store().applyConflicts("dmp-1", 10);
+      await vi.waitFor(() => expect(dmpsApi.saveDraft).toHaveBeenCalled());
+      await open("dmp-2");
+      save.reject(clash({ title: "Plan A", description: "Theirs A twice" }, 11));
+
+      expect(await applying).toBe("conflict");
+      expect(store().conflict).toBeNull();
+      expect(store().draft.title).toBe("Plan B");
+
+      server["dmp-1"] = serverPlan({ draft: { title: "Plan A", description: "Theirs A twice" }, draft_revision: 11 });
+      await open("dmp-1");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-1", revision: 11 });
+      // Against the copy the first clash settled on: the resolution is "mine".
+      expect(item("description")).toMatchObject({ base: "Theirs A", mine: "Mine A", theirs: "Theirs A twice", choice: undefined });
+    });
+  });
+
+  describe("a newer server copy while the panel is open", () => {
+    const twoClashesInA = async () => {
+      await open("dmp-1");
+      await conflictIn(
+        "dmp-1",
+        { title: "Mine title", description: "Mine A" },
+        { title: "Theirs title", description: "Theirs A" },
+        10,
+      );
+      store().chooseConflict("dmp-1", "title", "theirs");
+      store().chooseConflict("dmp-1", "description", "mine");
+    };
+
+    it("keeps picks on clashes it didn't touch, resets only the one it changed, merges the rest", async () => {
+      await twoClashesInA();
+      vi.useFakeTimers();
+      const save = vi.spyOn(dmpsApi, "saveDraft");
+      server["dmp-1"] = serverPlan({
+        draft: { title: "Theirs title", description: "Theirs A again", language: "th" },
+        draft_revision: 12,
+      });
+      await store().refreshDmp("dmp-1");
+      await vi.runAllTimersAsync();
+      vi.useRealTimers();
+
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-1", revision: 12 });
+      expect(item("title")).toMatchObject({ base: "Plan A", mine: "Mine title", theirs: "Theirs title", choice: "theirs" });
+      expect(item("description")).toMatchObject({ base: "About A", mine: "Mine A", theirs: "Theirs A again", choice: undefined });
+      expect(store().draft).toMatchObject({ title: "Mine title", description: "Mine A", language: "th" });
+      expect(store().draftRevision).toBe(12);
+      // Unresolved: nothing saved over either side.
+      expect(save).not.toHaveBeenCalled();
+      expect(store().saveState).toBe("unsaved");
+    });
+
+    it("a newer copy of A while B is open changes neither B nor A's picks until A is open again", async () => {
+      await twoClashesInA();
+      await conflictInB();
+      server["dmp-1"] = serverPlan({
+        draft: { title: "Theirs title", description: "Theirs A again" },
+        draft_revision: 12,
+      });
+      await store().refreshDmp("dmp-1");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-2", revision: 20 });
+      expect(item("title")?.choice).toBe("theirs"); // B's title pick
+      expect(store().draft.title).toBe("Mine B");
+
+      await open("dmp-1");
+      expect(store().conflict).toMatchObject({ dmpId: "dmp-1", revision: 12 });
+      expect(item("title")?.choice).toBe("theirs");
+      expect(item("description")?.choice).toBeUndefined();
+      expect(await store().applyConflicts("dmp-1", 10)).toBe("stale");
+    });
+  });
+
+  describe("recovery after the page reloads", () => {
+    afterEach(() => {
+      vi.resetModules();
+    });
+
+    it("re-detects A's clash from the kept draft and the server's copy now; B's edits stay B's; nobody else's", async () => {
+      const { setSessionUserId } = await import("@/config/current-user");
+      setSessionUserId("u1");
+      // A: a clash on its description, with a pick (which isn't kept).
+      await conflictInA();
+      // B: an unsaved title, its save still out when the session ends.
+      await open("dmp-2");
+      vi.spyOn(dmpsApi, "saveDraft").mockReturnValueOnce(new Promise(() => {}));
+      store().setField("dmp-2", "title", "Mine B");
+      void store().flushDraft("dmp-2");
+      // The session ends with both unsaved; both are kept on this device.
+      setSessionUserId(null);
+
+      // Meanwhile the other session saved A again; B didn't move.
+      const serverNow: Record<string, ServerDmp> = {
+        "dmp-1": serverPlan({ draft: { title: "Plan A", description: "Theirs A v2", language: "th" }, draft_revision: 12 }),
+        "dmp-2": planB(),
+      };
+
+      // The page reloads: a fresh store, with nothing in memory.
+      vi.resetModules();
+      const fresh = await import("@/store/dmpStore");
+      const user = await import("@/config/current-user");
+      const api = (await import("@/api/dmpsApi")).dmpsApi;
+      vi.spyOn(api, "get").mockImplementation(async (id) => serverNow[id]);
+      vi.spyOn(api, "list").mockResolvedValue([]);
+      const saveDraft = vi.spyOn(api, "saveDraft");
+      const s = () => fresh.useDmpStore.getState();
+      const openFresh = async (id: string) => {
+        s().openDmp(id);
+        await vi.waitFor(() => expect(s().opening).toBe(false));
+      };
+      expect(s().openDmpId).toBeNull();
+      expect(s().conflict).toBeNull();
+
+      // Someone else on this device: nothing of u1's.
+      user.setSessionUserId("u2");
+      await openFresh("dmp-1");
+      expect(s().draft.description).toBe("Theirs A v2");
+      expect(s().conflict).toBeNull();
+      user.setSessionUserId(null);
+
+      // u1 again: A's kept edit against A's server copy now.
+      user.setSessionUserId("u1");
+      await openFresh("dmp-1");
+      expect(s().conflict).toMatchObject({ dmpId: "dmp-1", revision: 12 });
+      expect(s().conflict?.items).toHaveLength(1);
+      expect(s().conflict?.items[0]).toMatchObject({
+        key: "description",
+        base: "About A",
+        mine: "Mine A",
+        theirs: "Theirs A v2",
+        choice: undefined,
+      });
+      expect(s().draft).toMatchObject({ title: "Plan A", description: "Mine A", language: "th" });
+      expect(s().draft.title).not.toBe("Mine B");
+      expect(s().draftRevision).toBe(12);
+      expect(s().saveState).toBe("unsaved");
+      expect(saveDraft).not.toHaveBeenCalled();
+
+      // B: its own kept title, no clash, nothing of A's.
+      saveDraft.mockResolvedValue({ draft_revision: 10, draft: {} });
+      await openFresh("dmp-2");
+      expect(s().conflict).toBeNull();
+      expect(s().draft.title).toBe("Mine B");
+      expect(s().draft.description).toBeUndefined();
+      await s().flushDraft("dmp-2");
+      expect(saveDraft).toHaveBeenCalledWith("dmp-2", expect.objectContaining({ title: "Mine B" }), 9);
+      expect(saveDraft.mock.calls.every(([id]) => id === "dmp-2")).toBe(true);
+
+      // Back on A: resolved against the server's revision now.
+      await openFresh("dmp-1");
+      s().chooseConflict("dmp-1", "description", "theirs");
+      saveDraft.mockResolvedValueOnce({ draft_revision: 13, draft: {} });
+      expect(await s().applyConflicts("dmp-1", 12)).toBe("applied");
+      expect(saveDraft).toHaveBeenLastCalledWith("dmp-1", expect.objectContaining({ description: "Theirs A v2", language: "th" }), 12);
+      user.setSessionUserId(null);
+    });
+  });
+});

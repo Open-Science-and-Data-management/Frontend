@@ -188,3 +188,67 @@ describe("conflict words", () => {
     );
   });
 });
+
+describe("ConflictPanel across plans (F5 layer 2, step 5)", () => {
+  /** Plan B, with a clash of its own at revision 4. */
+  const clashInB = async () => {
+    vi.mocked(dmpsApi.get).mockImplementation(async (id) =>
+      id === "dmp-2"
+        ? ({ ...plan({ title: "Plan B" }, 2), dmp_id: "dmp-2", title: "Plan B" } as ServerDmp)
+        : plan(base, 3),
+    );
+    await act(async () => {
+      useDmpStore.getState().openDmp("dmp-2");
+    });
+    await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
+    vi.spyOn(dmpsApi, "saveDraft").mockRejectedValueOnce(theirSave({ title: "Theirs B" }, 4));
+    await act(async () => {
+      useDmpStore.getState().setField("dmp-2", "title", "Mine B");
+      await useDmpStore.getState().flushDraft("dmp-2");
+    });
+  };
+
+  it("another plan's clash isn't news about this one's: no stale notice, picks stay with their plan", async () => {
+    await clashWith(() => useDmpStore.getState().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
+    await click(button("Keep mine", row("title")));
+
+    // Still mounted while the editor moves to B, which has its own clash.
+    await clashInB();
+    expect(row("title").textContent).toContain("Theirs B");
+    expect(text()).not.toContain("The saved values changed again");
+    expect(button("Keep mine", row("title")).getAttribute("aria-pressed")).toBe("false");
+
+    // And back to A: its own pick, still no notice.
+    await act(async () => {
+      useDmpStore.getState().openDmp("dmp-1");
+    });
+    await vi.waitFor(() => expect(useDmpStore.getState().opening).toBe(false));
+    expect(row("title").textContent).toContain("Theirs");
+    expect(row("title").textContent).not.toContain("Theirs B");
+    expect(text()).not.toContain("The saved values changed again");
+    expect(button("Keep mine", row("title")).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("A's apply answering after the editor moved to B shows nothing on B's panel", async () => {
+    await clashWith(() => useDmpStore.getState().setField("dmp-1", "title", "Mine"), { ...base, title: "Theirs" });
+    await click(button("Keep mine", row("title")));
+    let answer!: (err: unknown) => void;
+    vi.mocked(dmpsApi.saveDraft).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        answer = reject;
+      }),
+    );
+    await click(button("Apply"));
+    await clashInB();
+    // B's panel isn't busy with A's apply: once B's clash has a pick,
+    // B's Apply is ready.
+    await click(button("Keep mine", row("title")));
+    expect(button("Apply").disabled).toBe(false);
+
+    // A's save fails (not a clash): A's notice, not B's.
+    await act(async () => answer(new Error("offline")));
+    expect(row("title").textContent).toContain("Theirs B");
+    expect(text()).not.toContain("couldn't be saved");
+    expect(container.querySelector('[role="status"]')).toBeNull();
+  });
+});

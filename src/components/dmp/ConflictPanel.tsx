@@ -23,19 +23,31 @@ export const ConflictPanel: React.FC = () => {
   const conflict = useDmpStore((s) => s.conflict);
   const draft = useDmpStore((s) => s.draft);
   const toast = useToastStore((s) => s.toast);
-  const [notice, setNotice] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
+  // Notices and the apply in progress belong to the plan they're about:
+  // the panel can stay mounted while the editor moves to another plan,
+  // whose clashes are its own (F5 layer 2).
+  const [notice, setNotice] = React.useState<{ dmpId: string; text: string } | null>(null);
+  const [busyFor, setBusyFor] = React.useState<string | null>(null);
 
-  // A newer saved copy came in while open: picks it changed were cleared.
-  const seen = React.useRef<number | null>(null);
+  // A newer saved copy of the same plan came in while open: picks it
+  // changed were cleared. Another plan's clash says nothing about this one.
+  const seen = React.useRef<{ dmpId: string; revision: number } | null>(null);
+  const shownId = conflict?.dmpId ?? null;
+  const shownRevision = conflict?.revision ?? null;
   React.useEffect(() => {
-    const revision = conflict?.revision ?? null;
-    if (seen.current !== null && revision !== null && revision !== seen.current)
-      setNotice(tr("conflict.stale"));
-    seen.current = revision;
-  }, [conflict?.revision, tr]);
+    const now =
+      shownId !== null && shownRevision !== null
+        ? { dmpId: shownId, revision: shownRevision }
+        : null;
+    const before = seen.current;
+    if (before && now && before.dmpId === now.dmpId && before.revision !== now.revision)
+      setNotice({ dmpId: now.dmpId, text: tr("conflict.stale") });
+    seen.current = now;
+  }, [shownId, shownRevision, tr]);
 
   if (!conflict) return null;
+  const busy = busyFor === conflict.dmpId;
+  const shownNotice = notice?.dmpId === conflict.dmpId ? notice.text : null;
   const left = conflict.items.filter((item) => !item.choice).length;
 
   const choose = (item: DraftConflictItem, choice: ConflictChoice) =>
@@ -44,16 +56,18 @@ export const ConflictPanel: React.FC = () => {
     useDmpStore.getState().chooseAllConflicts(conflict.dmpId, choice);
 
   const apply = async () => {
-    setBusy(true);
+    const dmpId = conflict.dmpId;
+    setBusyFor(dmpId);
     setNotice(null);
     const result = await useDmpStore
       .getState()
-      .applyConflicts(conflict.dmpId, conflict.revision);
-    setBusy(false);
+      .applyConflicts(dmpId, conflict.revision);
+    setBusyFor((id) => (id === dmpId ? null : id));
+    const say = (text: string) => setNotice({ dmpId, text });
     if (result === "applied") toast({ title: tr("conflict.applied") });
-    else if (result === "stale") setNotice(tr("conflict.stale"));
-    else if (result === "conflict") setNotice(tr("conflict.again"));
-    else if (result === "failed") setNotice(tr("conflict.failed"));
+    else if (result === "stale") say(tr("conflict.stale"));
+    else if (result === "conflict") say(tr("conflict.again"));
+    else if (result === "failed") say(tr("conflict.failed"));
   };
 
   return (
@@ -71,9 +85,9 @@ export const ConflictPanel: React.FC = () => {
         </div>
       </div>
 
-      {notice && (
+      {shownNotice && (
         <p role="status" className="text-sm font-medium text-warn">
-          {notice}
+          {shownNotice}
         </p>
       )}
 
