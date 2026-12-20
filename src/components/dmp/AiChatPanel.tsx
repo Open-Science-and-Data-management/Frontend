@@ -424,7 +424,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
               {value.trim()
                 ? `This turn costs about ${estimateTurn(value).toLocaleString()} tokens · `
                 : ""}
-              {formatTokensLeft(tokensLeft)} tokens left
+              {formatTokensLeft(tokensLeft, "en")} tokens left
             </p>
           </form>
         </>

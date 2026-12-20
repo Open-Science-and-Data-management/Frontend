@@ -271,8 +271,10 @@ export const AiImproveForm: React.FC<{
           </Button>
         </div>
         <p className="text-[11px] text-muted-foreground">
-          Costs about {Math.round(cost).toLocaleString()} tokens ·{" "}
-          {formatTokensLeft(tokensLeft)} left
+          {tr("improve.cost", {
+            cost: Math.round(cost).toLocaleString(),
+            left: formatTokensLeft(tokensLeft),
+          })}
         </p>
       </div>
     </div>

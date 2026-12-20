@@ -1,0 +1,73 @@
+{
+  "pill, loading": ["text:Loading AI budget…"],
+  "pill, unavailable": ["text:AI budget unavailable"],
+  "pill, plenty left, resets on a date": [
+    "text:900 tokens left",
+    "text:100 of 1,000 tokens used · resets 4/1/2026"
+  ],
+  "pill, running low, no reset date": [
+    "text:150 tokens left",
+    "text:850 of 1,000 tokens used"
+  ],
+  "pill, none left": ["text:0 tokens left"],
+  "pill, no limit": [
+    "text:Unlimited AI tokens",
+    "text:5,000 tokens used · no limit on this account"
+  ],
+  "bar, loading": ["text:Loading AI budget…"],
+  "bar, unavailable": ["text:AI budget unavailable"],
+  "bar, plenty left, resets on a date": [
+    "aria-label:AI token quota",
+    "text:198,800 left",
+    "text:1,200 of 200,000 tokens used · resets 4/1/2026"
+  ],
+  "bar, none left": ["aria-label:AI token quota", "text:No tokens left"],
+  "bar, no limit": [
+    "text:Unlimited",
+    "text:5,000 tokens used · no limit on this account"
+  ],
+  "bar, a run just spent some": [
+    "aria-label:AI token quota",
+    "text:850 left",
+    "text:50 tokens used, 850 left",
+    "text:−50"
+  ],
+  "improve form, its cost": [
+    "text:Suggestions come back in the conversation. Nothing changes until you accept it.",
+    "text:Work from",
+    "aria-label:Source",
+    "text:The current text",
+    "text:Rewrite fields that are already filled in.",
+    "text:The proposal",
+    "text:No proposal on file for this project.",
+    "text:Fields to rewrite",
+    "text:Nothing to rewrite yet. The fields AI can edit are still empty.",
+    "text:Direction",
+    "placeholder:e.g. shorter, or plainer language",
+    "text:Shorter",
+    "text:More formal",
+    "text:Plainer language",
+    "text:More specific",
+    "text:Suggest changes",
+    "text:Costs about 0 tokens · 900 left"
+  ],
+  "improve form, no limit": [
+    "text:Suggestions come back in the conversation. Nothing changes until you accept it.",
+    "text:Work from",
+    "aria-label:Source",
+    "text:The current text",
+    "text:Rewrite fields that are already filled in.",
+    "text:The proposal",
+    "text:No proposal on file for this project.",
+    "text:Fields to rewrite",
+    "text:Nothing to rewrite yet. The fields AI can edit are still empty.",
+    "text:Direction",
+    "placeholder:e.g. shorter, or plainer language",
+    "text:Shorter",
+    "text:More formal",
+    "text:Plainer language",
+    "text:More specific",
+    "text:Suggest changes",
+    "text:Costs about 0 tokens · Unlimited left"
+  ]
+}

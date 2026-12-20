@@ -332,12 +332,9 @@ const DATA = () => [
 const MONTHS = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
 /**
  * Pieces drawn by parts outside this batch, named so they can't hide
- * anything else: the token count's "Unlimited" (quotaStore's
- * formatTokensLeft).
+ * anything else: none left (the token count's words are localized now).
  */
-const OUTSIDE: [RegExp, string][] = [
-  [/^text:Unlimited$/, "quotaStore.formatTokensLeft"],
-];
+const OUTSIDE: [RegExp, string][] = [];
 const englishIn = (entry: string) => {
   let rest = entry;
   for (const [pattern] of OUTSIDE) rest = rest.replace(pattern, "");

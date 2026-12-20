@@ -203,7 +203,7 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
               </p>
               <p className="mt-2">
                 Costs about {cost.toLocaleString()} tokens ·{" "}
-                {formatTokensLeft(tokensLeft())} left.
+                {formatTokensLeft(tokensLeft(), "en")} left.
               </p>
             </div>
 

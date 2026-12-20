@@ -12,15 +12,11 @@ import { describe, expect, it } from "vitest";
  * - store/chatTools.ts: the date is data handed to the AI, not shown.
  * - store/aiErrors.ts: a message still wholly in English (deferred A); its
  *   test reads it with toLocaleDateString.
- * - components/ui/quota-indicator.tsx: its reset date sits in a sentence
- *   still wholly in English; the next batch (formatTokensLeft and
- *   QuotaIndicator) moves it here and takes it off this list.
  */
 const ALLOWED = new Set([
   "src/i18n/dates.ts",
   "src/store/chatTools.ts",
   "src/store/aiErrors.ts",
-  "src/components/ui/quota-indicator.tsx",
 ]);
 const WORDING = [
   /import\s*\{[^}]*\b(format|formatDistanceToNow|formatDistance|formatRelative|formatDistanceStrict)\b[^}]*\}\s*from\s*"date-fns"/,
@@ -51,6 +47,15 @@ describe("dates are written in one place", () => {
         return WORDING.some((pattern) => pattern.test(text));
       });
     expect(offenders).toEqual([]);
+  });
+
+  it("each file left out still words a date: no exception outlives its reason", () => {
+    const root = process.cwd();
+    const stale = [...ALLOWED].filter((file) => {
+      const text = fs.readFileSync(path.join(root, file), "utf8");
+      return !WORDING.some((pattern) => pattern.test(text));
+    });
+    expect(stale).toEqual([]);
   });
 
   it("the guard sees what it looks for", () => {

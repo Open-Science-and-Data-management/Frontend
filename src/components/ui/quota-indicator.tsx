@@ -1,7 +1,9 @@
 import * as React from "react";
 import { Sparkles } from "lucide-react";
 import { Tooltip } from "@/components/ui/tooltip";
-import { useQuotaStore } from "@/store/quotaStore";
+import { useT } from "@/i18n";
+import { useDates } from "@/i18n/dates";
+import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { cn } from "@/utils/cn";
 
 interface QuotaIndicatorProps {
@@ -19,18 +21,21 @@ const useQuota = () => {
 const Pending: React.FC<{ status: string; className?: string }> = ({
   status,
   className,
-}) => (
-  <div
-    className={cn(
-      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground",
-      className,
-    )}
-    data-testid="quota-left"
-  >
-    <Sparkles className="h-3.5 w-3.5" />
-    {status === "error" ? "AI budget unavailable" : "Loading AI budget…"}
-  </div>
-);
+}) => {
+  const say = useT();
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground",
+        className,
+      )}
+      data-testid="quota-left"
+    >
+      <Sparkles className="h-3.5 w-3.5" />
+      {status === "error" ? say("quota.unavailable") : say("quota.loading")}
+    </div>
+  );
+};
 
 // The server reports a limit of 0 for an account with no limit.
 const quotaState = (used: number, limit: number) => {
@@ -52,20 +57,32 @@ const quotaState = (used: number, limit: number) => {
   };
 };
 
-const leftLabel = (left: number) =>
-  left === Infinity ? "Unlimited" : left.toLocaleString();
-
 // A reset date only when the server has one: the policy isn't settled, and
 // promising "the 1st" would be making it up.
-const tooltipText = (used: number, limit: number, resetsAt: Date | null) =>
-  limit === 0
-    ? `${used.toLocaleString()} tokens used · no limit on this account`
-    : `${used.toLocaleString()} of ${limit.toLocaleString()} tokens used${resetsAt ? ` · resets ${resetsAt.toLocaleDateString()}` : ""}`;
+const useTooltipText = () => {
+  const say = useT();
+  const dates = useDates();
+  return (used: number, limit: number, resetsAt: Date | null) =>
+    limit === 0
+      ? say("quota.usedNoLimit", { used: used.toLocaleString() })
+      : resetsAt
+        ? say("quota.usedOfResets", {
+            used: used.toLocaleString(),
+            limit: limit.toLocaleString(),
+            date: dates.date(resetsAt, "system"),
+          })
+        : say("quota.usedOf", {
+            used: used.toLocaleString(),
+            limit: limit.toLocaleString(),
+          });
+};
 
 export const QuotaIndicator: React.FC<QuotaIndicatorProps> = ({
   className,
 }) => {
   const { quota, status } = useQuota();
+  const say = useT();
+  const tooltipText = useTooltipText();
   if (!quota) return <Pending status={status} className={className} />;
   const { used, limit, resets_at } = quota;
   const { left, isEmpty, isLow } = quotaState(used, limit);
@@ -83,8 +100,8 @@ export const QuotaIndicator: React.FC<QuotaIndicatorProps> = ({
       >
         <Sparkles className="h-3.5 w-3.5" />
         {left === Infinity
-          ? "Unlimited AI tokens"
-          : `${leftLabel(left)} tokens left`}
+          ? say("quota.unlimitedTokens")
+          : say("quota.tokensLeft", { left: formatTokensLeft(left) })}
       </div>
     </Tooltip>
   );
@@ -97,6 +114,8 @@ export const QuotaIndicator: React.FC<QuotaIndicatorProps> = ({
  */
 export const QuotaBar: React.FC<{ className?: string }> = ({ className }) => {
   const { quota, status } = useQuota();
+  const say = useT();
+  const tooltipText = useTooltipText();
   const used = quota?.used ?? 0;
   const limit = quota?.limit ?? 0;
   const { unlimited, left, pct, isEmpty, isLow } = quotaState(used, limit);
@@ -143,7 +162,7 @@ export const QuotaBar: React.FC<{ className?: string }> = ({ className }) => {
         {!unlimited && (
           <div
             role="progressbar"
-            aria-label="AI token quota"
+            aria-label={say("quota.meter")}
             aria-valuenow={used}
             aria-valuemin={0}
             aria-valuemax={limit}
@@ -167,16 +186,19 @@ export const QuotaBar: React.FC<{ className?: string }> = ({ className }) => {
           data-testid="quota-left"
         >
           {isEmpty
-            ? "No tokens left"
+            ? say("quota.noneLeft")
             : unlimited
-              ? "Unlimited"
-              : `${leftLabel(left)} left`}
+              ? formatTokensLeft(left)
+              : say("quota.left", { left: formatTokensLeft(left) })}
         </span>
 
         {/* Announced, not just shown: the cost of a run is easy to miss. */}
         <span aria-live="polite" className="sr-only">
           {spent !== null
-            ? `${spent.toLocaleString()} tokens used, ${leftLabel(left)} left`
+            ? say("quota.spent", {
+                spent: spent.toLocaleString(),
+                left: formatTokensLeft(left),
+              })
             : ""}
         </span>
         {spent !== null && (

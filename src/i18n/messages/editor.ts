@@ -492,6 +492,10 @@ export const editorMessages = {
   },
   "improve.stop": { th: "หยุด", en: "Stop" },
   "improve.suggest": { th: "เสนอการเปลี่ยนแปลง", en: "Suggest changes" },
+  "improve.cost": {
+    th: "ใช้ประมาณ {cost} โทเคน · เหลือ {left}",
+    en: "Costs about {cost} tokens · {left} left",
+  },
   "improve.preset.shorter": { th: "สั้นลง", en: "Shorter" },
   "improve.preset.formal": { th: "เป็นทางการขึ้น", en: "More formal" },
   "improve.preset.plainer": { th: "ภาษาง่ายขึ้น", en: "Plainer language" },

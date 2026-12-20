@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { getLocale, translateIn, type Locale } from "@/i18n";
 import type { AiQuota } from "@/api/aiContract";
 import { http } from "@/api/http";
 import {
@@ -83,8 +84,19 @@ export const useQuotaStore = create<QuotaState>()((set, get) => ({
   },
 }));
 
-/** "1,200 left" while known; nothing to claim while it isn't. */
-export const formatTokensLeft = (left: number | null) =>
-  left === null ? "…" : left === Number.POSITIVE_INFINITY ? "Unlimited" : left.toLocaleString();
+/**
+ * Tokens left, in words ("1,200" · "Unlimited" · "ไม่จำกัด"); nothing to
+ * claim while the server hasn't said. Only the words follow the language:
+ * the value counted with (tokensLeft) stays a number.
+ */
+export const formatTokensLeft = (
+  left: number | null,
+  locale: Locale = getLocale(),
+) =>
+  left === null
+    ? "…"
+    : left === Number.POSITIVE_INFINITY
+      ? translateIn(locale, "quota.unlimited")
+      : left.toLocaleString();
 
 onSessionChange(() => useQuotaStore.setState({ quota: null, status: "idle" }));
