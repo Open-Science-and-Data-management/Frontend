@@ -8,7 +8,11 @@ import {
   type WritePlan,
 } from "@/config/dcc/writes";
 import { useAuthStore } from "@/store/authStore";
-import { onSessionChange } from "@/config/current-user";
+import {
+  currentSession,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
 import {
   editorStamp,
   isEditorStampCurrent,
@@ -38,7 +42,8 @@ interface DccState {
   /**
    * "saved" once the answer is saved for its plan, also when the checklist
    * moved to another plan meanwhile (it's then not shown there); "cancelled"
-   * only when nothing was written (audit F-5).
+   * when nothing was written (audit F-5), or when someone else signed in
+   * meanwhile: the outcome isn't theirs to see (F9-2).
    */
   choose: (
     itemId: string,
@@ -175,6 +180,12 @@ const writeOption = async (
 };
 
 let loadToken = 0;
+/**
+ * Which opening of the checklist this is: it changes whenever the plan it
+ * shows does, so p1 → p2 → p1 is a new one (F9-2). Loading the same plan
+ * again isn't.
+ */
+let opening = 0;
 
 export const useDccStore = create<DccState>()((set, get) => {
   /**
@@ -185,8 +196,21 @@ export const useDccStore = create<DccState>()((set, get) => {
   const persist = async (answer: DccAnswer): Promise<boolean> => {
     const dmpId = get().dmpId;
     if (!dmpId) return false;
-    const saved = await dccApi.save(dmpId, answer);
+    // Whose save this is: once someone else signs in, its outcome, saved or
+    // failed, isn't shown to them, even on the same plan (F9-2).
+    const session = currentSession();
+    const opened = opening;
+    let saved: DccAnswer;
+    try {
+      saved = await dccApi.save(dmpId, answer);
+    } catch (error) {
+      if (!isCurrentSession(session)) return false;
+      throw error;
+    }
+    if (!isCurrentSession(session)) return false;
     if (get().dmpId !== dmpId) return true;
+    // Saved for p1, but p1 was left and opened again: its load stands.
+    if (opening !== opened) return true;
     set((s) => ({
       answers: { ...s.answers, [saved.item_id]: saved },
       mode: dccApi.currentMode(),
@@ -287,8 +311,18 @@ export const useDccStore = create<DccState>()((set, get) => {
     clear: async (itemId) => {
       const dmpId = get().dmpId;
       if (!canWrite(dmpId)) return;
-      await dccApi.clear(dmpId, itemId);
+      // As for saving: someone else signed in since sees nothing of it.
+      const session = currentSession();
+      const opened = opening;
+      try {
+        await dccApi.clear(dmpId, itemId);
+      } catch (error) {
+        if (!isCurrentSession(session)) return;
+        throw error;
+      }
+      if (!isCurrentSession(session)) return;
       if (get().dmpId !== dmpId) return;
+      if (opening !== opened) return;
       set((s) => {
         const { [itemId]: _gone, ...rest } = s.answers;
         return { answers: rest, mode: dccApi.currentMode() };
@@ -313,6 +347,10 @@ export const useDccStore = create<DccState>()((set, get) => {
       return true;
     },
   };
+});
+
+useDccStore.subscribe((state, before) => {
+  if (state.dmpId !== before.dmpId) opening += 1;
 });
 
 // One person's checklist never outlives their session in a shared tab: the
