@@ -104,7 +104,7 @@ export const tasksApi = {
       removed?: number;
       kept?: number;
       data?: Wire[];
-    }>(`/dmps/${dmpId}/tasks/generated`, { mode, tasks }),
+    }>(`/dmps/${encodeURIComponent(dmpId)}/tasks/generated`, { mode, tasks }),
   update: (id: string, patch: TaskInput) =>
     one(http.patch<Wire>(`/tasks/${id}`, patch)),
   complete: (id: string) => one(http.post<Wire>(`/tasks/${id}/complete`)),
@@ -125,7 +125,7 @@ export const tasksApi = {
     one(http.delete<Wire>(`/tasks/${id}/evidence`)),
 
   reopenOffers: async (dmpId: string) =>
-    (await http.get<List<ServerReopenOffer>>(`/dmps/${dmpId}/reopen-offers`))
+    (await http.get<List<ServerReopenOffer>>(`/dmps/${encodeURIComponent(dmpId)}/reopen-offers`))
       .data,
   acceptOffer: (offerId: string, taskIds: string[]) =>
     http.post<{ reopened?: number }>(`/reopen-offers/${offerId}/accept`, {

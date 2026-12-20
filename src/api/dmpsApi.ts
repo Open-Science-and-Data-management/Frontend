@@ -143,6 +143,9 @@ export interface DraftConflict {
 
 const INCLUDE_ALL = "draft,versions,readiness";
 
+/** `/dmps/:id`, the id kept to one path segment whatever it holds (F5). */
+const dmpApiPath = (dmpId: string) => `/dmps/${encodeURIComponent(dmpId)}`;
+
 export const dmpsApi = {
   /** `GET /dmps`: a researcher's own plans, or a project's for reviewers. */
   list: async (
@@ -174,7 +177,7 @@ export const dmpsApi = {
 
   /** `GET /dmps/:id` with draft (author only), versions and readiness. */
   get: (dmpId: string, include = INCLUDE_ALL) =>
-    http.get<ServerDmp>(`/dmps/${dmpId}`, { query: { include } }),
+    http.get<ServerDmp>(dmpApiPath(dmpId), { query: { include } }),
 
   /** `POST /dmps`: an empty plan, optionally on a project. */
   create: (projectId?: string) =>
@@ -183,46 +186,46 @@ export const dmpsApi = {
   /** `PUT /dmps/:id/draft`: the whole draft, guarded by its revision. */
   saveDraft: (dmpId: string, draft: DmpDraft, revision: number) =>
     http.put<{ draft_revision: number; draft: Record<string, unknown> }>(
-      `/dmps/${dmpId}/draft`,
+      `${dmpApiPath(dmpId)}/draft`,
       { draft_revision: revision, draft },
     ),
 
   discard: (dmpId: string) =>
-    http.post<ServerDmp>(`/dmps/${dmpId}/draft/discard`),
+    http.post<ServerDmp>(`${dmpApiPath(dmpId)}/draft/discard`),
   restore: (dmpId: string, number: number, revision: number) =>
-    http.post<ServerDmp>(`/dmps/${dmpId}/draft/restore`, {
+    http.post<ServerDmp>(`${dmpApiPath(dmpId)}/draft/restore`, {
       number,
       draft_revision: revision,
     }),
-  archive: (dmpId: string) => http.post<ServerDmp>(`/dmps/${dmpId}/archive`),
+  archive: (dmpId: string) => http.post<ServerDmp>(`${dmpApiPath(dmpId)}/archive`),
   unarchive: (dmpId: string) =>
-    http.post<ServerDmp>(`/dmps/${dmpId}/unarchive`),
+    http.post<ServerDmp>(`${dmpApiPath(dmpId)}/unarchive`),
 
   submit: (dmpId: string, revision: number) =>
-    http.post<ServerDmp>(`/dmps/${dmpId}/submit`, {
+    http.post<ServerDmp>(`${dmpApiPath(dmpId)}/submit`, {
       draft_revision: revision,
     }),
   finalize: (dmpId: string, revision: number) =>
-    http.post<ServerDmp>(`/dmps/${dmpId}/finalize`, {
+    http.post<ServerDmp>(`${dmpApiPath(dmpId)}/finalize`, {
       draft_revision: revision,
     }),
   saveMinorEdits: (dmpId: string, revision: number) =>
-    http.post<ServerVersion>(`/dmps/${dmpId}/minor-edits`, {
+    http.post<ServerVersion>(`${dmpApiPath(dmpId)}/minor-edits`, {
       draft_revision: revision,
     }),
   submitRevision: (dmpId: string, revision: number) =>
-    http.post<ServerVersion>(`/dmps/${dmpId}/revisions`, {
+    http.post<ServerVersion>(`${dmpApiPath(dmpId)}/revisions`, {
       draft_revision: revision,
     }),
 
   /** Committee and chief only. */
   approve: (dmpId: string, number: number, position: string, note?: string) =>
-    http.post<ServerVersion>(`/dmps/${dmpId}/versions/${number}/approve`, {
+    http.post<ServerVersion>(`${dmpApiPath(dmpId)}/versions/${number}/approve`, {
       position,
       ...(note?.trim() ? { note: note.trim() } : {}),
     }),
   reject: (dmpId: string, number: number, position: string, note: string) =>
-    http.post<ServerVersion>(`/dmps/${dmpId}/versions/${number}/reject`, {
+    http.post<ServerVersion>(`${dmpApiPath(dmpId)}/versions/${number}/reject`, {
       position,
       note,
     }),

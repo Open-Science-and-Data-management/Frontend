@@ -2,7 +2,7 @@ import React from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useT, type MessageKey } from "@/i18n";
-import { useDmpStore } from "@/store/dmpStore";
+import { planIdOrNull, useDmpStore } from "@/store/dmpStore";
 
 /**
  * Every screen that works on one plan carries the plan's id in its URL
@@ -126,13 +126,16 @@ export const PlanRoute: React.FC<{ children: React.ReactNode }> = ({
   const archived = Boolean(record?.archived_at);
   // The plan this screen has opened, to tell "closed here" from "loading".
   const openedFor = React.useRef<string | null>(null);
+  // An id that isn't a plan id opens nothing: not found, without asking
+  // the server, and the plan open or last opened stays as it was.
+  const valid = planIdOrNull(dmpId) !== null;
 
   React.useEffect(() => {
-    if (!dmpId) return;
+    if (!dmpId || !valid) return;
     if (useDmpStore.getState().openDmpId !== dmpId)
       useDmpStore.getState().openDmp(dmpId);
     openedFor.current = dmpId;
-  }, [dmpId]);
+  }, [dmpId, valid]);
 
   // Coming back to this tab: pick up what other tabs did meanwhile (an
   // archive, a submit, edits), so this one doesn't keep working on a plan
@@ -162,6 +165,7 @@ export const PlanRoute: React.FC<{ children: React.ReactNode }> = ({
   }, [dmpId, archived, current, saveState]);
 
   if (!dmpId) return <Navigate to="/dmps" replace />;
+  if (!valid) return <PlanProblem problem="not_found" />;
   if (openError?.dmpId === dmpId)
     return (
       <PlanProblem

@@ -39,7 +39,7 @@ export const aiThreadApi = {
     opts: { before?: string; limit?: number } = {},
   ): Promise<ThreadPage> => {
     const page = await http.get<List<ServerThreadEntry>>(
-      `/dmps/${scope}/ai-thread`,
+      `/dmps/${encodeURIComponent(scope)}/ai-thread`,
       { query: { before: opts.before, limit: opts.limit ?? THREAD_PAGE_SIZE } },
     );
     return { entries: page.data, hasMore: page.has_more };
@@ -52,13 +52,13 @@ export const aiThreadApi = {
     status: "accepted" | "rejected" | "stale",
     staleReason?: string,
   ) =>
-    http.put<ServerThreadEntry>(`/dmps/${scope}/ai-thread/${entryId}`, {
+    http.put<ServerThreadEntry>(`/dmps/${encodeURIComponent(scope)}/ai-thread/${entryId}`, {
       status,
       ...(staleReason ? { stale_reason: staleReason } : {}),
     }),
 
   /** `POST /dmps/:scope/ai-thread/clear`: hides the chat, keeps the record. */
-  clear: (scope: string) => http.post(`/dmps/${scope}/ai-thread/clear`),
+  clear: (scope: string) => http.post(`/dmps/${encodeURIComponent(scope)}/ai-thread/clear`),
 
   /** `POST /ai-thread/adopt`: an unscoped chat joins the plan it produced. */
   adopt: (to: string) => http.post("/ai-thread/adopt", { from: "unscoped", to }),

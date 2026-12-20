@@ -1326,6 +1326,9 @@ export const useDmpStore = create<DmpDraftState>()(
         },
 
         openDmp: (id) => {
+          // Not a plan id (a malformed link, say): nothing is fetched and
+          // nothing changes, not the plan open nor the one last opened (F5).
+          if (planIdOrNull(id) === null) return undefined;
           if (
             get().openDmpId === id &&
             !get().opening &&

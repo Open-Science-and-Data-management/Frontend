@@ -238,7 +238,7 @@ export const runAiAction = (
   action: "chat" | "suggest" | "regenerate-field" | "generate-tasks" | "checklist",
   body: Record<string, unknown>,
   opts?: Parameters<typeof streamAiAction>[2],
-) => streamAiAction(`/dmps/${scope}/ai/${action}`, body, opts);
+) => streamAiAction(`/dmps/${encodeURIComponent(scope)}/ai/${action}`, body, opts);
 
 /** `POST /ai/analyze-proposal`: creates the plan only if the run succeeds. */
 export const analyzeProposalStream = (
