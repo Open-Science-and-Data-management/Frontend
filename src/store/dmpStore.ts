@@ -35,6 +35,7 @@ import {
   type ServerVersion,
 } from "@/api/dmpsApi";
 import { ApiError } from "@/api/http";
+import { errorText } from "@/api/errorText";
 import { analyzeProposalStream, runAiAction } from "@/api/aiStream";
 import { useToastStore } from "@/store/toastStore";
 import { useAiThread } from "@/store/aiThread";
@@ -390,6 +391,20 @@ const fail = (title: string, err: unknown) => {
       err instanceof ApiError || err instanceof Error
         ? err.message
         : "Please try again.",
+    variant: "destructive",
+  });
+  return false;
+};
+
+/**
+ * `fail` with the title as a message ({ key }) and the reason through
+ * `errorText`, so both read in the chosen language where the app has words
+ * for them; the server's own reason is kept as it gave it.
+ */
+const failWith = (title: MessageKey, err: unknown) => {
+  useToastStore.getState().toast({
+    title: { key: title },
+    description: errorText(err).message,
     variant: "destructive",
   });
   return false;
@@ -1513,7 +1528,7 @@ export const useDmpStore = create<DmpDraftState>()(
                 .catch(() => {});
             return true;
           } catch (err) {
-            return fail("Couldn't restore the plan", err);
+            return failWith("planAction.unarchiveFailed", err);
           }
         },
 
@@ -1589,7 +1604,7 @@ export const useDmpStore = create<DmpDraftState>()(
             await get().refreshDmp(dmpId);
             return true;
           } catch (err) {
-            return fail("The plan wasn't approved", err);
+            return failWith("planAction.approveFailed", err);
           }
         },
 
@@ -1609,7 +1624,7 @@ export const useDmpStore = create<DmpDraftState>()(
             await get().refreshDmp(dmpId);
             return true;
           } catch (err) {
-            return fail("The plan wasn't sent back", err);
+            return failWith("planAction.returnFailed", err);
           }
         },
 
@@ -1921,7 +1936,7 @@ export const useDmpStore = create<DmpDraftState>()(
             load(plan);
             return plan.dmp_id;
           } catch (err) {
-            fail("Couldn't start a new plan", err);
+            failWith("planAction.startFailed", err);
             return undefined;
           }
         },
@@ -2096,7 +2111,7 @@ export const useDmpStore = create<DmpDraftState>()(
             clear();
             return "archived";
           } catch (err) {
-            fail("Couldn't leave the plan", err);
+            failWith("planAction.leaveFailed", err);
             return "kept";
           }
         },
