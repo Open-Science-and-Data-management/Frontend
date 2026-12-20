@@ -2,7 +2,7 @@ import type { Text } from "./text";
 
 /**
  * Failures the app words itself (not the server): by their code, and the
- * plan actions that failed. The English is what the app has said so far.
+ * plan, task, sign-in and chat actions that failed. The English is what the app has said so far.
  */
 export const errorMessages = {
   "error.unknown": { th: "โปรดลองอีกครั้ง", en: "Please try again." },
@@ -47,5 +47,111 @@ export const errorMessages = {
   "planAction.leaveFailed": {
     th: "ออกจากแผนไม่สำเร็จ",
     en: "Couldn't leave the plan",
+  },
+
+  // A task action that failed (the toast's title; the reason goes under it).
+  "taskAction.createFailed": {
+    th: "สร้างงานไม่สำเร็จ",
+    en: "The task wasn't created",
+  },
+  "taskAction.generatedSaveFailed": {
+    th: "บันทึกงานไม่สำเร็จ",
+    en: "The tasks weren't saved",
+  },
+  "taskAction.updateFailed": {
+    th: "อัปเดตงานไม่สำเร็จ",
+    en: "The task wasn't updated",
+  },
+  "taskAction.stepAddFailed": {
+    th: "เพิ่มขั้นตอนไม่สำเร็จ",
+    en: "The step wasn't added",
+  },
+  "taskAction.stepRenameFailed": {
+    th: "เปลี่ยนชื่อขั้นตอนไม่สำเร็จ",
+    en: "The step wasn't renamed",
+  },
+  "taskAction.stepUpdateFailed": {
+    th: "อัปเดตขั้นตอนไม่สำเร็จ",
+    en: "The step wasn't updated",
+  },
+  "taskAction.stepRemoveFailed": {
+    th: "ลบขั้นตอนไม่สำเร็จ",
+    en: "The step wasn't removed",
+  },
+  "taskAction.stepsSaveFailed": {
+    th: "บันทึกขั้นตอนไม่สำเร็จ",
+    en: "The steps weren't saved",
+  },
+  "taskAction.evidenceAttachFailed": {
+    th: "แนบหลักฐานไม่สำเร็จ",
+    en: "The evidence wasn't attached",
+  },
+  "taskAction.evidenceRemoveFailed": {
+    th: "นำหลักฐานออกไม่สำเร็จ",
+    en: "The evidence wasn't removed",
+  },
+  "taskAction.closeFailed": {
+    th: "ปิดงานไม่สำเร็จ",
+    en: "The task wasn't closed",
+  },
+  "taskAction.reopenFailed": {
+    th: "เปิดงานอีกครั้งไม่สำเร็จ",
+    en: "The task wasn't reopened",
+  },
+  "taskAction.cancelFailed": {
+    th: "ยกเลิกงานไม่สำเร็จ",
+    en: "The task wasn't cancelled",
+  },
+  "taskAction.hasRecordedWork": {
+    th: "งานนี้มีงานที่บันทึกไว้แล้ว",
+    en: "This task has recorded work",
+  },
+  "taskAction.deleteFailed": {
+    th: "ลบงานไม่สำเร็จ",
+    en: "The task wasn't deleted",
+  },
+  "taskAction.offersLoadFailed": {
+    th: "โหลดงานที่จะเปิดอีกครั้งไม่สำเร็จ",
+    en: "Couldn't load tasks to reopen",
+  },
+  "taskAction.offerReopenFailed": {
+    th: "เปิดงานอีกครั้งไม่สำเร็จ",
+    en: "The tasks weren't reopened",
+  },
+  "taskAction.offerDismissFailed": {
+    th: "ปิดข้อเสนอนี้ไม่สำเร็จ",
+    en: "Couldn't dismiss it",
+  },
+
+  // Signing in or up, refused (shown on the form).
+  "auth.badSignIn": {
+    th: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง",
+    en: "Username or password is incorrect.",
+  },
+  "auth.usernameTaken": {
+    th: "ชื่อผู้ใช้นี้มีผู้ใช้แล้ว",
+    en: "That username is already taken.",
+  },
+  "auth.emailTaken": {
+    th: "มีบัญชีที่ใช้อีเมลนี้อยู่แล้ว",
+    en: "An account with this email already exists.",
+  },
+  "auth.failed": {
+    th: "เกิดข้อผิดพลาด โปรดลองอีกครั้ง",
+    en: "Something went wrong. Please try again.",
+  },
+
+  // Accepting all of a chat message's changes: those that weren't applied.
+  "chatAction.notAppliedOne": {
+    th: "{count} รายการไม่ได้นำไปใช้",
+    en: "{count} change not applied",
+  },
+  "chatAction.notAppliedOther": {
+    th: "{count} รายการไม่ได้นำไปใช้",
+    en: "{count} changes not applied",
+  },
+  "chatAction.notAppliedBody": {
+    th: "แผนเปลี่ยนไปแล้วหลังจากที่เสนอการแก้ไขเหล่านี้",
+    en: "The plan moved on since they were suggested.",
   },
 } satisfies Record<string, Text>;

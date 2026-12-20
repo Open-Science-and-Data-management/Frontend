@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { tasksApi, type ServerReopenOffer, type TaskInput } from "@/api/tasksApi";
 import { ApiError } from "@/api/http";
+import { errorText } from "@/api/errorText";
+import type { MessageKey } from "@/i18n";
 import { useToastStore } from "@/store/toastStore";
 import {
   currentSession,
@@ -72,10 +74,15 @@ const progressOf = (checklist: TaskChecklistItem[]) =>
         (checklist.filter((i) => i.done).length / checklist.length) * 100,
       );
 
-const fail = (title: string, err: unknown) =>
+/**
+ * Says a task action failed: the title as a message ({ key }) and the reason
+ * through `errorText`, so both read in the chosen language where the app has
+ * words for them; the server's own reason is kept as it gave it.
+ */
+const fail = (title: MessageKey, err: unknown) =>
   useToastStore.getState().toast({
-    title,
-    description: err instanceof Error ? err.message : "Please try again.",
+    title: { key: title },
+    description: errorText(err).message,
     variant: "destructive",
   });
 
@@ -124,7 +131,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
   /** Shows `optimistic` now, then the server's copy; rolls back on refusal. */
   const change = async (
     taskId: string,
-    title: string,
+    title: MessageKey,
     request: () => Promise<Task>,
     optimistic?: (task: Task) => Task,
   ) => {
@@ -168,7 +175,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
         if (isCurrentSession(session)) put(created);
         return created;
       } catch (err) {
-        fail("The task wasn't created", err);
+        fail("taskAction.createFailed", err);
         return undefined;
       }
     },
@@ -186,7 +193,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
         return true;
       } catch (err) {
         if (!isCurrentSession(session)) return false;
-        fail("The tasks weren't saved", err);
+        fail("taskAction.generatedSaveFailed", err);
         return false;
       }
     },
@@ -207,7 +214,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
         };
       } catch (err) {
         if (!isCurrentSession(session)) return null;
-        fail("The tasks weren't saved", err);
+        fail("taskAction.generatedSaveFailed", err);
         return null;
       }
     },
@@ -215,20 +222,20 @@ export const useTaskStore = create<TaskState>()((set, get) => {
     updateTask: (id, patch) =>
       change(
         id,
-        "The task wasn't updated",
+        "taskAction.updateFailed",
         () => tasksApi.update(id, patch as TaskInput),
         (t) => ({ ...t, ...patch }) as Task,
       ),
 
     addChecklistItem: (taskId, label) =>
-      change(taskId, "The step wasn't added", () =>
+      change(taskId, "taskAction.stepAddFailed", () =>
         tasksApi.addStep(taskId, label),
       ),
 
     renameChecklistItem: (taskId, itemId, label) =>
       change(
         taskId,
-        "The step wasn't renamed",
+        "taskAction.stepRenameFailed",
         () => tasksApi.updateStep(taskId, itemId, { label }),
         (t) => ({
           ...t,
@@ -245,7 +252,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
       if (!item) return Promise.resolve(false);
       return change(
         taskId,
-        "The step wasn't updated",
+        "taskAction.stepUpdateFailed",
         () => tasksApi.updateStep(taskId, itemId, { done: !item.done }),
         (t) => {
           const checklist = (t.checklist ?? []).map((i) =>
@@ -259,7 +266,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
     removeChecklistItem: (taskId, itemId) =>
       change(
         taskId,
-        "The step wasn't removed",
+        "taskAction.stepRemoveFailed",
         () => tasksApi.removeStep(taskId, itemId),
         (t) => ({
           ...t,
@@ -268,17 +275,17 @@ export const useTaskStore = create<TaskState>()((set, get) => {
       ),
 
     replaceChecklist: (taskId, labels) =>
-      change(taskId, "The steps weren't saved", () =>
+      change(taskId, "taskAction.stepsSaveFailed", () =>
         tasksApi.replaceChecklist(taskId, labels),
       ),
 
     setEvidence: (taskId, evidence) =>
-      change(taskId, "The evidence wasn't attached", () =>
+      change(taskId, "taskAction.evidenceAttachFailed", () =>
         tasksApi.setEvidence(taskId, evidence),
       ),
 
     clearEvidence: (taskId) =>
-      change(taskId, "The evidence wasn't removed", () =>
+      change(taskId, "taskAction.evidenceRemoveFailed", () =>
         tasksApi.clearEvidence(taskId),
       ),
 
@@ -291,16 +298,16 @@ export const useTaskStore = create<TaskState>()((set, get) => {
       } catch (err) {
         // Missing evidence is explained by the caller, with what's needed.
         if (!(err instanceof ApiError && err.code === "evidence_required"))
-          fail("The task wasn't closed", err);
+          fail("taskAction.closeFailed", err);
         return false;
       }
     },
 
     reopenTask: (taskId) =>
-      change(taskId, "The task wasn't reopened", () => tasksApi.reopen(taskId)),
+      change(taskId, "taskAction.reopenFailed", () => tasksApi.reopen(taskId)),
 
     cancelTask: (taskId) =>
-      change(taskId, "The task wasn't cancelled", () => tasksApi.cancel(taskId)),
+      change(taskId, "taskAction.cancelFailed", () => tasksApi.cancel(taskId)),
 
     deleteTask: async (id) => {
       try {
@@ -310,8 +317,8 @@ export const useTaskStore = create<TaskState>()((set, get) => {
       } catch (err) {
         fail(
           err instanceof ApiError && err.code === "task_has_recorded_work"
-            ? "This task has recorded work"
-            : "The task wasn't deleted",
+            ? "taskAction.hasRecordedWork"
+            : "taskAction.deleteFailed",
           err,
         );
         return false;
@@ -332,7 +339,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
           ],
         }));
       } catch (err) {
-        fail("Couldn't load tasks to reopen", err);
+        fail("taskAction.offersLoadFailed", err);
       }
     },
 
@@ -346,7 +353,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
         if (offer) await reloadPlan(offer.dmp_id);
         return result.reopened ?? taskIds.length;
       } catch (err) {
-        fail("The tasks weren't reopened", err);
+        fail("taskAction.offerReopenFailed", err);
         return 0;
       }
     },
@@ -358,7 +365,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
           reopenOffers: s.reopenOffers.filter((o) => o.offer_id !== offerId),
         }));
       } catch (err) {
-        fail("Couldn't dismiss it", err);
+        fail("taskAction.offerDismissFailed", err);
       }
     },
   };

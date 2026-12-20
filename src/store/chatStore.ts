@@ -392,8 +392,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const skipped = [...outcomes.values()].filter(Boolean).length;
     if (skipped > 0) {
       useToastStore.getState().toast({
-        title: `${skipped} change${skipped === 1 ? "" : "s"} not applied`,
-        description: "The plan moved on since they were suggested.",
+        title: {
+          key:
+            skipped === 1
+              ? "chatAction.notAppliedOne"
+              : "chatAction.notAppliedOther",
+          vars: { count: skipped },
+        },
+        description: { key: "chatAction.notAppliedBody" },
       });
     }
   },

@@ -11,6 +11,8 @@ import type { Registration } from "@/schemas/user";
 import type { User } from "@/types/user";
 import { authApi } from "@/api/authApi";
 import { ApiError, configureHttp, type Session } from "@/api/http";
+import { errorText } from "@/api/errorText";
+import type { Message } from "@/i18n";
 
 /**
  * Who is signed in. Accounts live on the server: sign-in and sign-up get a
@@ -20,19 +22,24 @@ import { ApiError, configureHttp, type Session } from "@/api/http";
  * it checks the session again after a reload.
  */
 
+/**
+ * How a sign-in or sign-up went. `error` is a message for the form to put
+ * into words (in the language chosen while it shows), or the server's own
+ * reason where the app has no words for it.
+ */
 export type AuthResult =
-  { ok: true } | { ok: false; error: string; field?: "username" | "email" };
+  { ok: true } | { ok: false; error: Message; field?: "username" | "email" };
 
 /** Deliberately the same message either way: don't reveal which usernames exist. */
 const BAD_SIGN_IN: AuthResult = {
   ok: false,
-  error: "Username or password is incorrect.",
+  error: { key: "auth.badSignIn" },
 };
 
-/** A failed sign-in or sign-up, in words for the form. */
+/** A failed sign-in or sign-up, as a message for the form. */
 const failure = (err: unknown): AuthResult => {
   if (!(err instanceof ApiError))
-    return { ok: false, error: "Something went wrong. Please try again." };
+    return { ok: false, error: { key: "auth.failed" } };
   switch (err.code) {
     case "invalid_credentials":
       return BAD_SIGN_IN;
@@ -40,16 +47,16 @@ const failure = (err: unknown): AuthResult => {
       return {
         ok: false,
         field: "username",
-        error: "That username is already taken.",
+        error: { key: "auth.usernameTaken" },
       };
     case "email_taken":
       return {
         ok: false,
         field: "email",
-        error: "An account with this email already exists.",
+        error: { key: "auth.emailTaken" },
       };
     default:
-      return { ok: false, error: err.message };
+      return { ok: false, error: errorText(err).message };
   }
 };
 

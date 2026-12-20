@@ -5,6 +5,7 @@ import { Input, type InputProps } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { cn } from "@/utils/cn";
+import { messageText, useT, type Message } from "@/i18n";
 import { Logo } from "@/components/ui/logo";
 
 /** The frame around Sign in and Sign up: no app shell before you're in. */
@@ -40,7 +41,8 @@ export const AuthLayout: React.FC<{
 export const AuthField: React.FC<{
   id: string;
   label: React.ReactNode;
-  error?: string;
+  /** A string as it is, or a message put into words in the chosen language. */
+  error?: Message;
   hint?: string;
   optional?: boolean;
   className?: string;
@@ -50,6 +52,7 @@ export const AuthField: React.FC<{
     "aria-describedby"?: string;
   }) => React.ReactNode;
 }> = ({ id, label, error, hint, optional, className, children }) => {
+  const say = useT();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className={cn("space-y-1", className)}>
@@ -68,7 +71,7 @@ export const AuthField: React.FC<{
       })}
       {error ? (
         <p id={`${id}-error`} className="text-xs text-destructive">
-          {error}
+          {messageText(error, say)}
         </p>
       ) : (
         hint && (

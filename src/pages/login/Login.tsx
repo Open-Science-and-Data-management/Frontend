@@ -2,6 +2,7 @@ import React from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, LogIn } from "lucide-react";
+import { messageText, useT, type Message } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,7 +21,9 @@ export const Login: React.FC = () => {
 
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [error, setError] = React.useState<string>();
+  // The store's reason is a message, put into words as it shows.
+  const [error, setError] = React.useState<Message>();
+  const say = useT();
   const [submitting, setSubmitting] = React.useState(false);
 
   // Back to wherever the guard turned them away from.
@@ -72,7 +75,7 @@ export const Login: React.FC = () => {
               className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              {error}
+              {messageText(error, say)}
             </p>
           )}
 

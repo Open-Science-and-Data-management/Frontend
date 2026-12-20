@@ -16,6 +16,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 import { authApi } from "@/api/authApi";
+import type { Message } from "@/i18n";
 
 type AccountType = "institutional" | "citizen";
 
@@ -102,7 +103,9 @@ export const Register: React.FC = () => {
   const [accountType, setAccountType] =
     React.useState<AccountType>("institutional");
   const [values, setValues] = React.useState(EMPTY);
-  const [errors, setErrors] = React.useState<Partial<Record<string, string>>>(
+  // The form's own checks are strings; the store's reason is a message,
+  // which the field puts into words as it shows.
+  const [errors, setErrors] = React.useState<Partial<Record<string, Message>>>(
     {},
   );
   const [submitting, setSubmitting] = React.useState(false);
