@@ -174,7 +174,11 @@ describe("RegenerateTasksDialog: u2 signing in while u1's tasks are being drafte
   beforeEach(async () => {
     ai = drafting();
     vi.mocked(aiResults.draftTasks).mockReset().mockReturnValueOnce(ai.promise);
-    vi.spyOn(tasksApi, "createGenerated").mockResolvedValue({ added: 1, removed: 1, kept: 0 } as never);
+    vi.spyOn(tasksApi, "createGenerated").mockResolvedValue({
+      added: 1,
+      removed: 1,
+      kept: 0,
+    } as never);
     vi.spyOn(tasksApi, "list").mockResolvedValue([]);
     vi.spyOn(aiErrors, "reportAiError");
     await act(async () => button("Regenerate").click());
