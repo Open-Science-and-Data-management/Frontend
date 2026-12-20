@@ -1,7 +1,7 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
-import { format } from "date-fns";
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -28,6 +28,7 @@ export const CommitteeHome: React.FC = () => {
   const data = useCommitteeDashboard();
   const say = useT();
   const now = new Date();
+  const dates = useDates();
 
   const days = (n: number) =>
     say(n === 1 ? "committee.day.one" : "committee.day.other", { count: n });
@@ -64,7 +65,7 @@ export const CommitteeHome: React.FC = () => {
             <p className="mt-1 text-sm text-muted-foreground">{summary}</p>
           </div>
           <p className="text-sm text-muted-foreground">
-            {format(now, "EEEE, MMMM d")}
+            {dates.date(now, "weekdayLong")}
           </p>
         </div>
 

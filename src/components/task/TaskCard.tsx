@@ -1,6 +1,6 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { toLocalDay } from "@/utils/calendarDate";
-import { format } from "date-fns";
 import { Ban, Link2, Paperclip, ShieldCheck, Trash2 } from "lucide-react";
 import type { Task } from "@/types/task";
 import { hasRecordedWork, useTaskStore } from "@/store/taskStore";
@@ -38,6 +38,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   onEdit,
 }) => {
   const { deleteTask, cancelTask, completeTask, reopenTask } = useTaskStore();
+  const dates = useDates();
   const toast = useToastStore((s) => s.toast);
   const planModeFor = usePlanModeFor();
   const confirm = useConfirm();
@@ -176,7 +177,9 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               <span className="text-warn">Evidence needed to close</span>
             )}
             {task.end_date && (
-              <span>Due {format(toLocalDay(task.end_date), "d MMM yyyy")}</span>
+              <span>
+                Due {dates.date(toLocalDay(task.end_date), "dayMonthYear")}
+              </span>
             )}
           </div>
 

@@ -1,10 +1,10 @@
 import React from "react";
-import { translate as tr } from "@/i18n";
+import { formatDate } from "@/i18n/dates";
+import { translate as tr, useLocale } from "@/i18n";
 import {
   MADMP_SCHEMA_NAME,
   MADMP_SCHEMA_VERSION,
 } from "@/schemas/madmp/vocabularies";
-import { format } from "date-fns";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -16,7 +16,7 @@ import { useProjectStore } from "@/store/projectStore";
 import type { DmpDraft } from "@/types/dmp";
 
 
-const fmtDate = (d: Date | undefined) => (d ? format(d, "PP") : tr("summary.notProvided"));
+const fmtDate = (d: Date | undefined) => (d ? formatDate(d, "date") : tr("summary.notProvided"));
 
 const Section: React.FC<{
   title: string;
@@ -58,6 +58,8 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
   onEditSection,
   draft: shown,
 }) => {
+  // Words and dates here are read as it draws: drawn again when the language changes.
+  useLocale();
   const open = useDmpStore((s) => s.draft);
   const draft = shown ?? open;
   const edit = (section: string) =>

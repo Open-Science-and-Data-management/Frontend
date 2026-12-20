@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { formatDate } from "@/i18n/dates";
 import { useLocale, useT } from "@/i18n";
 import type { Timeline } from "@/config/dashboard";
 
@@ -16,14 +16,7 @@ export const useTimelineText = () => {
         return say(timeline.key, timeline.vars);
       case "dashboard.timeline.starts":
         return say(timeline.key, {
-          date:
-            locale === "th"
-              ? new Intl.DateTimeFormat("th-TH", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                }).format(timeline.date)
-              : format(timeline.date, "MMM d, yyyy"),
+          date: formatDate(timeline.date, "date", locale),
         });
       default:
         return say(timeline.key);

@@ -32,6 +32,7 @@ import { useTaskStore } from "@/store/taskStore";
 import { useToastStore } from "@/store/toastStore";
 import type { Task } from "@/types/task";
 import englishBefore from "./taskEnglish.fixture.json";
+import { englishDates, gregorianYears, thaiDates } from "@/test/dateWords";
 
 /**
  * Task localization (TaskTable, TaskFilters, TaskEvidence). The English the
@@ -755,4 +756,23 @@ describe("notices are messages", () => {
     expect(box.value).toBe(chip.textContent);
     expect(box.value).toMatch(THAI);
   });
+});
+
+describe("dates, in Thai the Thai way (E)", () => {
+  // Where a date showed in English, a Thai one shows now: Buddhist Era
+  // years, Thai months, times relative to now in Thai.
+  for (const [state, reach] of Object.entries(states)) {
+    const english = (englishBefore as Record<string, string[]>)[state] ?? [];
+    if (englishDates(english).length === 0) continue;
+    it(state, async () => {
+      useLocaleStore.setState({ locale: "th" });
+      await reach();
+      const shown = seen();
+      expect(englishDates(shown)).toEqual([]);
+      expect(gregorianYears(shown)).toEqual([]);
+      expect(thaiDates(shown).length).toBeGreaterThanOrEqual(
+        englishDates(english).length,
+      );
+    });
+  }
 });

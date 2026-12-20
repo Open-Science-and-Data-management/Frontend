@@ -1,11 +1,11 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { fromLocalDay, toLocalDay } from "@/utils/calendarDate";
 import {
   addDays,
   differenceInCalendarDays,
   eachWeekOfInterval,
   endOfWeek,
-  format,
   startOfDay,
   startOfWeek,
 } from "date-fns";
@@ -66,6 +66,7 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
   onEdit,
 }) => {
   const updateTask = useTaskStore((s) => s.updateTask);
+  const dates = useDates();
   const [drag, setDrag] = React.useState<DragState | null>(null);
   /**
    * A drag ends with a click event, and by then `drag` is already cleared —
@@ -216,7 +217,7 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
                   className="absolute top-0 h-full border-l pl-1 pt-2 text-[11px] text-muted-foreground"
                   style={{ left: offsetOf(week) * DAY_WIDTH }}
                 >
-                  {format(week, "d MMM")}
+                  {dates.date(week, "dayMonth")}
                 </div>
               ))}
             </div>
@@ -287,7 +288,7 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
                         <div
                           role="button"
                           tabIndex={0}
-                          aria-label={`${task.title}, ${format(place.start, "d MMM")} to ${format(place.end, "d MMM")}`}
+                          aria-label={`${task.title}, ${dates.date(place.start, "dayMonth")} to ${dates.date(place.end, "dayMonth")}`}
                           onPointerDown={(e) => beginDrag(e, task, "move")}
                           onClick={() => {
                             if (draggedRef.current) {

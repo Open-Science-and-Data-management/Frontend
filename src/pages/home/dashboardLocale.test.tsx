@@ -16,6 +16,7 @@ import { CommitteeHome } from "@/pages/review/CommitteeHome";
 import { ProjectProgressList } from "@/components/dashboard/ProjectProgressList";
 import { AwaitingReviewList } from "@/components/dashboard/AwaitingReviewList";
 import englishBefore from "./dashboardEnglish.fixture.json";
+import { englishDates, gregorianYears, thaiDates } from "@/test/dateWords";
 
 /**
  * Dashboard and landing localization: the researcher's dashboard (and its
@@ -666,6 +667,25 @@ describe("a plan's timeline, worded by the page", () => {
       act(() => useLocaleStore.getState().setLocale("th"));
       expect(seen()).toContain(
         `text:${translate("awaiting.version" as MessageKey, { number: 1 })} · ${translate("awaiting.first" as MessageKey)} · ${thai}`,
+      );
+    });
+  }
+});
+
+describe("dates, in Thai the Thai way (E)", () => {
+  // Where a date showed in English, a Thai one shows now: Buddhist Era
+  // years, Thai months, times relative to now in Thai.
+  for (const [state, reach] of Object.entries(states)) {
+    const english = before[state] ?? [];
+    if (englishDates(english).length === 0) continue;
+    it(state, async () => {
+      useLocaleStore.setState({ locale: "th" });
+      await reach();
+      const shown = seen();
+      expect(englishDates(shown)).toEqual([]);
+      expect(gregorianYears(shown)).toEqual([]);
+      expect(thaiDates(shown).length).toBeGreaterThanOrEqual(
+        englishDates(english).length,
       );
     });
   }

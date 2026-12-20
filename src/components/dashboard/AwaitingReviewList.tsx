@@ -1,6 +1,6 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Link } from "react-router-dom";
-import { format } from "date-fns";
 import { ChevronRight, ClipboardCheck } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -38,6 +38,7 @@ export const AwaitingReviewList: React.FC<{
   total: number;
 }> = ({ items, total }) => {
   const say = useT();
+  const dates = useDates();
   const timelineText = useTimelineText();
   return (
     <DashboardSection
@@ -84,7 +85,7 @@ export const AwaitingReviewList: React.FC<{
                     </p>
                   </div>
                   <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
-                    {format(item.version.created_at, "MMM d")}
+                    {dates.date(item.version.created_at, "monthDay")}
                   </span>
                   <WaitTag days={item.daysWaiting} />
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

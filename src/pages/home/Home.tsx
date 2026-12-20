@@ -1,7 +1,7 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
-import { format } from "date-fns";
 import {
   CalendarClock,
   FileText,
@@ -93,6 +93,7 @@ const Dashboard: React.FC<{
   const tokensLeft = useQuotaStore((s) => s.tokensLeft());
 
   const now = new Date();
+  const dates = useDates();
   // A draft still being written is the most likely thing to pick back up.
   const openDraft =
     lastActive?.status === "draft" && draftHasContent(lastActive.draft)
@@ -139,7 +140,7 @@ const Dashboard: React.FC<{
           <p className="mt-1 text-sm text-muted-foreground">{summaryText}</p>
         </div>
         <p className="text-sm text-muted-foreground">
-          {format(now, "EEEE, MMMM d")}
+          {dates.date(now, "weekdayLong")}
         </p>
       </div>
 
@@ -207,9 +208,9 @@ const Dashboard: React.FC<{
               say("dash.overdue", { count: data.overdue.length }),
             data.nextDue
               ? say("dash.nextDue", {
-                  date: format(
+                  date: dates.date(
                     toLocalDay(data.nextDue.task.end_date as Date),
-                    "EEE, MMM d",
+                    "weekdayShort",
                   ),
                 })
               : say("dash.nothingDue"),

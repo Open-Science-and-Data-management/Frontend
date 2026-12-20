@@ -1,7 +1,7 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
-import { formatDistanceToNow } from "date-fns";
 import { Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -24,6 +24,7 @@ const TONES = NOTIFICATION_TONES;
 export const Notifications: React.FC = () => {
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const dates = useDates();
   const user = useCurrentUser();
   // The server only ever lists the signed-in person's own.
   const notifications = useNotificationStore((s) => s.notifications);
@@ -187,9 +188,7 @@ export const Notifications: React.FC = () => {
                         </p>
                       )}
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {formatDistanceToNow(notification.created_at, {
-                          addSuffix: true,
-                        })}
+                        {dates.ago(notification.created_at)}
                       </p>
                     </button>
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { format } from "date-fns";
+import { useDates } from "@/i18n/dates";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LifecycleStage } from "@/types/task";
@@ -27,6 +27,7 @@ export const TaskReadOnlyList: React.FC<{
   tasks: Task[];
   datasets: Dataset[];
 }> = ({ tasks, datasets }) => {
+  const dates = useDates();
   const outputTitle = (id?: string) =>
     datasets.find((d) => d.dataset_id === id)?.title;
 
@@ -84,7 +85,9 @@ export const TaskReadOnlyList: React.FC<{
                   </div>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
-                  {task.end_date ? format(task.end_date, "PP") : "No due date"}
+                  {task.end_date
+                    ? dates.date(task.end_date, "date")
+                    : "No due date"}
                 </td>
                 <td className="max-w-[12rem] truncate px-3 py-2 text-xs text-muted-foreground">
                   {evidence ?? "None yet"}

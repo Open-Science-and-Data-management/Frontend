@@ -1,5 +1,5 @@
 import React from "react";
-import { format } from "date-fns";
+import { useDates } from "@/i18n/dates";
 import { Chip } from "@/components/ui/chip";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { userFullName } from "@/schemas/user";
@@ -36,6 +36,7 @@ export const useDeciderName = () => {
 export const VersionHistory: React.FC<{ record: DmpRecord }> = ({ record }) => {
   const deciderName = useDeciderName();
   const say = useT();
+  const dates = useDates();
   const versions = [...record.versions].sort((a, b) => b.number - a.number);
 
   if (versions.length === 0) {
@@ -63,11 +64,11 @@ export const VersionHistory: React.FC<{ record: DmpRecord }> = ({ record }) => {
           </div>
           <p className="text-xs text-muted-foreground">
             {say("reviewHistory.submitted", {
-              date: format(version.created_at, "PP"),
+              date: dates.date(version.created_at, "date"),
             })}
             {version.decided_at &&
               say("reviewHistory.decided", {
-                date: format(version.decided_at, "PP"),
+                date: dates.date(version.decided_at, "date"),
               })}
             {deciderName(version) &&
               say("reviewHistory.by", { name: deciderName(version) ?? "" })}

@@ -1,4 +1,5 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { useQuotaStore } from "@/store/quotaStore";
 import { reportAiError, syncQuota } from "@/store/aiErrors";
 import {
@@ -81,6 +82,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
   const { projects, uploadFile, getUser } = useProjectStore();
   const me = useCurrentUser();
   const say = useT();
+  const dates = useDates();
   // The server records who closed it by id; name them when we know them.
   const closer = task.completed_by ? getUser(task.completed_by) : undefined;
   const closedBy =
@@ -404,7 +406,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
             {closedSentence(
               say,
               task.completed_at
-                ? new Date(task.completed_at).toLocaleDateString()
+                ? dates.date(new Date(task.completed_at), "system")
                 : undefined,
               closedBy,
             )}

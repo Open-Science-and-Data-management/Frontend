@@ -1,6 +1,6 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Link } from "react-router-dom";
-import { format } from "date-fns";
 import { CalendarCheck, ChevronRight } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -26,6 +26,7 @@ export const UpcomingTasks: React.FC<{ items: UpcomingTask[] }> = ({
   items,
 }) => {
   const say = useT();
+  const dates = useDates();
   return (
     <DashboardSection
       title={say("dash.upcoming.title")}
@@ -61,7 +62,7 @@ export const UpcomingTasks: React.FC<{ items: UpcomingTask[] }> = ({
                   </p>
                 </div>
                 <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
-                  {format(toLocalDay(task.end_date as Date), "MMM d")}
+                  {dates.date(toLocalDay(task.end_date as Date), "monthDay")}
                 </span>
                 <DueTag state={state} />
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

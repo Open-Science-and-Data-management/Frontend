@@ -1,6 +1,6 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { useNavigate } from "react-router-dom";
-import { format } from "date-fns";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
@@ -54,6 +54,7 @@ export const VersionHistory: React.FC = () => {
   const record = useDmpStore((s) =>
     s.dmps.find((d) => d.dmp_id === s.openDmpId),
   );
+  const dates = useDates();
   if (!record || record.versions.length === 0) return null;
 
   const active = record.active_version;
@@ -109,7 +110,7 @@ export const VersionHistory: React.FC = () => {
                   </span>
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {format(when, "d MMM yyyy")}
+                  {dates.date(when, "dayMonthYear")}
                   {v.approver &&
                     ` · ${v.approver.name} (${v.approver.position})`}
                   {v.number > 1 &&

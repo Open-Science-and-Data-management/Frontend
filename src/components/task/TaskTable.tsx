@@ -1,6 +1,6 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { dayString, fromDayString, toLocalDay } from "@/utils/calendarDate";
-import { format } from "date-fns";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import {
   CalendarDays,
@@ -262,6 +262,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
   const [draft, setDraft] = React.useState(task.title);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const say = useT();
+  const dates = useDates();
 
   const id = task.task_id as string;
   const isDone = task.status === "done";
@@ -320,8 +321,8 @@ const TaskRow: React.FC<TaskRowProps> = ({
         <span className="text-muted-foreground">{say("task.noDates")}</span>
       );
     if (start && end)
-      return `${format(toLocalDay(start), "d MMM")} → ${format(toLocalDay(end), "d MMM")}`;
-    return format(toLocalDay((start ?? end) as Date), "d MMM yyyy");
+      return `${dates.date(toLocalDay(start), "dayMonth")} → ${dates.date(toLocalDay(end), "dayMonth")}`;
+    return dates.date(toLocalDay((start ?? end) as Date), "dayMonthYear");
   };
 
   const cell = (column: Column) => {

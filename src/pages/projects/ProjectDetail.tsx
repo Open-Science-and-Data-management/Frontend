@@ -1,7 +1,7 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Helmet } from "react-helmet-async";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { format, formatDistanceToNow } from "date-fns";
 import { ArrowLeft, FileText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -20,6 +20,7 @@ import { planHome } from "@/routes/planRoutes";
 export const ProjectDetail: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
+  const dates = useDates();
   const { projects, files, members, getUser, getResearcherFor } =
     useProjectStore();
   const openDmp = useDmpStore((s) => s.openDmp);
@@ -107,7 +108,7 @@ export const ProjectDetail: React.FC = () => {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {formatBytes(proposal.metadata?.byte_size)} ·{" "}
-                      {format(proposal.uploaded_at, "PP")}
+                      {dates.date(proposal.uploaded_at, "date")}
                     </p>
                   </div>
                 </div>
@@ -190,10 +191,7 @@ export const ProjectDetail: React.FC = () => {
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Updated{" "}
-                          {formatDistanceToNow(plan.updated_at, {
-                            addSuffix: true,
-                          })}
+                          Updated {dates.ago(plan.updated_at)}
                         </p>
                       </div>
                       {reviewer ? (

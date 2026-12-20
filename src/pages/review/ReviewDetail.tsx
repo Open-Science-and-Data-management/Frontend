@@ -1,7 +1,7 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Helmet } from "react-helmet-async";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { format } from "date-fns";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -36,6 +36,7 @@ export const ReviewDetail: React.FC = () => {
   const { dmpId } = useParams<{ dmpId: string }>();
   const navigate = useNavigate();
   const say = useT();
+  const dates = useDates();
   const library = useDmpLibrary();
   const reviewer = useCurrentUser();
   const approveDmp = useDmpStore((s) => s.approveDmp);
@@ -175,7 +176,7 @@ export const ReviewDetail: React.FC = () => {
               researcher && userFullName(researcher),
               pending &&
                 say("reviewPage.submittedOn", {
-                  date: format(pending.created_at, "PP"),
+                  date: dates.date(pending.created_at, "date"),
                 }),
             ]
               .filter(Boolean)

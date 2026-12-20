@@ -1,6 +1,6 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { useNavigate } from "react-router-dom";
-import { format, formatDistanceToNow } from "date-fns";
 import { ChevronRight, ClipboardCheck } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -27,6 +27,7 @@ const STATE_CHIP: Record<
 };
 
 type Say = ReturnType<typeof useT>;
+type Dates = ReturnType<typeof useDates>;
 
 const deciderOf = (v: PlanVersion, say: Say) =>
   v.approver
@@ -39,6 +40,7 @@ const statusLine = (
   v: PlanVersion,
   committee: User[],
   say: Say,
+  dates: Dates,
 ) => {
   if (state === "in_review") {
     const who =
@@ -47,7 +49,7 @@ const statusLine = (
         : say("dash.approvals.yourCommittee");
     return say("dash.approvals.waitingOn", {
       who,
-      when: formatDistanceToNow(v.created_at, { addSuffix: true }),
+      when: dates.ago(v.created_at),
     });
   }
   if (state === "returned")
@@ -60,7 +62,7 @@ const statusLine = (
   return v.decided_at
     ? say("dash.approvals.approvedOn", {
         who: deciderOf(v, say),
-        date: format(v.decided_at, "MMM d"),
+        date: dates.date(v.decided_at, "monthDay"),
       })
     : say("dash.approvals.approvedBy", { who: deciderOf(v, say) });
 };
@@ -100,6 +102,7 @@ export const PlanApprovals: React.FC<{ items: PlanApproval[] }> = ({
 }) => {
   const navigate = useNavigate();
   const say = useT();
+  const dates = useDates();
   const openDmp = useDmpStore((s) => s.openDmp);
 
   const open = (item: PlanApproval) => {
@@ -159,6 +162,7 @@ export const PlanApprovals: React.FC<{ items: PlanApproval[] }> = ({
                         item.version,
                         item.committee,
                         say,
+                        dates,
                       )}
                     </p>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

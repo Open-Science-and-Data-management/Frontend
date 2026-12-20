@@ -1,6 +1,6 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Link } from "react-router-dom";
-import { formatDistanceToNow } from "date-fns";
 import { ChevronRight, History } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DashboardSection } from "@/components/dashboard/DashboardSection";
@@ -12,6 +12,7 @@ export const RecentDecisions: React.FC<{ items: MyDecision[] }> = ({
   items,
 }) => {
   const say = useT();
+  const dates = useDates();
   return (
     <DashboardSection
       title={say("decided.title")}
@@ -44,10 +45,7 @@ export const RecentDecisions: React.FC<{ items: MyDecision[] }> = ({
                     </span>
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {version.decided_at &&
-                      formatDistanceToNow(version.decided_at, {
-                        addSuffix: true,
-                      })}
+                    {version.decided_at && dates.ago(version.decided_at)}
                     {version.note && ` · “${version.note}”`}
                   </p>
                 </div>

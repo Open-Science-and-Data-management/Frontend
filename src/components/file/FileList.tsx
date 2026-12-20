@@ -1,5 +1,5 @@
 import React from "react";
-import { format } from "date-fns";
+import { useDates } from "@/i18n/dates";
 import { FileText, Download, Trash2, Upload as UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
@@ -46,6 +46,7 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
     useProjectStore();
   const confirm = useConfirm();
   const toast = useToastStore((s) => s.toast);
+  const dates = useDates();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [purpose, setPurpose] =
     React.useState<FileRecord["purpose"]>("evidence");
@@ -190,9 +191,9 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {formatBytes(record.metadata?.byte_size)} ·{" "}
-                    {format(record.uploaded_at, "PP")}
+                    {dates.date(record.uploaded_at, "date")}
                     {record.superseded_at &&
-                      ` · replaced ${format(record.superseded_at, "PP")}`}
+                      ` · replaced ${dates.date(record.superseded_at, "date")}`}
                   </p>
                 </div>
               </div>

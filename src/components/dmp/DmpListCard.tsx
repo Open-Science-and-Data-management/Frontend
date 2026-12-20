@@ -1,5 +1,5 @@
 import React from "react";
-import { formatDistanceToNow } from "date-fns";
+import { useDates } from "@/i18n/dates";
 import { Database, Users, Calendar } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { DmpRecord } from "@/store/dmpStore";
@@ -31,6 +31,7 @@ export const DmpListCard: React.FC<DmpListCardProps> = ({
   onOpen,
 }) => {
   const say = useT();
+  const dates = useDates();
   return (
     <button
       type="button"
@@ -97,7 +98,7 @@ export const DmpListCard: React.FC<DmpListCardProps> = ({
         <span className="inline-flex items-center gap-1">
           <Calendar className="h-3.5 w-3.5" />
           {say("dmpCard.updated", {
-            when: formatDistanceToNow(dmp.updated_at, { addSuffix: true }),
+            when: dates.ago(dmp.updated_at),
           })}
         </span>
       </div>

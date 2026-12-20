@@ -1,7 +1,7 @@
 import React from "react";
+import { useDates } from "@/i18n/dates";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
-import { formatDistanceToNow } from "date-fns";
 import { ChevronRight, ClipboardCheck, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -20,6 +20,7 @@ const RECENT_LIMIT = 8;
 
 export const ReviewQueue: React.FC = () => {
   const say = useT();
+  const dates = useDates();
   const library = useDmpLibrary();
   const projects = useProjectStore((s) => s.projects);
   const getUser = useProjectStore((s) => s.getUser);
@@ -133,7 +134,7 @@ export const ReviewQueue: React.FC = () => {
                       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3.5 w-3.5" />
                         {say("reviewQueue.waitingFor", {
-                          time: formatDistanceToNow(version.created_at),
+                          time: dates.since(version.created_at),
                         })}
                       </span>
                       <span className="inline-flex items-center text-sm font-medium text-primary">
@@ -170,9 +171,7 @@ export const ReviewQueue: React.FC = () => {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {deciderName(version)} ·{" "}
-                      {formatDistanceToNow(version.decided_at as Date, {
-                        addSuffix: true,
-                      })}
+                      {dates.ago(version.decided_at as Date)}
                       {version.note && ` · “${version.note}”`}
                     </p>
                   </div>

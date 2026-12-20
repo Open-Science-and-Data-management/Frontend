@@ -19,6 +19,7 @@ import { useToastStore } from "@/store/toastStore";
 import { ReviewDetail } from "@/pages/review/ReviewDetail";
 import { ReviewQueue } from "@/pages/review/ReviewQueue";
 import englishBefore from "./reviewEnglish.fixture.json";
+import { englishDates, gregorianYears, thaiDates } from "@/test/dateWords";
 
 /**
  * Review localization: the review queue and a plan's review page, with the
@@ -588,4 +589,23 @@ describe("notices are messages", () => {
       description: { key: "reviewPage.commentsSent" },
     });
   });
+});
+
+describe("dates, in Thai the Thai way (E)", () => {
+  // Where a date showed in English, a Thai one shows now: Buddhist Era
+  // years, Thai months, times relative to now in Thai.
+  for (const [state, reach] of Object.entries(states)) {
+    const english = before[state] ?? [];
+    if (englishDates(english).length === 0) continue;
+    it(state, async () => {
+      useLocaleStore.setState({ locale: "th" });
+      await reach();
+      const shown = seen();
+      expect(englishDates(shown)).toEqual([]);
+      expect(gregorianYears(shown)).toEqual([]);
+      expect(thaiDates(shown).length).toBeGreaterThanOrEqual(
+        englishDates(english).length,
+      );
+    });
+  }
 });
