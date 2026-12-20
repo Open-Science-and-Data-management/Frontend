@@ -29,18 +29,34 @@ import {
   classifyPastedEvidence,
   evidenceSatisfies,
   looksLikeDoi,
-  REQUIREMENT_COPY,
   requirementFor,
 } from "@/config/task-evidence";
+import { requirementMessages } from "@/components/task/requirementMessages";
 import type { Task } from "@/types/task";
 import { cn } from "@/utils/cn";
+import { useT, type MessageKey } from "@/i18n";
 
-const STEP_DIRECTIONS = [
-  "More detail",
-  "Keep it brief",
-  "Focus on preservation",
-  "Add quality checks",
+/** Suggested directions: picking one writes it, in the chosen language, into the box. */
+const STEP_DIRECTIONS: MessageKey[] = [
+  "task.direction.moreDetail",
+  "task.direction.brief",
+  "task.direction.preservation",
+  "task.direction.qualityChecks",
 ];
+
+/** "Closed", with the day and who, as far as they're known. */
+const closedSentence = (
+  say: ReturnType<typeof useT>,
+  date: string | undefined,
+  name: string | undefined,
+) =>
+  date && name
+    ? say("task.closedOnBy", { date, name })
+    : date
+      ? say("task.closedOn", { date })
+      : name
+        ? say("task.closedBy", { name })
+        : say("task.closedPlain");
 
 interface TaskEvidenceProps {
   task: Task;
@@ -64,11 +80,12 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
   } = useTaskStore();
   const { projects, uploadFile, getUser } = useProjectStore();
   const me = useCurrentUser();
+  const say = useT();
   // The server records who closed it by id; name them when we know them.
   const closer = task.completed_by ? getUser(task.completed_by) : undefined;
   const closedBy =
     task.completed_by && task.completed_by === me?.user_id
-      ? "you"
+      ? say("task.closedByYou")
       : closer
         ? userFullName(closer)
         : undefined;
@@ -97,7 +114,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
   const checklist = task.checklist ?? [];
   const doneCount = checklist.filter((i) => i.done).length;
   const requirement = requirementFor(task);
-  const copy = REQUIREMENT_COPY[requirement];
+  const copy = requirementMessages[requirement];
   const satisfied = evidenceSatisfies(task);
   const unverified = awaitingVerification(task);
   const isDone = task.status === "done";
@@ -106,8 +123,8 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
   const attach = async (file: File) => {
     if (!projectId) {
       toast({
-        title: "No project to attach evidence to",
-        description: "Create a project first.",
+        title: { key: "task.noProject" },
+        description: { key: "task.noProjectHint" },
         variant: "destructive",
       });
       return;
@@ -124,7 +141,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
         ref: record.file_id as string,
         label: record.filename,
       });
-      toast({ title: `${file.name} attached` });
+      toast({ title: { key: "task.fileAttached", vars: { name: file.name } } });
     } finally {
       setUploading(false);
     }
@@ -139,10 +156,10 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
 
   const close = async () => {
     if (await completeTask(taskId)) {
-      toast({ title: "Task closed", description: task.title });
+      toast({ title: { key: "task.closed" }, description: task.title });
     } else {
       toast({
-        title: "Evidence needed first",
+        title: { key: "task.evidenceNeeded" },
         description: copy.hint,
         variant: "destructive",
       });
@@ -160,20 +177,23 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
       );
       if (steps.length === 0) {
         toast({
-          title: "No steps came back",
-          description: "Try a different direction.",
+          title: { key: "task.noStepsBack" },
+          description: { key: "task.noStepsBackHint" },
           variant: "destructive",
         });
         return;
       }
       if (!(await replaceChecklist(taskId, steps))) return;
       toast({
-        title: `${steps.length} steps drafted`,
-        description: `Steps already ticked were kept · ${totalTokens(result.usage).toLocaleString()} tokens.`,
+        title: { key: "task.stepsDrafted", vars: { count: steps.length } },
+        description: {
+          key: "task.stepsDraftedHint",
+          vars: { tokens: totalTokens(result.usage).toLocaleString() },
+        },
       });
       setDirection("");
     } catch (err) {
-      reportAiError(err, { what: "draft the steps", retry: redraft });
+      reportAiError(err, { title: "task.draftStepsFailed", retry: redraft });
     } finally {
       setRedrafting(false);
       syncQuota();
@@ -185,14 +205,18 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
       <div>
         <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
           <span>
-            {doneCount} of {checklist.length} step
-            {checklist.length === 1 ? "" : "s"} done
+            {say(
+              checklist.length === 1
+                ? "task.stepsDone.one"
+                : "task.stepsDone.other",
+              { done: doneCount, total: checklist.length },
+            )}
           </span>
           <span className="tabular-nums">{task.progress_percent}%</span>
         </div>
         <ProgressBar
           value={task.progress_percent}
-          label={`${task.title} progress`}
+          label={say("task.progressOf", { title: task.title })}
         />
       </div>
 
@@ -212,7 +236,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
               <Input
                 autoFocus
                 value={draftLabel}
-                aria-label={`Rename ${item.label}`}
+                aria-label={say("task.renameStep", { label: item.label })}
                 className="h-8"
                 onChange={(e) => setDraftLabel(e.target.value)}
                 onBlur={() => {
@@ -245,7 +269,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
                 size="icon"
                 variant="ghost"
                 className="h-7 w-7 shrink-0 text-destructive opacity-0 transition-opacity hover:bg-destructive/10 group-hover:opacity-100"
-                aria-label={`Remove ${item.label}`}
+                aria-label={say("task.removeStep", { label: item.label })}
                 onClick={() => removeChecklistItem(taskId, item.item_id)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -259,8 +283,8 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
             <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <Input
               value={newStep}
-              aria-label="New checklist step"
-              placeholder="Add a step"
+              aria-label={say("task.newStep")}
+              placeholder={say("task.addStep")}
               className="h-8"
               onChange={(e) => setNewStep(e.target.value)}
               onKeyDown={(e) => {
@@ -277,7 +301,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
       {/* Evidence — what the stage demands before this can be closed. */}
       <div className="space-y-2 rounded-md border bg-background p-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium">Evidence</p>
+          <p className="text-sm font-medium">{say("task.evidence")}</p>
           <Chip
             variant={
               requirement === "declared"
@@ -288,10 +312,10 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
             }
           >
             {requirement !== "declared" && <Lock className="h-3 w-3" />}
-            {copy.label}
+            {say(copy.label.key)}
           </Chip>
         </div>
-        <p className="text-xs text-muted-foreground">{copy.hint}</p>
+        <p className="text-xs text-muted-foreground">{say(copy.hint.key)}</p>
 
         {task.evidence.type !== "none" ? (
           <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/30 p-2">
@@ -312,7 +336,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
                 size="icon"
                 variant="ghost"
                 className="h-7 w-7"
-                aria-label="Remove evidence"
+                aria-label={say("task.removeEvidence")}
                 onClick={() => clearEvidence(taskId)}
               >
                 <X className="h-3.5 w-3.5" />
@@ -329,13 +353,13 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
                 onClick={() => fileRef.current?.click()}
               >
                 <UploadIcon className="mr-1.5 h-3.5 w-3.5" />
-                Attach a file
+                {say("task.attachFile")}
               </Button>
               <input
                 ref={fileRef}
                 type="file"
                 className="sr-only"
-                aria-label="Attach output file"
+                aria-label={say("task.attachOutputFile")}
                 onChange={(e) => {
                   const picked = e.target.files?.[0];
                   if (picked) attach(picked);
@@ -345,8 +369,8 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
               <div className="flex items-center gap-2">
                 <Input
                   value={linkValue}
-                  aria-label="Evidence link or DOI"
-                  placeholder="…or paste a link / DOI"
+                  aria-label={say("task.evidenceLink")}
+                  placeholder={say("task.evidenceLinkPlaceholder")}
                   className="h-8"
                   onChange={(e) => setLinkValue(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && attachLink()}
@@ -356,7 +380,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
                   disabled={!linkValue.trim()}
                   onClick={attachLink}
                 >
-                  Add
+                  {say("task.add")}
                 </Button>
               </div>
             </div>
@@ -365,9 +389,11 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
 
         {unverified && (
           <p className="text-xs text-warn">
-            {looksLikeDoi(task.evidence?.ref ?? "")
-              ? "A DOI on its own doesn't say what it identifies, so this counts as a link for now. It becomes verified when the repository confirms the deposit."
-              : "Accepted for now. It becomes verified once the repository confirms the deposit."}
+            {say(
+              looksLikeDoi(task.evidence?.ref ?? "")
+                ? "task.doiUnverified"
+                : "task.linkUnverified",
+            )}
           </p>
         )}
       </div>
@@ -375,41 +401,41 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
       {isDone ? (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            {[
-              "Closed",
-              task.completed_at &&
-                new Date(task.completed_at).toLocaleDateString(),
-              closedBy && `by ${closedBy}`,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            .
+            {closedSentence(
+              say,
+              task.completed_at
+                ? new Date(task.completed_at).toLocaleDateString()
+                : undefined,
+              closedBy,
+            )}
           </p>
           <Button
             variant="outline"
             size="sm"
             onClick={() => reopenTask(taskId)}
           >
-            Reopen
+            {say("task.reopen")}
           </Button>
         </div>
       ) : (
         <div className="space-y-1">
           <Button className="w-full" disabled={!satisfied} onClick={close}>
-            Mark task done
+            {say("task.markDone")}
           </Button>
-          {!satisfied && <p className="text-xs text-warn">{copy.hint}</p>}
+          {!satisfied && (
+            <p className="text-xs text-warn">{say(copy.hint.key)}</p>
+          )}
         </div>
       )}
 
       {/* Redraft the steps from the plan, steered in your own words. */}
       <div className="rounded-md border border-dashed p-3">
-        <p className="text-xs font-medium">Redraft these steps from the plan</p>
+        <p className="text-xs font-medium">{say("task.redraftTitle")}</p>
         <Input
           className="mt-2 h-8"
           value={direction}
-          aria-label="Direction for the AI"
-          placeholder="e.g. more detail, or focus on preservation"
+          aria-label={say("task.direction")}
+          placeholder={say("task.directionPlaceholder")}
           onChange={(e) => setDirection(e.target.value)}
         />
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -417,10 +443,10 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
             <button
               key={d}
               type="button"
-              onClick={() => setDirection(d)}
+              onClick={() => setDirection(say(d))}
               className="rounded-full border px-2 py-0.5 text-xs transition-colors hover:border-ai hover:text-ai focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {d}
+              {say(d)}
             </button>
           ))}
         </div>
@@ -433,10 +459,10 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
           onClick={redraft}
         >
           <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-          Redraft steps
+          {say("task.redraft")}
         </Button>
         <p className="mt-1.5 text-xs text-muted-foreground">
-          Steps you've already ticked are kept.
+          {say("task.redraftKeepsTicked")}
         </p>
       </div>
     </div>

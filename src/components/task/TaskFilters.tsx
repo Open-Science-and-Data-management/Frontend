@@ -25,6 +25,7 @@ import {
 import { LifecycleStage, Priority, TaskStatus } from "@/types/task";
 import type { Task } from "@/types/task";
 import { cn } from "@/utils/cn";
+import { useT, type MessageKey } from "@/i18n";
 
 const ALL = "all";
 /** Everything still live — the default, so cancelled work doesn't clutter it. */
@@ -38,11 +39,11 @@ const PRIORITY_ORDER: Record<Task["priority"], number> = {
 };
 const STAGE_ORDER = LifecycleStage.options;
 
-export const SORT_LABELS: Record<SortKey, string> = {
-  priority: "Priority",
-  due: "Due date",
-  stage: "Stage",
-  title: "Title",
+export const SORT_LABELS: Record<SortKey, MessageKey> = {
+  priority: "task.filter.sort.priority",
+  due: "task.filter.sort.due",
+  stage: "task.filter.sort.stage",
+  title: "task.filter.sort.title",
 };
 
 /**
@@ -138,11 +139,11 @@ export const useTaskFilters = (tasks: Task[]) => {
 
 type Filters = ReturnType<typeof useTaskFilters>;
 
-const STATUS_LABELS: Record<string, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-  cancelled: "Cancelled",
+const STATUS_LABELS: Record<string, MessageKey> = {
+  todo: "task.filter.status.todo",
+  in_progress: "task.filter.status.in_progress",
+  done: "task.filter.status.done",
+  cancelled: "task.filter.status.cancelled",
 };
 
 export interface PlanFilter {
@@ -243,19 +244,25 @@ export const TaskFilters: React.FC<
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
   const [drilled, setDrilled] = React.useState<string | null>(null);
+  const say = useT();
 
   const dimensions: Dimension[] = [
     ...(project
       ? [
           {
             id: "project",
-            label: "Project",
+            label: say("task.filter.project"),
             icon: FolderKanban,
             value: project.value,
             fallback: ALL,
             onChange: project.onChange,
             options: [
-              { value: ALL, label: `All projects (${project.totalCount})` },
+              {
+                value: ALL,
+                label: say("task.filter.allProjects", {
+                  count: project.totalCount,
+                }),
+              },
               ...project.options.map((o) => ({
                 value: o.project_id,
                 label: `${o.name} (${o.count})`,
@@ -268,13 +275,16 @@ export const TaskFilters: React.FC<
       ? [
           {
             id: "plan",
-            label: "Plan",
+            label: say("task.filter.plan"),
             icon: FileText,
             value: plan.value,
             fallback: ALL,
             onChange: plan.onChange,
             options: [
-              { value: ALL, label: `All plans (${plan.totalCount})` },
+              {
+                value: ALL,
+                label: say("task.filter.allPlans", { count: plan.totalCount }),
+              },
               ...plan.options.map((o) => ({
                 value: o.dmp_id,
                 label: `${o.title} (${o.count})`,
@@ -285,44 +295,50 @@ export const TaskFilters: React.FC<
       : []),
     {
       id: "priority",
-      label: "Priority",
+      label: say("task.filter.priority"),
       icon: Flag,
       titleCase: true,
       value: priority,
       fallback: ALL,
       onChange: setPriority,
       options: [
-        { value: ALL, label: "Any priority" },
-        ...Priority.options.map((p) => ({ value: p, label: p })),
+        { value: ALL, label: say("task.filter.anyPriority") },
+        ...Priority.options.map((p) => ({
+          value: p,
+          label: say(`task.priority.${p}`),
+        })),
       ],
     },
     {
       id: "stage",
-      label: "Stage",
+      label: say("task.filter.stage"),
       icon: GitBranch,
       titleCase: true,
       value: stage,
       fallback: ALL,
       onChange: setStage,
       options: [
-        { value: ALL, label: "Any stage" },
-        ...LifecycleStage.options.map((s) => ({ value: s, label: s })),
+        { value: ALL, label: say("task.filter.anyStage") },
+        ...LifecycleStage.options.map((s) => ({
+          value: s,
+          label: say(`task.stage.${s}`),
+        })),
       ],
     },
     {
       id: "status",
-      label: "Status",
+      label: say("task.filter.status"),
       icon: CheckCircle2,
       value: status,
       fallback: ACTIVE,
       onChange: setStatus,
       options: [
-        { value: ACTIVE, label: "Active" },
+        { value: ACTIVE, label: say("task.filter.active") },
         ...TaskStatus.options.map((s) => ({
           value: s,
-          label: STATUS_LABELS[s],
+          label: say(STATUS_LABELS[s]),
         })),
-        { value: ALL, label: "All statuses" },
+        { value: ALL, label: say("task.filter.allStatuses") },
       ],
     },
   ];
@@ -351,14 +367,14 @@ export const TaskFilters: React.FC<
                 setSearchOpen(false);
               }
             }}
-            aria-label="Search tasks"
-            placeholder="Search tasks"
+            aria-label={say("task.filter.searchTasks")}
+            placeholder={say("task.filter.searchTasks")}
             className="h-8 w-44"
           />
         ) : (
           <ToolbarButton
             icon={Search}
-            label="Search"
+            label={say("task.filter.search")}
             onClick={() => setSearchOpen(true)}
           />
         )}
@@ -375,7 +391,9 @@ export const TaskFilters: React.FC<
               <ToolbarButton
                 icon={ListFilter}
                 label={
-                  applied.length > 0 ? `Filter · ${applied.length}` : "Filter"
+                  applied.length > 0
+                    ? say("task.filter.filterCount", { count: applied.length })
+                    : say("task.filter.filter")
                 }
                 active={applied.length > 0}
               />
@@ -421,7 +439,7 @@ export const TaskFilters: React.FC<
               ) : (
                 <>
                   <p className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                    Narrow by
+                    {say("task.filter.narrowBy")}
                   </p>
                   {dimensions.map((dimension) => (
                     <button
@@ -455,7 +473,7 @@ export const TaskFilters: React.FC<
             <span>
               <ToolbarButton
                 icon={ArrowUpDown}
-                label="Sort"
+                label={say("task.filter.sort")}
                 active={isSorted}
               />
             </span>
@@ -473,7 +491,7 @@ export const TaskFilters: React.FC<
                   onClick={() => setSort(key)}
                   className={menuItem}
                 >
-                  <span className="flex-1">{SORT_LABELS[key]}</span>
+                  <span className="flex-1">{say(SORT_LABELS[key])}</span>
                   {key === sort && (
                     <Check className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   )}
@@ -483,12 +501,20 @@ export const TaskFilters: React.FC<
               <button
                 type="button"
                 onClick={() => setDescending(!descending)}
-                aria-label={descending ? "Sort ascending" : "Sort descending"}
+                aria-label={say(
+                  descending
+                    ? "task.filter.sortAscending"
+                    : "task.filter.sortDescending",
+                )}
                 className={menuItem}
               >
                 <Direction className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span className="flex-1">
-                  {descending ? "Descending" : "Ascending"}
+                  {say(
+                    descending
+                      ? "task.filter.descending"
+                      : "task.filter.ascending",
+                  )}
                 </span>
               </button>
             </PopoverPrimitive.Content>
@@ -497,7 +523,7 @@ export const TaskFilters: React.FC<
 
         <div className="ml-auto flex items-center gap-2">
           <span className="whitespace-nowrap text-xs text-muted-foreground">
-            {visible.length} of {total}
+            {say("task.filter.shown", { shown: visible.length, total })}
           </span>
           {view && onViewChange && (
             <TaskViewToggle view={view} onChange={onViewChange} />
@@ -526,7 +552,7 @@ export const TaskFilters: React.FC<
           {isSorted && (
             <Chip
               icon={Direction}
-              label={SORT_LABELS[sort]}
+              label={say(SORT_LABELS[sort])}
               onRemove={resetSort}
             />
           )}
@@ -544,7 +570,7 @@ export const TaskFilters: React.FC<
               resetSort();
             }}
           >
-            Clear all
+            {say("task.filter.clearAll")}
           </Button>
         </div>
       )}
@@ -558,22 +584,25 @@ const Chip: React.FC<{
   label: string;
   titleCase?: boolean;
   onRemove: () => void;
-}> = ({ icon: Icon, label, titleCase, onRemove }) => (
-  <span
-    className={cn(
-      "inline-flex items-center gap-1 rounded-md border border-input bg-muted/50 py-0.5 pl-2 pr-1 text-xs",
-      titleCase && "capitalize",
-    )}
-  >
-    <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
-    <span className="max-w-44 truncate">{label}</span>
-    <button
-      type="button"
-      onClick={onRemove}
-      aria-label={`Remove ${label} filter`}
-      className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+}> = ({ icon: Icon, label, titleCase, onRemove }) => {
+  const say = useT();
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md border border-input bg-muted/50 py-0.5 pl-2 pr-1 text-xs",
+        titleCase && "capitalize",
+      )}
     >
-      <X className="h-3 w-3" />
-    </button>
-  </span>
-);
+      <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
+      <span className="max-w-44 truncate">{label}</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={say("task.filter.remove", { label })}
+        className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+};

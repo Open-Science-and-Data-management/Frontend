@@ -32,14 +32,15 @@ import { useDmpStore } from "@/store/dmpStore";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { STATUS_LABELS, TaskStatusBox } from "@/components/task/TaskMeta";
+import { TaskStatusBox } from "@/components/task/TaskMeta";
 import type { SortKey } from "@/components/task/TaskFilters";
+import { requirementFor, toggleState } from "@/config/task-evidence";
 import {
-  REQUIREMENT_COPY,
-  requirementFor,
-  toggleState,
-} from "@/config/task-evidence";
+  requirementHintMessage,
+  requirementMessages,
+} from "@/components/task/requirementMessages";
 import { cn } from "@/utils/cn";
+import { useT, type MessageKey } from "@/i18n";
 
 type ColumnId =
   | "status"
@@ -54,7 +55,7 @@ type ColumnId =
 
 interface Column {
   id: ColumnId;
-  label: string;
+  label: MessageKey;
   icon: LucideIcon;
   width: number;
   /** Set when the column heading can order the table. */
@@ -64,28 +65,56 @@ interface Column {
 }
 
 const COLUMNS: Column[] = [
-  { id: "status", label: "Done", icon: CircleDashed, width: 44, fixed: true },
+  {
+    id: "status",
+    label: "task.column.status",
+    icon: CircleDashed,
+    width: 44,
+    fixed: true,
+  },
   {
     id: "name",
-    label: "Task",
+    label: "task.column.name",
     icon: Type,
     width: 260,
     sort: "title",
     fixed: true,
   },
-  { id: "state", label: "Status", icon: CircleDot, width: 116 },
-  { id: "stage", label: "Stage", icon: GitBranch, width: 124, sort: "stage" },
+  { id: "state", label: "task.column.state", icon: CircleDot, width: 116 },
+  {
+    id: "stage",
+    label: "task.column.stage",
+    icon: GitBranch,
+    width: 124,
+    sort: "stage",
+  },
   {
     id: "priority",
-    label: "Priority",
+    label: "task.column.priority",
     icon: Flag,
     width: 112,
     sort: "priority",
   },
-  { id: "dates", label: "Dates", icon: CalendarDays, width: 158, sort: "due" },
-  { id: "progress", label: "Progress", icon: ListChecks, width: 116 },
-  { id: "evidence", label: "Evidence", icon: Paperclip, width: 150 },
-  { id: "plan", label: "Plan", icon: FileText, width: 150 },
+  {
+    id: "dates",
+    label: "task.column.dates",
+    icon: CalendarDays,
+    width: 158,
+    sort: "due",
+  },
+  {
+    id: "progress",
+    label: "task.column.progress",
+    icon: ListChecks,
+    width: 116,
+  },
+  {
+    id: "evidence",
+    label: "task.column.evidence",
+    icon: Paperclip,
+    width: 150,
+  },
+  { id: "plan", label: "task.column.plan", icon: FileText, width: 150 },
 ];
 
 /** Width of the trailing cell that holds the row menu and the column menu. */
@@ -148,6 +177,13 @@ const useVisibleColumns = () => {
 };
 
 const toInput = (date?: Date) => dayString(date);
+
+const STATE_LABELS: Record<Task["status"], MessageKey> = {
+  todo: "task.state.todo",
+  in_progress: "task.state.in_progress",
+  done: "task.state.done",
+  cancelled: "task.state.cancelled",
+};
 
 /** A cell that opens a list of values — the table's one editing gesture. */
 const SelectCell: React.FC<{
@@ -225,14 +261,13 @@ const TaskRow: React.FC<TaskRowProps> = ({
   const [editingTitle, setEditingTitle] = React.useState(false);
   const [draft, setDraft] = React.useState(task.title);
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const say = useT();
 
   const id = task.task_id as string;
   const isDone = task.status === "done";
   const isCancelled = task.status === "cancelled";
-  const { canToggle, blockedReason } = toggleState(
-    task,
-    planModeFor(task.dmp_id),
-  );
+  const planMode = planModeFor(task.dmp_id);
+  const { canToggle, blockedReason } = toggleState(task, planMode);
   const orphaned = useDmpStore((s) =>
     task.dataset_id ? !s.datasetExists(task.dmp_id, task.dataset_id) : false,
   );
@@ -249,7 +284,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
     // Closing still runs the evidence rule — a table cell is not a shortcut
     // past the gate the tick box and the board both answer to.
     if (await completeTask(id))
-      toast({ title: "Task closed", description: task.title });
+      toast({ title: { key: "task.closed" }, description: task.title });
   };
 
   const commitTitle = () => {
@@ -269,8 +304,8 @@ const TaskRow: React.FC<TaskRowProps> = ({
 
     if (start && end && end < start) {
       toast({
-        title: "That ends before it starts",
-        description: "Move the other date first.",
+        title: { key: "task.datesBackwards" },
+        description: { key: "task.datesBackwardsHint" },
         variant: "destructive",
       });
       return;
@@ -281,7 +316,9 @@ const TaskRow: React.FC<TaskRowProps> = ({
   const dateLabel = () => {
     const { start_date: start, end_date: end } = task;
     if (!start && !end)
-      return <span className="text-muted-foreground">No dates</span>;
+      return (
+        <span className="text-muted-foreground">{say("task.noDates")}</span>
+      );
     if (start && end)
       return `${format(toLocalDay(start), "d MMM")} → ${format(toLocalDay(end), "d MMM")}`;
     return format(toLocalDay((start ?? end) as Date), "d MMM yyyy");
@@ -295,9 +332,15 @@ const TaskRow: React.FC<TaskRowProps> = ({
             <TaskStatusBox
               status={task.status}
               onToggle={canToggle ? toggle : undefined}
-              blockedReason={blockedReason}
+              blockedReason={
+                // The shared rule says whether; the words are the language's.
+                blockedReason &&
+                say(requirementHintMessage(requirementFor(task), planMode).key)
+              }
               actionLabel={
-                isDone ? `Reopen ${task.title}` : `Mark ${task.title} done`
+                isDone
+                  ? say("task.reopenNamed", { title: task.title })
+                  : say("task.markNamedDone", { title: task.title })
               }
             />
           </div>
@@ -321,7 +364,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 setEditingTitle(false);
               }
             }}
-            aria-label={`Rename ${task.title}`}
+            aria-label={say("task.renameNamed", { title: task.title })}
             className="h-8 w-full rounded border border-primary bg-background px-1.5 text-sm focus:outline-none"
           />
         ) : (
@@ -332,7 +375,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 setDraft(task.title);
                 setEditingTitle(true);
               }}
-              aria-label={`Edit title of ${task.title}`}
+              aria-label={say("task.editTitleOf", { title: task.title })}
               className="h-8 min-w-0 flex-1 truncate rounded px-1.5 text-left transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span
@@ -350,7 +393,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
               onClick={() => onEdit(task)}
               className="h-6 shrink-0 px-1.5 text-xs opacity-0 transition-opacity focus-visible:opacity-100 group-hover/name:opacity-100"
             >
-              Open
+              {say("task.open")}
             </Button>
           </div>
         );
@@ -362,18 +405,18 @@ const TaskRow: React.FC<TaskRowProps> = ({
               className={cn("h-2 w-2 rounded-full", STATE_DOT[task.status])}
               aria-hidden="true"
             />
-            {STATUS_LABELS[task.status]}
+            {say(STATE_LABELS[task.status])}
           </span>
         );
 
       case "stage":
         return (
           <SelectCell
-            label={`Stage of ${task.title}`}
+            label={say("task.stageOf", { title: task.title })}
             value={task.lifecycle_stage}
             options={LifecycleStage.options.map((stage) => ({
               value: stage,
-              label: stage,
+              label: say(`task.stage.${stage}`),
               dot: STAGE_DOT[stage],
             }))}
             onSelect={(value) =>
@@ -390,7 +433,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 )}
                 aria-hidden="true"
               />
-              {task.lifecycle_stage}
+              {say(`task.stage.${task.lifecycle_stage}`)}
             </span>
           </SelectCell>
         );
@@ -398,11 +441,11 @@ const TaskRow: React.FC<TaskRowProps> = ({
       case "priority":
         return (
           <SelectCell
-            label={`Priority of ${task.title}`}
+            label={say("task.priorityOf", { title: task.title })}
             value={task.priority}
             options={Priority.options.map((priority) => ({
               value: priority,
-              label: priority,
+              label: say(`task.priority.${priority}`),
               dot: PRIORITY_DOT[priority],
             }))}
             onSelect={(value) =>
@@ -417,7 +460,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 )}
                 aria-hidden="true"
               />
-              {task.priority}
+              {say(`task.priority.${task.priority}`)}
             </span>
           </SelectCell>
         );
@@ -428,7 +471,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
             <PopoverPrimitive.Trigger asChild>
               <button
                 type="button"
-                aria-label={`Dates of ${task.title}`}
+                aria-label={say("task.datesOf", { title: task.title })}
                 className="flex h-8 w-full items-center rounded px-1.5 text-left text-xs transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {dateLabel()}
@@ -441,7 +484,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 className="z-50 w-60 space-y-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-md"
               >
                 <label className="block text-xs font-medium text-muted-foreground">
-                  Start
+                  {say("task.start")}
                   <input
                     type="date"
                     value={toInput(task.start_date)}
@@ -450,7 +493,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                   />
                 </label>
                 <label className="block text-xs font-medium text-muted-foreground">
-                  End
+                  {say("task.end")}
                   <input
                     type="date"
                     value={toInput(task.end_date)}
@@ -466,19 +509,22 @@ const TaskRow: React.FC<TaskRowProps> = ({
       case "progress":
         return checklist.length === 0 ? (
           <span className="flex h-8 items-center px-1.5 text-xs text-muted-foreground">
-            No steps
+            {say("task.noSteps")}
           </span>
         ) : (
           <div
             className="flex h-8 flex-col justify-center gap-1 px-1.5"
-            title="Calculated from the checklist. Tick steps inside the task."
+            title={say("task.progressFromChecklist")}
           >
             <span className="text-xs tabular-nums text-muted-foreground">
-              {doneSteps}/{checklist.length} steps
+              {say("task.stepsCount", {
+                done: doneSteps,
+                total: checklist.length,
+              })}
             </span>
             <ProgressBar
               value={task.progress_percent}
-              label={`${task.title} progress`}
+              label={say("task.progressOf", { title: task.title })}
             />
           </div>
         );
@@ -508,11 +554,13 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 ? "text-muted-foreground"
                 : "text-warn",
             )}
-            title={REQUIREMENT_COPY[requirement].hint}
+            title={say(requirementMessages[requirement].hint.key)}
           >
-            {requirement === "declared" || isCancelled
-              ? "Not needed"
-              : "Needed to close"}
+            {say(
+              requirement === "declared" || isCancelled
+                ? "task.evidenceNotNeeded"
+                : "task.evidenceNeededToClose",
+            )}
           </span>
         );
       }
@@ -521,14 +569,14 @@ const TaskRow: React.FC<TaskRowProps> = ({
         return (
           <span className="flex h-8 items-center gap-1 px-1.5 text-xs text-muted-foreground">
             <span className="truncate">
-              {planLabel?.(task.dmp_id) ?? "No plan"}
+              {planLabel?.(task.dmp_id) ?? say("task.noPlan")}
             </span>
             {orphaned && (
               <span
-                title="The research output this task belonged to was removed"
+                title={say("task.orphanHint")}
                 className="shrink-0 rounded border border-dashed border-input px-1"
               >
-                orphan
+                {say("task.orphan")}
               </span>
             )}
           </span>
@@ -574,7 +622,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Actions for ${task.title}`}
+              aria-label={say("task.actionsFor", { title: task.title })}
               className="h-7 w-7 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
             >
               <MoreHorizontal className="h-4 w-4" />
@@ -594,7 +642,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 }}
                 className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent"
               >
-                Open task
+                {say("task.openTask")}
               </button>
               {/* Finished work is reopened, never cancelled over. */}
               {!isCancelled && !isDone && (
@@ -606,7 +654,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                   }}
                   className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent"
                 >
-                  Cancel task
+                  {say("task.cancelTask")}
                 </button>
               )}
               {/* Recorded work is evidence: only an untouched task can go. */}
@@ -617,9 +665,10 @@ const TaskRow: React.FC<TaskRowProps> = ({
                     setMenuOpen(false);
                     if (
                       await confirm({
-                        title: "Delete this task?",
-                        description: "No work is recorded on it yet.",
-                        confirmLabel: "Delete task",
+                        title: say("task.deleteConfirm"),
+                        description: say("task.deleteConfirmHint"),
+                        confirmLabel: say("task.deleteTask"),
+                        cancelLabel: say("task.keep"),
                       })
                     )
                       deleteTask(id);
@@ -627,7 +676,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                   className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Delete task
+                  {say("task.deleteTask")}
                 </button>
               )}
             </PopoverPrimitive.Content>
@@ -667,6 +716,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
 }) => {
   const [hidden, toggleColumn] = useVisibleColumns();
   const [propsOpen, setPropsOpen] = React.useState(false);
+  const say = useT();
 
   // The plan column only means something when the table mixes several plans.
   const available = COLUMNS.filter((c) => c.id !== "plan" || planLabel);
@@ -732,7 +782,9 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                       disabled={!column.sort}
                       onClick={() => order(column)}
                       title={
-                        column.sort ? `Sort by ${column.label}` : column.label
+                        column.sort
+                          ? say("task.sortBy", { label: say(column.label) })
+                          : say(column.label)
                       }
                       className={cn(
                         "flex h-9 w-full items-center gap-1.5 px-2 text-xs text-muted-foreground",
@@ -748,7 +800,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                           column.id === "status" && "sr-only",
                         )}
                       >
-                        {column.label}
+                        {say(column.label)}
                       </span>
                       {active && <Arrow className="ml-auto h-3.5 w-3.5" />}
                     </button>
@@ -765,8 +817,8 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label="Show or hide properties"
-                      title="Properties"
+                      aria-label={say("task.showHideProperties")}
+                      title={say("task.properties")}
                       className="h-7 w-7"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -779,7 +831,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                       className="z-50 w-52 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
                     >
                       <p className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                        Properties
+                        {say("task.properties")}
                       </p>
                       {available.map((column) => (
                         <button
@@ -790,7 +842,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                           className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
                         >
                           <column.icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          <span className="flex-1">{column.label}</span>
+                          <span className="flex-1">{say(column.label)}</span>
                           {!hidden.includes(column.id) && (
                             <Check className="h-3.5 w-3.5 text-muted-foreground" />
                           )}
@@ -825,13 +877,13 @@ export const TaskTable: React.FC<TaskTableProps> = ({
             className="inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Plus className="h-3.5 w-3.5" />
-            New task
+            {say("task.newTask")}
           </button>
         ) : (
           <span />
         )}
         <span className="px-1.5 text-xs text-muted-foreground">
-          Count {tasks.length}
+          {say("task.count", { count: tasks.length })}
         </span>
       </div>
     </div>
