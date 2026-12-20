@@ -7,6 +7,11 @@ import {
 } from "@/i18n";
 
 export interface ToastAction {
+  /**
+   * The button's words. When the label was sent as a message, this is only a
+   * compatibility snapshot of its words when sent: the toaster renders
+   * `messages.actionLabel`, and new code should read that, not this.
+   */
   label: string;
   onClick: () => void;
 }
@@ -24,12 +29,25 @@ export interface ToastMessages {
 
 export interface ToastItem {
   id: string;
-  /** For a part sent as a message: its words when sent, for code that reads a toast as text. */
+  /**
+   * The title's words. When the title was sent as a message, this is only a
+   * compatibility snapshot of its words when sent (for existing code that
+   * reads a toast as text): the toaster renders `messages.title`, and new
+   * code should read that, not this.
+   */
   title: string;
+  /**
+   * The description's words. When it was sent as a message, this is only a
+   * compatibility snapshot of its words when sent: the toaster renders
+   * `messages.description`, and new code should read that, not this.
+   */
   description?: string;
   variant?: "default" | "destructive";
   action?: ToastAction;
-  /** Only on a toast with a part sent as a message. */
+  /**
+   * Only on a toast with a part sent as a message: the source of truth for
+   * those parts, put into words by the toaster in the language chosen now.
+   */
   messages?: ToastMessages;
 }
 
