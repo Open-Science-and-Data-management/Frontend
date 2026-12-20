@@ -15,6 +15,7 @@ vi.mock("@/api/aiStream", () => ({ streamAiAction: vi.fn() }));
 import { ApiError, http } from "@/api/http";
 import { streamAiAction } from "@/api/aiStream";
 import { dccApi, resetDccModeForTests } from "./dccApi";
+import { setSessionUserId } from "@/config/current-user";
 
 const get = vi.mocked(http.get);
 const put = vi.mocked(http.put);
@@ -46,6 +47,8 @@ beforeEach(() => {
   del.mockReset();
   localStorage.clear();
   resetDccModeForTests();
+  // Answers on the device are kept per person (Phase 9): the fixtures'.
+  setSessionUserId("user-1");
 });
 
 describe("dccApi", () => {
@@ -80,7 +83,9 @@ describe("dccApi", () => {
     await dccApi.load("p1");
     const a = answer("1.1");
     expect(await dccApi.save("p1", a)).toEqual(a);
-    expect(JSON.parse(localStorage.getItem(key("p1"))!)).toEqual([a]);
+    expect(
+      JSON.parse(localStorage.getItem(storageKey("dcc/user-1/p1"))!),
+    ).toEqual({ v: 1, at: expect.any(Number), answers: [a] });
     expect((await dccApi.load("p1")).answers).toEqual([a]);
     await dccApi.save("p1", answer("1.1", "b"));
     expect((await dccApi.load("p1")).answers).toHaveLength(1);

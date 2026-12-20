@@ -1402,6 +1402,8 @@ describe("work finishing after the person moved to another plan (audit F-3/F-4/F
       useAuthStore.setState({ userId: "user-1" });
       server["dmp-1"] = planA({ ethical_issues_exist: false });
       useDccStore.setState({ dmpId: "dmp-1", mode: "local", answers: {}, suggestions: {}, status: "ready" });
+      // A's draft is saved as usual on the switch: the same person, still signed in.
+      vi.spyOn(dmpsApi, "saveDraft").mockImplementation(async (_id, draft, revision) => ({ draft_revision: revision + 1, draft }));
       await open("dmp-1");
       const saved = deferred<unknown>();
       const { dccApi } = await import("@/api/dccApi");
