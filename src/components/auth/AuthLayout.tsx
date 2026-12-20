@@ -60,7 +60,7 @@ export const AuthField: React.FC<{
         {label}
         {optional && (
           <span className="ml-1 font-normal text-muted-foreground">
-            (optional)
+            {say("auth.optional")}
           </span>
         )}
       </label>
@@ -88,6 +88,7 @@ export const AuthField: React.FC<{
 export const PasswordInput = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, ...props }, ref) => {
     const [visible, setVisible] = React.useState(false);
+    const say = useT();
     return (
       <div className="relative">
         <Input
@@ -99,7 +100,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, InputProps>(
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label={say(visible ? "auth.hidePassword" : "auth.showPassword")}
           className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {visible ? (

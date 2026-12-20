@@ -34,7 +34,7 @@ export const Login: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setError("Enter your username and password.");
+      setError({ key: "auth.login.missing" });
       return;
     }
     setSubmitting(true);
@@ -53,14 +53,16 @@ export const Login: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Sign in | DMP-Researcher</title>
+        <title>{say("auth.login.pageTitle")}</title>
       </Helmet>
 
       <AuthLayout>
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {say("auth.login.heading")}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Welcome back to DMP-Researcher.
+            {say("auth.login.welcome")}
           </p>
         </div>
 
@@ -79,7 +81,7 @@ export const Login: React.FC = () => {
             </p>
           )}
 
-          <AuthField id="login-username" label="Username">
+          <AuthField id="login-username" label={say("auth.username")}>
             {(field) => (
               <Input
                 {...field}
@@ -95,7 +97,7 @@ export const Login: React.FC = () => {
             )}
           </AuthField>
 
-          <AuthField id="login-password" label="Password">
+          <AuthField id="login-password" label={say("auth.password")}>
             {(field) => (
               <PasswordInput
                 {...field}
@@ -111,17 +113,17 @@ export const Login: React.FC = () => {
 
           <Button type="submit" className="w-full" isLoading={submitting}>
             {!submitting && <LogIn className="mr-2 h-4 w-4" />}
-            Sign in
+            {say("auth.login.submit")}
           </Button>
         </form>
 
         <p className="text-center text-sm text-muted-foreground">
-          Don&apos;t have an account?{" "}
+          {say("auth.login.noAccount")}{" "}
           <Link
             to="/register"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            Sign up
+            {say("auth.login.signUp")}
           </Link>
         </p>
 
@@ -130,7 +132,7 @@ export const Login: React.FC = () => {
             to="/"
             className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
-            New here? See how DMP-Researcher works
+            {say("auth.login.howItWorks")}
           </Link>
         </p>
       </AuthLayout>

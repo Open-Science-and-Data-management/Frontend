@@ -16,27 +16,27 @@ const optionalText = z
  * What a new researcher fills in to sign up. Institutional researchers must
  * name their organisation (สังกัด) — that's what makes their plans the
  * committee's to approve. Citizen researchers have no affiliation to give.
+ *
+ * Each check's message is a message key (auth.check.*), not words: the
+ * sign-up form puts it into words in the chosen language as it shows.
  */
 export const registrationSchema = z
   .object({
     account_type: AccountType,
     title: optionalText,
-    name: z.string().trim().min(1, "First name is required"),
-    surname: z.string().trim().min(1, "Last name is required"),
-    email: z.string().trim().email("Enter a valid email address"),
+    name: z.string().trim().min(1, "auth.check.nameRequired"),
+    surname: z.string().trim().min(1, "auth.check.surnameRequired"),
+    email: z.string().trim().email("auth.check.email"),
     phone: z
       .string()
       .trim()
-      .refine((v) => !v || PHONE.test(v), "Enter a valid phone number")
+      .refine((v) => !v || PHONE.test(v), "auth.check.phone")
       .transform((v) => v || undefined)
       .optional(),
     orcid: z
       .string()
       .trim()
-      .refine(
-        (v) => !v || ORCID.test(v),
-        "ORCID looks like 0000-0002-1825-0097",
-      )
+      .refine((v) => !v || ORCID.test(v), "auth.check.orcid")
       .transform((v) => v || undefined)
       .optional(),
 
@@ -49,17 +49,14 @@ export const registrationSchema = z
       .string()
       .trim()
       .toLowerCase()
-      .min(3, "At least 3 characters")
-      .max(30, "At most 30 characters")
-      .regex(
-        USERNAME,
-        "Use lowercase letters, numbers, dots, dashes or underscores",
-      ),
+      .min(3, "auth.check.usernameMin")
+      .max(30, "auth.check.usernameMax")
+      .regex(USERNAME, "auth.check.usernameChars"),
     password: z
       .string()
-      .min(8, "At least 8 characters")
-      .regex(/[A-Za-z]/, "Include at least one letter")
-      .regex(/\d/, "Include at least one number"),
+      .min(8, "auth.check.passwordMin")
+      .regex(/[A-Za-z]/, "auth.check.passwordLetter")
+      .regex(/\d/, "auth.check.passwordNumber"),
     confirm_password: z.string(),
   })
   .superRefine((form, ctx) => {
@@ -67,7 +64,7 @@ export const registrationSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["confirm_password"],
-        message: "Passwords don't match",
+        message: "auth.check.passwordsDiffer",
       });
 
     if (form.account_type === "institutional") {
@@ -75,7 +72,7 @@ export const registrationSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["organization"],
-          message: "Your organisation is required",
+          message: "auth.check.organisationRequired",
         });
     }
   });

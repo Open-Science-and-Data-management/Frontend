@@ -32,9 +32,11 @@ export const requireAccounts = (...who: Who[]) => {
 export const signIn = async (page: Page, who: Who) => {
   const { username, password } = account(who);
   await page.goto("/login");
-  await page.getByLabel("Username").fill(username!);
+  // By id and the form's own submit, not by words: the page reads in
+  // whichever language the spec chose.
+  await page.locator("#login-username").fill(username!);
   await page.locator("#login-password").fill(password!);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.locator('form button[type="submit"]').click();
   await expect(page).not.toHaveURL(/\/login/);
 };
 

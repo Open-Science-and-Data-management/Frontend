@@ -6,6 +6,7 @@
  *
  * Thai drafts await review by a native speaker before release.
  */
+import { authMessages } from "./messages/auth";
 import { dccMessages } from "./messages/dcc";
 import { editorMessages } from "./messages/editor";
 import { errorMessages } from "./messages/errors";
@@ -16,6 +17,7 @@ export const messageGroups = {
   dcc: dccMessages,
   editor: editorMessages,
   errors: errorMessages,
+  auth: authMessages,
 } as const;
 
 export const messages = {
@@ -23,6 +25,7 @@ export const messages = {
   ...dccMessages,
   ...editorMessages,
   ...errorMessages,
+  ...authMessages,
 };
 
 export type MessageKey = keyof typeof messages;

@@ -16,44 +16,59 @@ import { useAuthStore } from "@/store/authStore";
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 import { authApi } from "@/api/authApi";
-import type { Message } from "@/i18n";
+import {
+  messages,
+  useLocaleStore,
+  useT,
+  type Message,
+  type MessageKey,
+} from "@/i18n";
 
 type AccountType = "institutional" | "citizen";
 
 const ACCOUNT_TYPES: {
   value: AccountType;
   icon: typeof Building2;
-  title: string;
+  title: MessageKey;
+  /** Its Thai name, under the English one; in Thai the title says it. */
   thai: string;
-  description: string;
+  description: MessageKey;
 }[] = [
   {
     value: "institutional",
     icon: Building2,
-    title: "Institutional researcher",
+    title: "auth.register.institutional",
     thai: "มีสังกัด",
-    description:
-      "You belong to a university, institute or agency. Your plans go to its committee for approval.",
+    description: "auth.register.institutionalNote",
   },
   {
     value: "citizen",
     icon: User,
-    title: "Citizen researcher",
+    title: "auth.register.citizen",
     thai: "ไม่มีสังกัด",
-    description:
-      "You research independently. You finalize your own plans, and your evidence stands behind them.",
+    description: "auth.register.citizenNote",
   },
 ];
 
-const TITLES = [
-  "Mr.",
-  "Ms.",
-  "Mrs.",
-  "Dr.",
-  "Asst. Prof.",
-  "Assoc. Prof.",
-  "Prof.",
+/** Titles: the value sent is the same in every language; only its words change. */
+const TITLES: { value: string; label: MessageKey }[] = [
+  { value: "Mr.", label: "auth.register.title.mr" },
+  { value: "Ms.", label: "auth.register.title.ms" },
+  { value: "Mrs.", label: "auth.register.title.mrs" },
+  { value: "Dr.", label: "auth.register.title.dr" },
+  { value: "Asst. Prof.", label: "auth.register.title.asstProf" },
+  { value: "Assoc. Prof.", label: "auth.register.title.assocProf" },
+  { value: "Prof.", label: "auth.register.title.prof" },
 ];
+
+/**
+ * A sign-up check's message: the schema names it by key, put into words as
+ * it shows; anything else (a check the app has no words for) as it is.
+ */
+const checkMessage = (message: string): Message =>
+  Object.prototype.hasOwnProperty.call(messages, message)
+    ? { key: message as MessageKey }
+    : message;
 
 const EMPTY = {
   title: "",
@@ -99,12 +114,14 @@ export const Register: React.FC = () => {
   const navigate = useNavigate();
   const register = useAuthStore((s) => s.register);
   const toast = useToastStore((s) => s.toast);
+  const say = useT();
+  const locale = useLocaleStore((s) => s.locale);
 
   const [accountType, setAccountType] =
     React.useState<AccountType>("institutional");
   const [values, setValues] = React.useState(EMPTY);
-  // The form's own checks are strings; the store's reason is a message,
-  // which the field puts into words as it shows.
+  // The form's own checks and the store's reason are both messages, which
+  // the field puts into words as it shows.
   const [errors, setErrors] = React.useState<Partial<Record<string, Message>>>(
     {},
   );
@@ -134,10 +151,10 @@ export const Register: React.FC = () => {
     });
 
     if (!parsed.success) {
-      const next: Record<string, string> = {};
+      const next: Record<string, Message> = {};
       parsed.error.issues.forEach((issue) => {
         const key = String(issue.path[0]);
-        next[key] ??= issue.message;
+        next[key] ??= checkMessage(issue.message);
       });
       setErrors(next);
       // Take the person to the first thing that needs fixing.
@@ -156,8 +173,11 @@ export const Register: React.FC = () => {
     }
 
     toast({
-      title: `Welcome, ${parsed.data.name}`,
-      description: "Your account is ready. Start by creating a project.",
+      title: {
+        key: "auth.register.welcomeTitle",
+        vars: { name: parsed.data.name },
+      },
+      description: { key: "auth.register.welcomeBody" },
     });
     navigate("/", { replace: true });
   };
@@ -165,29 +185,28 @@ export const Register: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Sign up | DMP-Researcher</title>
+        <title>{say("auth.register.pageTitle")}</title>
       </Helmet>
 
       <AuthLayout width="lg">
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight">
-            Create your account
+            {say("auth.register.heading")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sign up as a researcher to draft and manage your Data Management
-            Plans.
+            {say("auth.register.intro")}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Step
             n={1}
-            title="Account type"
-            description="This decides who approves your plans. You can't change it later."
+            title={say("auth.register.accountType")}
+            description={say("auth.register.accountTypeNote")}
           >
             <div
               role="radiogroup"
-              aria-label="Account type"
+              aria-label={say("auth.register.accountType")}
               className="grid gap-3 sm:grid-cols-2"
             >
               {ACCOUNT_TYPES.map((type) => {
@@ -209,13 +228,15 @@ export const Register: React.FC = () => {
                     <type.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium">
-                        {type.title}
+                        {say(type.title)}
                       </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {type.thai}
-                      </span>
+                      {locale === "en" && (
+                        <span className="block text-xs text-muted-foreground">
+                          {type.thai}
+                        </span>
+                      )}
                       <span className="mt-1 block text-xs text-muted-foreground">
-                        {type.description}
+                        {say(type.description)}
                       </span>
                     </span>
                     {selected && (
@@ -227,21 +248,29 @@ export const Register: React.FC = () => {
             </div>
           </Step>
 
-          <Step n={2} title="Personal information">
+          <Step n={2} title={say("auth.register.personal")}>
             <div className="grid gap-4 sm:grid-cols-[8rem_1fr_1fr]">
-              <AuthField id="reg-title" label="Title" optional>
+              <AuthField
+                id="reg-title"
+                label={say("auth.register.title")}
+                optional
+              >
                 {(field) => (
                   <Select {...field} {...bind("title")}>
-                    <option value="">None</option>
+                    <option value="">{say("auth.register.noTitle")}</option>
                     {TITLES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
+                      <option key={t.value} value={t.value}>
+                        {say(t.label)}
                       </option>
                     ))}
                   </Select>
                 )}
               </AuthField>
-              <AuthField id="reg-name" label="First name" error={errors.name}>
+              <AuthField
+                id="reg-name"
+                label={say("auth.register.firstName")}
+                error={errors.name}
+              >
                 {(field) => (
                   <Input
                     {...field}
@@ -252,7 +281,7 @@ export const Register: React.FC = () => {
               </AuthField>
               <AuthField
                 id="reg-surname"
-                label="Last name"
+                label={say("auth.register.lastName")}
                 error={errors.surname}
               >
                 {(field) => (
@@ -265,7 +294,11 @@ export const Register: React.FC = () => {
               </AuthField>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <AuthField id="reg-email" label="Email" error={errors.email}>
+              <AuthField
+                id="reg-email"
+                label={say("auth.register.email")}
+                error={errors.email}
+              >
                 {(field) => (
                   <Input
                     {...field}
@@ -277,7 +310,7 @@ export const Register: React.FC = () => {
               </AuthField>
               <AuthField
                 id="reg-phone"
-                label="Phone"
+                label={say("auth.register.phone")}
                 optional
                 error={errors.phone}
               >
@@ -287,17 +320,17 @@ export const Register: React.FC = () => {
                     {...bind("phone")}
                     type="tel"
                     autoComplete="tel"
-                    placeholder="e.g. 081 234 5678"
+                    placeholder={say("auth.register.phoneExample")}
                   />
                 )}
               </AuthField>
             </div>
             <AuthField
               id="reg-orcid"
-              label="ORCID iD"
+              label={say("auth.register.orcid")}
               optional
               error={errors.orcid}
-              hint="Used to identify you as a contributor on your plans."
+              hint={say("auth.register.orcidHint")}
             >
               {(field) => (
                 <Input
@@ -312,12 +345,12 @@ export const Register: React.FC = () => {
           {institutional ? (
             <Step
               n={3}
-              title="Affiliation (สังกัด)"
-              description="The organisation whose committee will approve your plans."
+              title={say("auth.register.affiliation")}
+              description={say("auth.register.affiliationNote")}
             >
               <AuthField
                 id="reg-organization"
-                label="Organisation"
+                label={say("auth.register.organisation")}
                 error={errors.organization}
               >
                 {(field) => (
@@ -325,31 +358,35 @@ export const Register: React.FC = () => {
                     {...field}
                     {...bind("organization")}
                     autoComplete="organization"
-                    placeholder="e.g. King Mongkut's Institute of Technology Ladkrabang"
+                    placeholder={say("auth.register.organisationExample")}
                   />
                 )}
               </AuthField>
               <div className="grid gap-4 sm:grid-cols-2">
                 <AuthField
                   id="reg-department"
-                  label="Faculty / department"
+                  label={say("auth.register.department")}
                   optional
                 >
                   {(field) => (
                     <Input
                       {...field}
                       {...bind("department")}
-                      placeholder="e.g. Faculty of Science"
+                      placeholder={say("auth.register.departmentExample")}
                     />
                   )}
                 </AuthField>
-                <AuthField id="reg-position" label="Position" optional>
+                <AuthField
+                  id="reg-position"
+                  label={say("auth.register.position")}
+                  optional
+                >
                   {(field) => (
                     <Input
                       {...field}
                       {...bind("position")}
                       autoComplete="organization-title"
-                      placeholder="e.g. Lecturer, PhD student"
+                      placeholder={say("auth.register.positionExample")}
                     />
                   )}
                 </AuthField>
@@ -358,14 +395,14 @@ export const Register: React.FC = () => {
           ) : (
             <Step
               n={3}
-              title="Address (ที่อยู่)"
-              description="You aren't affiliated with an organisation, so nobody else signs your plans off."
+              title={say("auth.register.address")}
+              description={say("auth.register.addressNote")}
             >
               <AuthField
                 id="reg-address"
-                label="Address"
+                label={say("auth.register.addressField")}
                 optional
-                hint="Where you're based, e.g. district and province."
+                hint={say("auth.register.addressHint")}
               >
                 {(field) => (
                   <Textarea
@@ -379,12 +416,12 @@ export const Register: React.FC = () => {
             </Step>
           )}
 
-          <Step n={4} title="Sign-in details">
+          <Step n={4} title={say("auth.register.signIn")}>
             <AuthField
               id="reg-username"
-              label="Username"
+              label={say("auth.username")}
               error={errors.username}
-              hint="Lowercase letters, numbers, dots, dashes or underscores."
+              hint={say("auth.register.usernameHint")}
             >
               {(field) => (
                 <Input
@@ -402,7 +439,7 @@ export const Register: React.FC = () => {
                     if (!available)
                       setErrors((err) => ({
                         ...err,
-                        username: "That username is already taken.",
+                        username: { key: "auth.usernameTaken" },
                       }));
                   }}
                 />
@@ -411,9 +448,9 @@ export const Register: React.FC = () => {
             <div className="grid gap-4 sm:grid-cols-2">
               <AuthField
                 id="reg-password"
-                label="Password"
+                label={say("auth.password")}
                 error={errors.password}
-                hint="At least 8 characters, with a letter and a number."
+                hint={say("auth.register.passwordHint")}
               >
                 {(field) => (
                   <PasswordInput
@@ -425,7 +462,7 @@ export const Register: React.FC = () => {
               </AuthField>
               <AuthField
                 id="reg-confirm_password"
-                label="Re-enter password"
+                label={say("auth.register.confirmPassword")}
                 error={errors.confirm_password}
               >
                 {(field) => (
@@ -446,17 +483,17 @@ export const Register: React.FC = () => {
             isLoading={submitting}
           >
             {!submitting && <UserPlus className="mr-2 h-4 w-4" />}
-            Create account
+            {say("auth.register.submit")}
           </Button>
         </form>
 
         <p className="text-center text-sm text-muted-foreground">
-          Already have an account?{" "}
+          {say("auth.register.haveAccount")}{" "}
           <Link
             to="/login"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            Sign in
+            {say("auth.register.signInLink")}
           </Link>
         </p>
       </AuthLayout>
