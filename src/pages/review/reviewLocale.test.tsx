@@ -177,12 +177,10 @@ const DATA = () => [
 const MONTHS = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
 /**
  * Pieces drawn by parts outside this batch, named so they can't hide
- * anything else: the confirm dialog's close button, and the names of the
- * fields a revision changed (they come from config/plan-diff.ts).
+ * anything else: the confirm dialog's close button.
  */
 const OUTSIDE: [RegExp, string][] = [
   [/^aria-label:Close$/, "confirm-dialog.tsx"],
-  [/^text:(Title|Access)$/, "config/plan-diff.ts (field names)"],
 ];
 const englishIn = (entry: string) => {
   let rest = entry;

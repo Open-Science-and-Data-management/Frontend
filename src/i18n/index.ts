@@ -60,6 +60,13 @@ const fill = (text: string, vars?: Vars) =>
 export const translate = (key: MessageKey, vars?: Vars): string =>
   fill(messages[key][getLocale()], vars);
 
+/** A message in a given language, whatever language is chosen. */
+export const translateIn = (
+  locale: Locale,
+  key: MessageKey,
+  vars?: Vars,
+): string => fill(messages[key][locale], vars);
+
 /**
  * Text to show that is put into words only when it's shown: a message key
  * with its values, so it reads in whatever language is chosen by then.

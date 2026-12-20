@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { dayString } from "@/utils/calendarDate";
+import { messages, translate, type MessageKey } from "@/i18n";
 import type { EditType } from "@/schemas/shared";
 import type { DmpDraft } from "@/types/dmp";
 import type { Dataset } from "@/types/dataset";
@@ -44,7 +45,8 @@ export interface FieldChange {
   edit_type: Edit;
 }
 
-const LABELS: Record<string, string> = {
+/** Exposed for the test that holds each field's name to its message. */
+export const FIELD_LABELS: Record<string, string> = {
   title: "Title",
   description: "Description",
   language: "Language",
@@ -86,10 +88,24 @@ const LABELS: Record<string, string> = {
 };
 
 const humanise = (key: string) =>
-  LABELS[key] ?? key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+  FIELD_LABELS[key] ??
+  key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
-/** A field's name for people, e.g. `preservation.repository` → "Repository". */
-export const fieldLabel = humanise;
+/**
+ * A field's name for people, in the chosen language, e.g.
+ * `preservation.repository` → "Repository". A field with no name of its own
+ * reads as its key, made readable. (A change's stored label stays in
+ * English: it is built with `humanise`, as the server builds it.)
+ */
+export const fieldLabel = (key: string): string => {
+  const named = `changeField.${key}`;
+  return Object.prototype.hasOwnProperty.call(messages, named)
+    ? translate(named as MessageKey)
+    : humanise(key);
+};
+
+/** Exposed so a change can be worded again: the stored label's own wording. */
+export const humaniseField = humanise;
 
 /** How a missing value reads in a change list. */
 export const NOT_SET = "Not set";

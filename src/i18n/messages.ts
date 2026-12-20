@@ -13,6 +13,7 @@ import { editorMessages } from "./messages/editor";
 import { errorMessages } from "./messages/errors";
 import { dashboardMessages } from "./messages/dashboard";
 import { helpMessages } from "./messages/help";
+import { changeMessages } from "./messages/changes";
 import { reviewPageMessages } from "./messages/reviewPages";
 import { settingsMessages } from "./messages/settings";
 import { shellMessages } from "./messages/shell";
@@ -30,6 +31,7 @@ export const messageGroups = {
   reviewPages: reviewPageMessages,
   dashboard: dashboardMessages,
   help: helpMessages,
+  changes: changeMessages,
 } as const;
 
 export const messages = {
@@ -44,6 +46,7 @@ export const messages = {
   ...reviewPageMessages,
   ...dashboardMessages,
   ...helpMessages,
+  ...changeMessages,
 };
 
 export type MessageKey = keyof typeof messages;

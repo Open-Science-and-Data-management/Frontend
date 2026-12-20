@@ -1,7 +1,7 @@
 import React from "react";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { reportAiError, syncQuota } from "@/store/aiErrors";
-import { useChangeText } from "@/hooks/useChangeText";
+import { useChangeLabel, useChangeText } from "@/hooks/useChangeText";
 import { Helmet } from "react-helmet-async";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -54,6 +54,7 @@ export const Status: React.FC = () => {
   const plan = usePlanPath();
   const dmpId = useRoutePlanId();
   const changeText = useChangeText();
+  const changeLabel = useChangeLabel();
   const navigate = useNavigate();
   const say = useT();
   const { status, tasksGenerated, finalize, markTasksGenerated } =
@@ -276,7 +277,7 @@ export const Status: React.FC = () => {
             <ul className="mt-3 space-y-1.5">
               {revision.changes.map((change) => (
                 <li key={change.path} className="text-xs">
-                  <span className="font-medium">{change.label}</span>
+                  <span className="font-medium">{changeLabel(change)}</span>
                   <span className="text-muted-foreground">
                     {" "}
                     · {changeText(change)}

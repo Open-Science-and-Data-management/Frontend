@@ -1,6 +1,6 @@
 import React from "react";
 import { translate as tr } from "@/i18n";
-import { useChangeText } from "@/hooks/useChangeText";
+import { useChangeLabel, useChangeText } from "@/hooks/useChangeText";
 import { Send, Check, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { aboutPlan, useDmpStore } from "@/store/dmpStore";
@@ -22,6 +22,7 @@ import { useRoutePlanId } from "@/routes/planRoutes";
  */
 export const PlanChanges: React.FC = () => {
   const changeText = useChangeText();
+  const changeLabel = useChangeLabel();
   const draft = useDmpStore((s) => s.draft);
   const dmps = useDmpStore((s) => s.dmps);
   const openDmpId = useDmpStore((s) => s.openDmpId);
@@ -141,7 +142,9 @@ export const PlanChanges: React.FC = () => {
                   {change.edit_type}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{change.label}</span>
+                  <span className="block font-medium">
+                    {changeLabel(change)}
+                  </span>
                   <span className="block truncate text-muted-foreground">
                     {changeText(change)}
                   </span>
