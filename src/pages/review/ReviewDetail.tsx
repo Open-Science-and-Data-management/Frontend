@@ -28,12 +28,14 @@ import { useDmpStore, type Approver } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import { useToastStore } from "@/store/toastStore";
 import { useStillHere } from "@/hooks/useStillHere";
+import { translate, useT } from "@/i18n";
 
 type Decision = "approve" | "return";
 
 export const ReviewDetail: React.FC = () => {
   const { dmpId } = useParams<{ dmpId: string }>();
   const navigate = useNavigate();
+  const say = useT();
   const library = useDmpLibrary();
   const reviewer = useCurrentUser();
   const approveDmp = useDmpStore((s) => s.approveDmp);
@@ -73,7 +75,7 @@ export const ReviewDetail: React.FC = () => {
   if (!record && content === "loading") {
     return (
       <div className="flex h-[60vh] items-center justify-center text-sm text-muted-foreground">
-        Loading the plan…
+        {say("reviewPage.loadingPlan")}
       </div>
     );
   }
@@ -81,9 +83,9 @@ export const ReviewDetail: React.FC = () => {
   if (!record) {
     return (
       <div className="flex h-[60vh] flex-col items-center justify-center gap-3 text-center">
-        <p className="text-lg font-medium">Plan not found</p>
+        <p className="text-lg font-medium">{say("reviewPage.notFound")}</p>
         <Button variant="outline" asChild>
-          <Link to="/review">Back to the review queue</Link>
+          <Link to="/review">{say("reviewPage.backToQueue")}</Link>
         </Button>
       </div>
     );
@@ -120,16 +122,23 @@ export const ReviewDetail: React.FC = () => {
     if (confirming === "approve") {
       if (!(await approveDmp(decided.dmp_id, approver, note))) return;
       toast({
-        title: about(`Version ${pending.number} approved`),
+        title: about(
+          translate("reviewPage.versionApproved", { number: pending.number }),
+        ),
         description: researcher
-          ? `${userFullName(researcher)} has been notified.`
+          ? {
+              key: "reviewPage.researcherNotified",
+              vars: { name: userFullName(researcher) },
+            }
           : undefined,
       });
     } else {
       if (!(await returnDmp(decided.dmp_id, approver, note.trim()))) return;
       toast({
-        title: about(`Version ${pending.number} sent back`),
-        description: "Your comments went to the researcher.",
+        title: about(
+          translate("reviewPage.versionSentBack", { number: pending.number }),
+        ),
+        description: { key: "reviewPage.commentsSent" },
       });
     }
     setConfirming(null);
@@ -139,14 +148,14 @@ export const ReviewDetail: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Review: {record.title} | DMP-Researcher</title>
+        <title>{say("reviewPage.pageTitle", { title: record.title })}</title>
       </Helmet>
 
       <div className="space-y-6">
         <Button variant="ghost" size="sm" className="-ml-2" asChild>
           <Link to="/review">
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Review queue
+            {say("reviewPage.queue")}
           </Link>
         </Button>
 
@@ -164,18 +173,27 @@ export const ReviewDetail: React.FC = () => {
             {[
               project?.project_name,
               researcher && userFullName(researcher),
-              pending && `submitted ${format(pending.created_at, "PP")}`,
+              pending &&
+                say("reviewPage.submittedOn", {
+                  date: format(pending.created_at, "PP"),
+                }),
             ]
               .filter(Boolean)
               .join(" · ")}
           </p>
           {pending && (
             <div className="flex flex-wrap gap-1.5">
-              <Chip variant="outline">Version {pending.number}</Chip>
+              <Chip variant="outline">
+                {say("reviewPage.version", { number: pending.number })}
+              </Chip>
               {isRevision ? (
-                <Chip variant="warn">Revision of version {active?.number}</Chip>
+                <Chip variant="warn">
+                  {say("reviewPage.revisionOf", {
+                    number: active?.number ?? "",
+                  })}
+                </Chip>
               ) : (
-                <Chip variant="ai">First submission</Chip>
+                <Chip variant="ai">{say("reviewPage.firstSubmission")}</Chip>
               )}
             </div>
           )}
@@ -186,11 +204,14 @@ export const ReviewDetail: React.FC = () => {
             {isRevision && pending && (
               <section className="rounded-lg border border-warn/40 bg-card p-5">
                 <h2 className="font-semibold">
-                  What changed since version {active?.number}
+                  {say("reviewPage.whatChanged", {
+                    number: active?.number ?? "",
+                  })}
                 </h2>
                 <p className="mb-4 mt-0.5 text-xs text-muted-foreground">
-                  Version {active?.number} stays in force, and its tasks keep
-                  running, until you decide.
+                  {say("reviewPage.staysInForce", {
+                    number: active?.number ?? "",
+                  })}
                 </p>
                 <ChangeList changes={pending.changes} />
               </section>
@@ -199,8 +220,8 @@ export const ReviewDetail: React.FC = () => {
             {!pending && (
               <p className="rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
                 {active
-                  ? `Showing version ${active.number}, the one in force.`
-                  : "Showing the researcher's current draft. It hasn't been submitted."}
+                  ? say("reviewPage.showingInForce", { number: active.number })
+                  : say("reviewPage.showingDraft")}
               </p>
             )}
 
@@ -208,16 +229,13 @@ export const ReviewDetail: React.FC = () => {
               <DmpReview draft={snapshot} />
             ) : content === "loading" ? (
               <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
-                Loading the plan's content…
+                {say("reviewPage.loadingContent")}
               </p>
             ) : (
               <div className="space-y-3 rounded-lg border border-destructive/40 bg-card p-6">
-                <p className="text-sm">
-                  The plan's content couldn't be loaded, so it can't be decided
-                  on yet.
-                </p>
+                <p className="text-sm">{say("reviewPage.contentFailed")}</p>
                 <Button variant="outline" size="sm" onClick={loadContent}>
-                  Try again
+                  {say("reviewPage.tryAgain")}
                 </Button>
               </div>
             )}
@@ -226,21 +244,25 @@ export const ReviewDetail: React.FC = () => {
           <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
             {pending ? (
               <section className="space-y-3 rounded-lg border bg-card p-4">
-                <h2 className="text-sm font-semibold">Your decision</h2>
+                <h2 className="text-sm font-semibold">
+                  {say("reviewPage.yourDecision")}
+                </h2>
                 <div>
                   <label
                     htmlFor="review-position"
                     className="mb-1 block text-xs font-medium text-muted-foreground"
                   >
-                    Recorded as{" "}
-                    {reviewer ? userFullName(reviewer) : "an unknown reviewer"},
-                    position
+                    {reviewer
+                      ? say("reviewPage.recordedAs", {
+                          name: userFullName(reviewer),
+                        })
+                      : say("reviewPage.recordedAsUnknown")}
                   </label>
                   <Input
                     id="review-position"
                     value={position}
                     onChange={(e) => setPosition(e.target.value)}
-                    placeholder="e.g. Committee chair"
+                    placeholder={say("reviewPage.positionPlaceholder")}
                     className="h-9 text-sm"
                   />
                 </div>
@@ -249,14 +271,14 @@ export const ReviewDetail: React.FC = () => {
                     htmlFor="review-note"
                     className="mb-1 block text-xs font-medium text-muted-foreground"
                   >
-                    Comments for the researcher
+                    {say("reviewPage.comments")}
                   </label>
                   <Textarea
                     id="review-note"
                     rows={4}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="Required when sending it back. Say what needs to change."
+                    placeholder={say("reviewPage.commentsPlaceholder")}
                     className="text-sm"
                   />
                 </div>
@@ -267,7 +289,7 @@ export const ReviewDetail: React.FC = () => {
                   onClick={() => setConfirming("approve")}
                 >
                   <CheckCircle2 className="mr-2 h-4 w-4" />
-                  Approve version {pending.number}
+                  {say("reviewPage.approveVersion", { number: pending.number })}
                 </Button>
                 <Button
                   className="w-full"
@@ -276,19 +298,21 @@ export const ReviewDetail: React.FC = () => {
                   onClick={() => setConfirming("return")}
                 >
                   <Undo2 className="mr-2 h-4 w-4" />
-                  Send back
+                  {say("reviewPage.sendBack")}
                 </Button>
                 {!note.trim() && (
                   <p className="text-xs text-muted-foreground">
-                    Add a comment to send it back.
+                    {say("reviewPage.addComment")}
                   </p>
                 )}
               </section>
             ) : (
               <section className="rounded-lg border bg-card p-4">
-                <h2 className="text-sm font-semibold">No decision pending</h2>
+                <h2 className="text-sm font-semibold">
+                  {say("reviewPage.noDecision")}
+                </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  This plan isn't waiting on the committee right now.
+                  {say("reviewPage.noDecisionHint")}
                 </p>
               </section>
             )}
@@ -299,19 +323,24 @@ export const ReviewDetail: React.FC = () => {
 
             {content === "ready" && (
               <section className="space-y-2 rounded-lg border bg-card p-4">
-                <h2 className="text-sm font-semibold">Completeness</h2>
+                <h2 className="text-sm font-semibold">
+                  {say("reviewPage.completeness")}
+                </h2>
                 {readiness.canSubmit ? (
                   <p className="flex items-start gap-1.5 text-xs text-ok">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    Every required field is filled in and valid.
+                    {say("reviewPage.complete")}
                   </p>
                 ) : (
                   <>
                     <p className="flex items-start gap-1.5 text-xs text-warn">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {readiness.unmetItems.length} item
-                      {readiness.unmetItems.length === 1 ? "" : "s"} still
-                      incomplete:
+                      {say(
+                        readiness.unmetItems.length === 1
+                          ? "reviewPage.incomplete.one"
+                          : "reviewPage.incomplete.other",
+                        { count: readiness.unmetItems.length },
+                      )}
                     </p>
                     <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
                       {readiness.unmetItems.map((item) => (
@@ -324,7 +353,9 @@ export const ReviewDetail: React.FC = () => {
             )}
 
             <section className="space-y-3 rounded-lg border bg-card p-4">
-              <h2 className="text-sm font-semibold">Version history</h2>
+              <h2 className="text-sm font-semibold">
+                {say("reviewPage.versionHistory")}
+              </h2>
               <VersionHistory record={record} />
             </section>
 
@@ -332,7 +363,7 @@ export const ReviewDetail: React.FC = () => {
               <Button variant="outline" className="w-full" asChild>
                 <Link to={`/projects/${project.project_id}`}>
                   <FolderKanban className="mr-2 h-4 w-4" />
-                  Project &amp; progress
+                  {say("reviewPage.projectProgress")}
                 </Link>
               </Button>
             )}
@@ -345,20 +376,28 @@ export const ReviewDetail: React.FC = () => {
         onOpenChange={(open) => !open && setConfirming(null)}
         title={
           confirming === "approve"
-            ? `Approve version ${pending?.number}?`
-            : `Send version ${pending?.number} back?`
+            ? say("reviewPage.confirmApprove", {
+                number: pending?.number ?? "",
+              })
+            : say("reviewPage.confirmSendBack", {
+                number: pending?.number ?? "",
+              })
         }
-        description={
+        description={say(
           confirming === "approve"
             ? isRevision
-              ? "It replaces the version in force, and the researcher's tasks run against it from now on."
-              : "The plan becomes active and the researcher can break it into tasks."
+              ? "reviewPage.approveRevisionHint"
+              : "reviewPage.approveFirstHint"
             : isRevision
-              ? "The version in force keeps running. The researcher sees your comments and can revise."
-              : "The plan goes back to draft with your comments, for the researcher to revise and resubmit."
-        }
-        confirmLabel={confirming === "approve" ? "Approve" : "Send back"}
-        cancelLabel="Keep reviewing"
+              ? "reviewPage.sendBackRevisionHint"
+              : "reviewPage.sendBackFirstHint",
+        )}
+        confirmLabel={say(
+          confirming === "approve"
+            ? "reviewPage.approve"
+            : "reviewPage.sendBack",
+        )}
+        cancelLabel={say("reviewPage.keepReviewing")}
         onConfirm={decide}
       />
     </>

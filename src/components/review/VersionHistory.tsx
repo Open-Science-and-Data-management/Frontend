@@ -5,12 +5,13 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { userFullName } from "@/schemas/user";
 import { useProjectStore } from "@/store/projectStore";
 import type { DmpRecord, PlanVersion } from "@/store/dmpStore";
+import { useT, type MessageKey } from "@/i18n";
 
-const STATUS_TEXT: Record<PlanVersion["status"], string> = {
-  draft: "Draft",
-  pending: "Awaiting decision",
-  approved: "Approved",
-  rejected: "Sent back",
+const STATUS_TEXT: Record<PlanVersion["status"], MessageKey> = {
+  draft: "reviewHistory.status.draft",
+  pending: "reviewHistory.status.pending",
+  approved: "reviewHistory.status.approved",
+  rejected: "reviewHistory.status.rejected",
 };
 
 /**
@@ -19,12 +20,13 @@ const STATUS_TEXT: Record<PlanVersion["status"], string> = {
  */
 export const useDeciderName = () => {
   const getUser = useProjectStore((s) => s.getUser);
+  const say = useT();
   return (version: Pick<PlanVersion, "approver" | "decided_by">) => {
     if (version.approver)
       return `${version.approver.name} (${version.approver.position})`;
     const id = version.decided_by;
     if (!id) return undefined;
-    if (id === "committee") return "Committee";
+    if (id === "committee") return say("reviewHistory.committee");
     const user = getUser(id);
     return user ? userFullName(user) : id;
   };
@@ -33,12 +35,13 @@ export const useDeciderName = () => {
 /** Every numbered version of a plan, newest first, with how each was decided. */
 export const VersionHistory: React.FC<{ record: DmpRecord }> = ({ record }) => {
   const deciderName = useDeciderName();
+  const say = useT();
   const versions = [...record.versions].sort((a, b) => b.number - a.number);
 
   if (versions.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Not submitted yet, so there are no versions on record.
+        {say("reviewHistory.none")}
       </p>
     );
   }
@@ -49,31 +52,47 @@ export const VersionHistory: React.FC<{ record: DmpRecord }> = ({ record }) => {
         <li key={version.number} className="space-y-1 border-l-2 pl-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium">
-              Version {version.number}
+              {say("reviewPage.version", { number: version.number })}
             </span>
             <StatusBadge status={version.status}>
-              {STATUS_TEXT[version.status]}
+              {say(STATUS_TEXT[version.status])}
             </StatusBadge>
             {version.number === record.active_version && (
-              <Chip variant="ok">In force</Chip>
+              <Chip variant="ok">{say("reviewHistory.inForce")}</Chip>
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Submitted {format(version.created_at, "PP")}
+            {say("reviewHistory.submitted", {
+              date: format(version.created_at, "PP"),
+            })}
             {version.decided_at &&
-              ` · decided ${format(version.decided_at, "PP")}`}
-            {deciderName(version) && ` by ${deciderName(version)}`}
+              say("reviewHistory.decided", {
+                date: format(version.decided_at, "PP"),
+              })}
+            {deciderName(version) &&
+              say("reviewHistory.by", { name: deciderName(version) ?? "" })}
           </p>
           {version.changes.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              {version.changes.length} change
-              {version.changes.length === 1 ? "" : "s"} ({version.edit_type})
+              {say(
+                version.changes.length === 1
+                  ? "reviewHistory.changes.one"
+                  : "reviewHistory.changes.other",
+                {
+                  count: version.changes.length,
+                  type: say(`reviewHistory.edit.${version.edit_type}`),
+                },
+              )}
             </p>
           )}
           {version.minor_edits.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              {version.minor_edits.length} minor edit
-              {version.minor_edits.length === 1 ? "" : "s"} applied since
+              {say(
+                version.minor_edits.length === 1
+                  ? "reviewHistory.minorEdits.one"
+                  : "reviewHistory.minorEdits.other",
+                { count: version.minor_edits.length },
+              )}
             </p>
           )}
           {version.note && (

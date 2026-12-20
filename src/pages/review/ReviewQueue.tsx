@@ -13,11 +13,13 @@ import { countBy } from "@/config/plan-diff";
 import { isReviewer } from "@/config/roles";
 import { userFullName } from "@/schemas/user";
 import { useProjectStore } from "@/store/projectStore";
+import { useT } from "@/i18n";
 
 /** How many past decisions to keep in view under the queue. */
 const RECENT_LIMIT = 8;
 
 export const ReviewQueue: React.FC = () => {
+  const say = useT();
   const library = useDmpLibrary();
   const projects = useProjectStore((s) => s.projects);
   const getUser = useProjectStore((s) => s.getUser);
@@ -61,24 +63,31 @@ export const ReviewQueue: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Review queue | DMP-Researcher</title>
+        <title>{say("reviewQueue.pageTitle")}</title>
       </Helmet>
 
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Review queue</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {say("reviewPage.queue")}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {queue.length === 0
-              ? "Nothing is waiting on a decision."
-              : `${queue.length} plan${queue.length === 1 ? "" : "s"} waiting on a decision, longest-waiting first.`}
+              ? say("reviewQueue.nothingWaiting")
+              : say(
+                  queue.length === 1
+                    ? "reviewQueue.waiting.one"
+                    : "reviewQueue.waiting.other",
+                  { count: queue.length },
+                )}
           </p>
         </div>
 
         {queue.length === 0 ? (
           <EmptyState
             icon={ClipboardCheck}
-            title="You're all caught up"
-            description="New submissions and revisions land here when a researcher sends them for approval."
+            title={say("reviewQueue.caughtUp")}
+            description={say("reviewQueue.caughtUpHint")}
           />
         ) : (
           <ul className="space-y-3">
@@ -99,24 +108,36 @@ export const ReviewQueue: React.FC = () => {
                           .join(" · ")}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Chip variant="outline">Version {version.number}</Chip>
+                        <Chip variant="outline">
+                          {say("reviewPage.version", {
+                            number: version.number,
+                          })}
+                        </Chip>
                         {isRevision ? (
                           <Chip variant="warn">
-                            Revision · {major} major
-                            {minor > 0 ? `, ${minor} minor` : ""}
+                            {minor > 0
+                              ? say("reviewQueue.revisionMajorMinor", {
+                                  major,
+                                  minor,
+                                })
+                              : say("reviewQueue.revisionMajor", { major })}
                           </Chip>
                         ) : (
-                          <Chip variant="ai">First submission</Chip>
+                          <Chip variant="ai">
+                            {say("reviewPage.firstSubmission")}
+                          </Chip>
                         )}
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
                       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3.5 w-3.5" />
-                        Waiting {formatDistanceToNow(version.created_at)}
+                        {say("reviewQueue.waitingFor", {
+                          time: formatDistanceToNow(version.created_at),
+                        })}
                       </span>
                       <span className="inline-flex items-center text-sm font-medium text-primary">
-                        Review
+                        {say("reviewQueue.review")}
                         <ChevronRight className="h-4 w-4" />
                       </span>
                     </div>
@@ -129,7 +150,9 @@ export const ReviewQueue: React.FC = () => {
 
         {recent.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-lg font-semibold">Recently decided</h2>
+            <h2 className="text-lg font-semibold">
+              {say("reviewQueue.recentlyDecided")}
+            </h2>
             <ul className="divide-y rounded-lg border bg-card">
               {recent.map(({ record, version }) => (
                 <li
@@ -140,7 +163,9 @@ export const ReviewQueue: React.FC = () => {
                     <p className="truncate text-sm font-medium">
                       {record.title}{" "}
                       <span className="font-normal text-muted-foreground">
-                        · v{version.number}
+                        {say("reviewQueue.versionShort", {
+                          number: version.number,
+                        })}
                       </span>
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -152,10 +177,16 @@ export const ReviewQueue: React.FC = () => {
                     </p>
                   </div>
                   <StatusBadge status={version.status}>
-                    {version.status === "rejected" ? "Sent back" : "Approved"}
+                    {say(
+                      version.status === "rejected"
+                        ? "reviewQueue.sentBack"
+                        : "reviewQueue.approved",
+                    )}
                   </StatusBadge>
                   <Button variant="ghost" size="sm" asChild>
-                    <Link to={`/review/${record.dmp_id}`}>View</Link>
+                    <Link to={`/review/${record.dmp_id}`}>
+                      {say("reviewQueue.view")}
+                    </Link>
                   </Button>
                 </li>
               ))}

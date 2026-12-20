@@ -1,6 +1,7 @@
 import React from "react";
 import type { FieldChange } from "@/config/plan-diff";
 import { cn } from "@/utils/cn";
+import { useT } from "@/i18n";
 
 /**
  * What a revision changes, one row per field, tagged by whether it alters
@@ -9,6 +10,7 @@ import { cn } from "@/utils/cn";
 export const ChangeList: React.FC<{ changes: FieldChange[] }> = ({
   changes,
 }) => {
+  const say = useT();
   const ordered = [...changes].sort(
     (a, b) => Number(b.edit_type === "major") - Number(a.edit_type === "major"),
   );
@@ -25,7 +27,7 @@ export const ChangeList: React.FC<{ changes: FieldChange[] }> = ({
                 : "bg-muted text-muted-foreground",
             )}
           >
-            {change.edit_type}
+            {say(`reviewHistory.edit.${change.edit_type}`)}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{change.label}</span>
