@@ -29,14 +29,18 @@ export const userSchema = z.object({
 });
 export type User = z.infer<typeof userSchema>;
 
-/** The fields a person may change about themselves; role and quota are not. */
+/**
+ * The fields a person may change about themselves; role and quota are not.
+ * Each check's message is a message key, which the settings page puts into
+ * words in the chosen language as it shows.
+ */
 export const userProfileSchema = userSchema
   .pick({ title: true, name: true, surname: true, email: true })
   .extend({
     title: z.string().trim().optional(),
-    name: z.string().trim().min(1, "Name is required"),
-    surname: z.string().trim().min(1, "Surname is required"),
-    email: z.string().trim().email("Enter a valid email address"),
+    name: z.string().trim().min(1, "settings.check.nameRequired"),
+    surname: z.string().trim().min(1, "settings.check.surnameRequired"),
+    email: z.string().trim().email("auth.check.email"),
   });
 export type UserProfile = z.infer<typeof userProfileSchema>;
 

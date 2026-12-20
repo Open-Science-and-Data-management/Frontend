@@ -12,21 +12,43 @@ import { userProfileSchema } from "@/schemas/user";
 import { authApi } from "@/api/authApi";
 import { ApiError } from "@/api/http";
 import { currentSession, isCurrentSession } from "@/config/current-user";
+import { errorText } from "@/api/errorText";
+import {
+  messages,
+  messageText,
+  useT,
+  type Message,
+  type MessageKey,
+} from "@/i18n";
 
 type ProfileField = "title" | "name" | "surname" | "email";
 
-const PROFILE_FIELDS: { key: ProfileField; label: string; type?: string }[] = [
-  { key: "title", label: "Title" },
-  { key: "name", label: "Name" },
-  { key: "surname", label: "Surname" },
-  { key: "email", label: "Email", type: "email" },
+const PROFILE_FIELDS: {
+  key: ProfileField;
+  label: MessageKey;
+  type?: string;
+}[] = [
+  { key: "title", label: "settings.field.title" },
+  { key: "name", label: "settings.field.name" },
+  { key: "surname", label: "settings.field.surname" },
+  { key: "email", label: "settings.field.email", type: "email" },
 ];
+
+/**
+ * A profile check's message: the schema names it by key, put into words as
+ * it shows; anything else (a check the app has no words for) as it is.
+ */
+const checkMessage = (message: string): Message =>
+  Object.prototype.hasOwnProperty.call(messages, message)
+    ? { key: message as MessageKey }
+    : message;
 
 const ProfileSection: React.FC = () => {
   // Whoever is signed in edits their own profile.
   const user = useCurrentUser();
   const updateUser = useProjectStore((s) => s.updateUser);
   const toast = useToastStore((s) => s.toast);
+  const say = useT();
 
   const fromUser = () => ({
     title: user?.title ?? "",
@@ -37,8 +59,9 @@ const ProfileSection: React.FC = () => {
 
   const [editing, setEditing] = React.useState(false);
   const [values, setValues] = React.useState(fromUser);
+  // Messages, put into words as they show.
   const [errors, setErrors] = React.useState<
-    Partial<Record<ProfileField, string>>
+    Partial<Record<ProfileField, Message>>
   >({});
 
   const startEditing = () => {
@@ -56,10 +79,10 @@ const ProfileSection: React.FC = () => {
     e.preventDefault();
     const result = userProfileSchema.safeParse(values);
     if (!result.success) {
-      const next: Partial<Record<ProfileField, string>> = {};
+      const next: Partial<Record<ProfileField, Message>> = {};
       result.error.issues.forEach((issue) => {
         const key = issue.path[0] as ProfileField;
-        next[key] ??= issue.message;
+        next[key] ??= checkMessage(issue.message);
       });
       setErrors(next);
       return;
@@ -79,18 +102,18 @@ const ProfileSection: React.FC = () => {
     } catch (err) {
       if (!isCurrentSession(session)) return;
       if (err instanceof ApiError && err.code === "email_taken")
-        setErrors({ email: "Another account already uses this email." });
+        setErrors({ email: { key: "settings.emailTaken" } });
       else
         toast({
-          title: "Profile not saved",
-          description: err instanceof Error ? err.message : undefined,
+          title: { key: "settings.profileNotSaved" },
+          description: err instanceof Error ? errorText(err).message : undefined,
           variant: "destructive",
         });
       return;
     }
     setErrors({});
     setEditing(false);
-    toast({ title: "Profile saved" });
+    toast({ title: { key: "settings.profileSaved" } });
   };
 
   if (!user) return null;
@@ -104,10 +127,10 @@ const ProfileSection: React.FC = () => {
       className="space-y-4 rounded-lg border bg-card p-5"
     >
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-semibold">Profile</h2>
+        <h2 className="font-semibold">{say("settings.profile")}</h2>
         {!editing && (
           <Button type="button" variant="outline" onClick={startEditing}>
-            Edit profile
+            {say("settings.editProfile")}
           </Button>
         )}
       </div>
@@ -121,7 +144,7 @@ const ProfileSection: React.FC = () => {
                   htmlFor={`settings-${key}`}
                   className="mb-1 block text-sm font-medium"
                 >
-                  {label}
+                  {say(label)}
                 </label>
                 <Input
                   id={`settings-${key}`}
@@ -133,14 +156,16 @@ const ProfileSection: React.FC = () => {
                   }
                 />
                 {errors[key] && (
-                  <p className="mt-1 text-xs text-destructive">{errors[key]}</p>
+                  <p className="mt-1 text-xs text-destructive">
+                    {messageText(errors[key]!, say)}
+                  </p>
                 )}
               </>
             ) : (
               <>
-                <p className="mb-1 text-sm font-medium">{label}</p>
+                <p className="mb-1 text-sm font-medium">{say(label)}</p>
                 <p className="text-sm text-muted-foreground">
-                  {current[key] || "Not set"}
+                  {current[key] || say("settings.notSet")}
                 </p>
               </>
             )}
@@ -150,9 +175,9 @@ const ProfileSection: React.FC = () => {
 
       {editing && (
         <div className="flex gap-2">
-          <Button type="submit">Save changes</Button>
+          <Button type="submit">{say("settings.saveChanges")}</Button>
           <Button type="button" variant="outline" onClick={cancel}>
-            Cancel
+            {say("settings.cancel")}
           </Button>
         </div>
       )}
@@ -163,55 +188,58 @@ const ProfileSection: React.FC = () => {
 export const Settings: React.FC = () => {
   const { theme, setTheme } = useTheme();
   const user = useCurrentUser();
+  const say = useT();
 
   return (
     <>
       <Helmet>
-        <title>Settings | DMP-Researcher</title>
+        <title>{say("settings.pageTitle")}</title>
       </Helmet>
 
       <div className="max-w-2xl space-y-8">
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {say("settings.heading")}
+        </h1>
 
         {/* Keyed so switching accounts never shows the last one's form. */}
         <ProfileSection key={user?.user_id} />
 
         <section className="space-y-4 rounded-lg border bg-card p-5">
-          <h2 className="font-semibold">Appearance</h2>
+          <h2 className="font-semibold">{say("settings.appearance")}</h2>
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium">Theme</p>
+              <p className="text-sm font-medium">{say("settings.theme")}</p>
               <p className="text-xs text-muted-foreground">
-                Choose how DMP-Researcher looks on this device.
+                {say("settings.themeNote")}
               </p>
             </div>
             <Select
-              aria-label="Theme"
+              aria-label={say("settings.theme")}
               className="w-32"
               value={theme}
               onChange={(e) =>
                 setTheme(e.target.value as "light" | "dark" | "system")
               }
             >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="system">System</option>
+              <option value="light">{say("settings.theme.light")}</option>
+              <option value="dark">{say("settings.theme.dark")}</option>
+              <option value="system">{say("settings.theme.system")}</option>
             </Select>
           </div>
         </section>
 
         <section className="space-y-4 rounded-lg border bg-card p-5">
-          <h2 className="font-semibold">Notifications</h2>
+          <h2 className="font-semibold">{say("settings.notifications")}</h2>
           {/* The server sends no email yet and stores no preference for it;
               a working switch here would promise something that never comes. */}
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm">Email me when a committee makes a decision</p>
+              <p className="text-sm">{say("settings.emailOnDecision")}</p>
               <p className="text-xs text-muted-foreground">
-                Not available yet. Decisions show up here in Notifications.
+                {say("settings.emailOnDecisionNote")}
               </p>
             </div>
-            <Toggle checked={false} disabled aria-label="Email notifications (not available yet)" onCheckedChange={() => {}} />
+            <Toggle checked={false} disabled aria-label={say("settings.emailSwitch")} onCheckedChange={() => {}} />
           </div>
         </section>
       </div>
