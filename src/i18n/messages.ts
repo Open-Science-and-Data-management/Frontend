@@ -12,6 +12,7 @@ import { dmpMessages } from "./messages/dmp";
 import { editorMessages } from "./messages/editor";
 import { errorMessages } from "./messages/errors";
 import { dashboardMessages } from "./messages/dashboard";
+import { helpMessages } from "./messages/help";
 import { reviewPageMessages } from "./messages/reviewPages";
 import { settingsMessages } from "./messages/settings";
 import { shellMessages } from "./messages/shell";
@@ -28,6 +29,7 @@ export const messageGroups = {
   dmp: dmpMessages,
   reviewPages: reviewPageMessages,
   dashboard: dashboardMessages,
+  help: helpMessages,
 } as const;
 
 export const messages = {
@@ -41,6 +43,7 @@ export const messages = {
   ...dmpMessages,
   ...reviewPageMessages,
   ...dashboardMessages,
+  ...helpMessages,
 };
 
 export type MessageKey = keyof typeof messages;

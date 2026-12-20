@@ -1,0 +1,27 @@
+{
+  "page": [
+    "text:Help & Guide",
+    "text:New to DMP-Researcher?",
+    "text:See the welcome page",
+    "text:for an overview.",
+    "text:How it works",
+    "text:1",
+    "text:Upload",
+    "text:Share your research proposal as a .docx file.",
+    "text:2",
+    "text:AI drafts",
+    "text:AI reads it and drafts a FAIRer maDMP-compliant plan.",
+    "text:3",
+    "text:Review & submit",
+    "text:You review, confirm, and submit it to your committee.",
+    "text:Frequently asked questions",
+    "text:What file formats can I upload?",
+    "text:Currently .docx proposals, up to 20MB.",
+    "text:Does AI ever submit a plan on its own?",
+    "text:No. AI only drafts and suggests. A person always confirms required fields, and your committee makes the final approval decision.",
+    "text:What happens to my AI generation quota?",
+    "text:You have a token budget for analyzing proposals, regenerating fields and chatting with the assistant. The meter shows what's left, as the AI service counts it.",
+    "text:Can I edit a plan after it's approved?",
+    "text:Yes. Each edit is classed as minor or major depending on what changed, and major edits go back to your committee for approval."
+  ]
+}
