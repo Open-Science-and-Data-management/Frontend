@@ -8,6 +8,7 @@
  */
 import { authMessages } from "./messages/auth";
 import { dccMessages } from "./messages/dcc";
+import { dmpMessages } from "./messages/dmp";
 import { editorMessages } from "./messages/editor";
 import { errorMessages } from "./messages/errors";
 import { settingsMessages } from "./messages/settings";
@@ -22,6 +23,7 @@ export const messageGroups = {
   auth: authMessages,
   settings: settingsMessages,
   task: taskMessages,
+  dmp: dmpMessages,
 } as const;
 
 export const messages = {
@@ -32,6 +34,7 @@ export const messages = {
   ...authMessages,
   ...settingsMessages,
   ...taskMessages,
+  ...dmpMessages,
 };
 
 export type MessageKey = keyof typeof messages;

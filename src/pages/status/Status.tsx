@@ -31,19 +31,31 @@ import { activation, isActive } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
 import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
 import { currentSession, isCurrentSession } from "@/config/current-user";
+import { translate, useT, type MessageKey } from "@/i18n";
 
-const TRACKER_STAGES = ["Submitted", "Under review", "Decision"];
+const TRACKER_STAGES: MessageKey[] = [
+  "statusPage.stage.submitted",
+  "statusPage.stage.underReview",
+  "statusPage.stage.decision",
+];
 /** Independent plans never queue for anyone, so they have no review step. */
-const SELF_STAGES = ["Drafted", "Finalized"];
+const SELF_STAGES: MessageKey[] = [
+  "statusPage.stage.drafted",
+  "statusPage.stage.finalized",
+];
 
 // Real phases, each advanced when its request finishes.
-const GENERATE_STEPS = ["Drafting tasks with AI", "Saving them to the plan"];
+const GENERATE_STEPS: MessageKey[] = [
+  "statusPage.step.drafting",
+  "statusPage.step.saving",
+];
 
 export const Status: React.FC = () => {
   const plan = usePlanPath();
   const dmpId = useRoutePlanId();
   const changeText = useChangeText();
   const navigate = useNavigate();
+  const say = useT();
   const { status, tasksGenerated, finalize, markTasksGenerated } =
     useDmpStore();
   const hasTokensFor = useQuotaStore((s) => s.hasTokensFor);
@@ -105,7 +117,10 @@ export const Status: React.FC = () => {
     // the person moves to another plan before it finishes.
     const forPlan = dmpId;
     if (!forPlan) {
-      toast({ title: "Open a plan first", variant: "destructive" });
+      toast({
+        title: { key: "statusPage.openPlanFirst" },
+        variant: "destructive",
+      });
       return;
     }
     // Whose run this is, from the moment it's asked for: once someone else
@@ -124,8 +139,8 @@ export const Status: React.FC = () => {
       if (stale()) return;
       if (tasks.length === 0) {
         toast({
-          title: "No tasks came back",
-          description: "The AI didn't draft any usable tasks. Try again.",
+          title: { key: "statusPage.noTasksBack" },
+          description: { key: "statusPage.noTasksBackHint" },
           variant: "destructive",
         });
         return;
@@ -134,15 +149,24 @@ export const Status: React.FC = () => {
       if (!(await addGeneratedTasks(forPlan, tasks))) return;
       markTasksGenerated(forPlan);
       toast({
-        title: aboutPlan(`${tasks.length} tasks generated`, forPlan),
-        description: `Used ${totalTokens(result.usage).toLocaleString()} tokens.`,
+        title: aboutPlan(
+          translate("statusPage.tasksGenerated", { count: tasks.length }),
+          forPlan,
+        ),
+        description: {
+          key: "statusPage.tokensUsed",
+          vars: { tokens: totalTokens(result.usage).toLocaleString() },
+        },
       });
       // The tasks belong to the plan they were made for, wherever the person
       // is now; only take them to the board if they're still on that plan.
       if (mounted.current && shownPlan.current === forPlan) navigate("/tasks");
     } catch (err) {
       if (stale()) return;
-      reportAiError(err, { what: "generate tasks", retry: runGeneration });
+      reportAiError(err, {
+        title: "statusPage.generateFailed",
+        retry: runGeneration,
+      });
     } finally {
       // Only this run's own indicator ends, whoever is signed in now.
       setGeneration((g) => (g?.dmpId === forPlan ? null : g));
@@ -168,22 +192,24 @@ export const Status: React.FC = () => {
     return (
       <>
         <Helmet>
-          <title>Status | DMP-Researcher</title>
+          <title>{say("statusPage.pageTitle")}</title>
         </Helmet>
         <div className="mx-auto max-w-xl space-y-6 py-10">
-          <BackLink to="/dmps">My DMPs</BackLink>
+          <BackLink to="/dmps">{say("dmp.myDmps")}</BackLink>
           <div className="text-center">
             <Undo2 className="mx-auto h-8 w-8 text-warn" />
             <h1 className="mt-2 text-2xl font-bold tracking-tight">
-              Sent back for changes
+              {say("statusPage.sentBack")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {returned.approver
-                ? `${returned.approver.name} (${returned.approver.position})`
-                : "Your committee"}{" "}
-              returned version {returned.number}. You can keep editing the
-              draft, but the server doesn't accept a second submission of a plan
-              that was never approved yet. Ask your administrator to reopen it.
+                ? say("statusPage.returnedBy", {
+                    who: `${returned.approver.name} (${returned.approver.position})`,
+                    number: returned.number,
+                  })
+                : say("statusPage.returnedByCommittee", {
+                    number: returned.number,
+                  })}
             </p>
           </div>
           {returned.note && (
@@ -193,10 +219,10 @@ export const Status: React.FC = () => {
           )}
           <div className="flex justify-center gap-2">
             <Button asChild>
-              <Link to={plan.edit()}>Open the draft</Link>
+              <Link to={plan.edit()}>{say("statusPage.openDraft")}</Link>
             </Button>
             <Button variant="outline" asChild>
-              <Link to="/">Back to home</Link>
+              <Link to="/">{say("dmp.backHome")}</Link>
             </Button>
           </div>
         </div>
@@ -207,36 +233,44 @@ export const Status: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Status | DMP-Researcher</title>
+        <title>{say("statusPage.pageTitle")}</title>
       </Helmet>
 
       <div className="mx-auto max-w-xl space-y-6 py-10">
-        <BackLink to="/dmps">My DMPs</BackLink>
+        <BackLink to="/dmps">{say("dmp.myDmps")}</BackLink>
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight">
             {isApproved
               ? route.activeLabel
               : route.reviewed
-                ? "Pending review"
-                : "Ready to finalize"}
+                ? say("statusPage.pendingReview")
+                : say("statusPage.readyToFinalize")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isApproved
-              ? `${route.by === "self" ? "You finalized this plan" : decider ? `${decider.name} (${decider.position}) approved this plan` : "Your committee approved this plan"}. You can now break it into tasks.`
+              ? route.by === "self"
+                ? say("statusPage.approvedBySelf")
+                : decider
+                  ? say("statusPage.approvedBy", {
+                      name: decider.name,
+                      position: decider.position,
+                    })
+                  : say("statusPage.approvedByCommittee")
               : route.reviewed
-                ? "We’ll notify you as soon as your committee makes a decision."
-                : "No committee reviews this plan. Finalize it yourself when you're ready; your evidence is what backs it up."}
+                ? say("statusPage.willNotify")
+                : say("statusPage.noCommittee")}
           </p>
         </div>
 
         {revision && (
           <div className="rounded-lg border bg-card p-5 text-left">
             <h2 className="text-sm font-semibold">
-              Version {revision.number} is waiting on a decision
+              {say("statusPage.revisionWaiting", { number: revision.number })}
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Version {record?.active_version} stays in force meanwhile, and its
-              tasks keep running.
+              {say("statusPage.revisionMeanwhile", {
+                number: record?.active_version ?? "",
+              })}
             </p>
 
             <ul className="mt-3 space-y-1.5">
@@ -259,17 +293,19 @@ export const Status: React.FC = () => {
                   if (await finalize(dmpId))
                     toast({
                       title: aboutPlan(
-                        `Version ${revision.number} is now in force`,
+                        translate("statusPage.versionInForce", {
+                          number: revision.number,
+                        }),
                         dmpId,
                       ),
                     });
                 }}
               >
-                Finalize version {revision.number}
+                {say("statusPage.finalizeVersion", { number: revision.number })}
               </Button>
             ) : (
               <p className="mt-4 text-xs text-muted-foreground">
-                Your committee has it. You'll be notified when they decide.
+                {say("statusPage.committeeHasIt")}
               </p>
             )}
           </div>
@@ -323,7 +359,7 @@ export const Status: React.FC = () => {
                       state === "upcoming" && "text-muted-foreground",
                     )}
                   >
-                    {stage}
+                    {say(stage)}
                   </span>
                 </li>
               );
@@ -337,10 +373,10 @@ export const Status: React.FC = () => {
               <>
                 <div className="mb-4 flex items-center justify-center gap-2 text-sm font-medium text-ai">
                   <Sparkles className="h-4 w-4" />
-                  Generating tasks…
+                  {say("statusPage.generating")}
                 </div>
                 <AiProgress
-                  steps={GENERATE_STEPS}
+                  steps={GENERATE_STEPS.map((step) => say(step))}
                   activeIndex={step}
                   className="mx-auto max-w-xs text-left"
                 />
@@ -348,21 +384,28 @@ export const Status: React.FC = () => {
             ) : tasksGenerated ? (
               <>
                 <ListChecks className="mx-auto h-8 w-8 text-ok" />
-                <p className="mt-2 font-medium">Tasks created</p>
+                <p className="mt-2 font-medium">
+                  {say("statusPage.tasksCreated")}
+                </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Your plan has been broken into tasks you can track.
+                  {say("statusPage.tasksCreatedHint")}
                 </p>
                 <Button className="mt-4" variant="outline" asChild>
-                  <Link to="/tasks">View tasks</Link>
+                  <Link to="/tasks">{say("statusPage.viewTasks")}</Link>
                 </Button>
               </>
             ) : (
               <>
-                <p className="font-medium">Break this plan into tasks</p>
+                <p className="font-medium">
+                  {say("statusPage.breakIntoTasks")}
+                </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  AI drafts one task per lifecycle stage for each of your{" "}
-                  {outputs.length} research output
-                  {outputs.length === 1 ? "" : "s"}. You can edit them after.
+                  {say(
+                    outputs.length === 1
+                      ? "statusPage.breakIntoTasksHint.one"
+                      : "statusPage.breakIntoTasksHint.other",
+                    { count: outputs.length },
+                  )}
                 </p>
                 <Button
                   className="mt-4"
@@ -371,12 +414,14 @@ export const Status: React.FC = () => {
                   onClick={() => setConfirmOpen(true)}
                 >
                   <Sparkles className="mr-2 h-4 w-4" />
-                  Generate tasks
+                  {say("statusPage.generateTasks")}
                 </Button>
                 {!hasTokensFor(cost) && (
                   <p className="mt-2 text-xs text-warn">
-                    Needs about {cost.toLocaleString()} tokens; you have{" "}
-                    {formatTokensLeft(tokensLeft())} left.
+                    {say("statusPage.needsTokens", {
+                      cost: cost.toLocaleString(),
+                      left: formatTokensLeft(tokensLeft()),
+                    })}
                   </p>
                 )}
               </>
@@ -386,15 +431,16 @@ export const Status: React.FC = () => {
           // Nobody else to wait for: the researcher signs their own plan off.
           <div className="rounded-lg border p-4 text-center">
             <p className="text-xs text-muted-foreground">
-              Finalizing makes the plan active and unlocks its tasks. You can
-              still raise a new version later.
+              {say("statusPage.finalizeNote")}
             </p>
             <Button
               className="mt-2"
               size="sm"
               onClick={async () => {
                 if (await finalize(dmpId))
-                  toast({ title: aboutPlan("Plan finalized", dmpId) });
+                  toast({
+                    title: aboutPlan(translate("statusPage.planFinalized"), dmpId),
+                  });
               }}
             >
               {route.action}
@@ -403,8 +449,7 @@ export const Status: React.FC = () => {
         ) : (
           <div className="rounded-lg border p-4 text-center">
             <p className="text-xs text-muted-foreground">
-              Nothing to do for now. Your committee is reviewing the version you
-              submitted. You can keep editing; they'll see what you sent.
+              {say("statusPage.nothingToDo")}
             </p>
           </div>
         )}
@@ -424,7 +469,7 @@ export const Status: React.FC = () => {
 
         <div className="text-center">
           <Button variant="outline" asChild>
-            <Link to="/">Back to home</Link>
+            <Link to="/">{say("dmp.backHome")}</Link>
           </Button>
         </div>
       </div>
@@ -432,9 +477,19 @@ export const Status: React.FC = () => {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Generate tasks from this plan?"
-        description={`This will use about ${cost.toLocaleString()} of your ${formatTokensLeft(tokensLeft())} remaining tokens and add tasks for ${outputs.length} research output${outputs.length === 1 ? "" : "s"}. You can edit or delete them afterwards.`}
-        confirmLabel="Generate tasks"
+        title={say("statusPage.confirmTitle")}
+        description={say(
+          outputs.length === 1
+            ? "statusPage.confirmBody.one"
+            : "statusPage.confirmBody.other",
+          {
+            cost: cost.toLocaleString(),
+            left: formatTokensLeft(tokensLeft()),
+            count: outputs.length,
+          },
+        )}
+        confirmLabel={say("statusPage.generateTasks")}
+        cancelLabel={say("dmp.cancel")}
         confirmVariant="ai"
         onConfirm={runGeneration}
       />

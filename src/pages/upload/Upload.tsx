@@ -21,18 +21,20 @@ import { ApiError } from "@/api/http";
 import { BackLink } from "@/components/ui/back-link";
 import { reportAiError } from "@/store/aiErrors";
 import { editPath, planPath } from "@/routes/planRoutes";
+import { useT, type MessageKey } from "@/i18n";
 
 // Real phases, each advanced when its request finishes.
-const PROGRESS_STEPS = [
-  "Uploading the proposal",
-  "Analyzing it with AI",
-  "Opening the draft",
+const PROGRESS_STEPS: MessageKey[] = [
+  "upload.step.uploading",
+  "upload.step.analyzing",
+  "upload.step.opening",
 ];
 
 type Stage = "idle" | "confirming" | "analyzing";
 
 export const Upload: React.FC = () => {
   const navigate = useNavigate();
+  const say = useT();
   const [searchParams] = useSearchParams();
   const { analyzeProposal, startManual } = useDmpStore();
   const tokensLeft = useQuotaStore((s) => s.tokensLeft());
@@ -57,7 +59,7 @@ export const Upload: React.FC = () => {
     : (projects[0]?.project_id ?? "");
   const [createProjectOpen, setCreateProjectOpen] = React.useState(false);
   const [file, setFile] = React.useState<File | null>(null);
-  const [fileError, setFileError] = React.useState<string | undefined>();
+  const [fileError, setFileError] = React.useState<MessageKey | undefined>();
   const [stage, setStage] = React.useState<Stage>("idle");
   const [progressStep, setProgressStep] = React.useState(0);
   // Lets the person stop waiting. The server has already read the file by
@@ -159,7 +161,7 @@ export const Upload: React.FC = () => {
       if (err instanceof ApiError && err.code.startsWith("file_"))
         uploadedRef.current = null;
       if (!(err instanceof ApiError && err.code.startsWith("file_")))
-        reportAiError(err, { what: "analyze the proposal" });
+        reportAiError(err, { title: "upload.analyzeFailed" });
     } finally {
       abortRef.current = null;
     }
@@ -187,7 +189,7 @@ export const Upload: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Upload proposal | DMP-Researcher</title>
+        <title>{say("upload.pageTitle")}</title>
       </Helmet>
 
       <div className="mx-auto max-w-xl space-y-6 py-8">
@@ -198,14 +200,14 @@ export const Upload: React.FC = () => {
               {fromProject.project_name}
             </BackLink>
           ) : (
-            <BackLink to="/dmps">My DMPs</BackLink>
+            <BackLink to="/dmps">{say("dmp.myDmps")}</BackLink>
           ))}
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            Upload your proposal
+            {say("upload.heading")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            AI will read it and draft a Data Management Plan for you to review.
+            {say("upload.intro")}
           </p>
         </div>
 
@@ -213,12 +215,15 @@ export const Upload: React.FC = () => {
           <div className="rounded-lg border bg-card p-6">
             <div className="mb-4 flex items-center gap-2 text-sm font-medium text-ai">
               <Sparkles className="h-4 w-4" />
-              Analyzing your proposal…
+              {say("upload.analyzingNow")}
             </div>
-            <AiProgress steps={PROGRESS_STEPS} activeIndex={progressStep} />
+            <AiProgress
+              steps={PROGRESS_STEPS.map((step) => say(step))}
+              activeIndex={progressStep}
+            />
             <div className="mt-4 flex items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
-                Stopping won't refund tokens the AI has already used.
+                {say("upload.stopNote")}
               </p>
               <Button
                 variant="outline"
@@ -226,7 +231,7 @@ export const Upload: React.FC = () => {
                 onClick={() => abortRef.current?.abort()}
               >
                 <Square className="mr-1.5 h-3 w-3" />
-                Stop
+                {say("upload.stop")}
               </Button>
             </div>
           </div>
@@ -234,10 +239,10 @@ export const Upload: React.FC = () => {
           <>
             <div className="rounded-lg border bg-card p-4">
               <label htmlFor="upload-project" className="text-sm font-medium">
-                Project
+                {say("upload.project")}
               </label>
               <p className="mb-2 text-xs text-muted-foreground">
-                The proposal and its DMP belong to a project.
+                {say("upload.projectHint")}
               </p>
               {projects.length === 0 ? (
                 <Button
@@ -246,7 +251,7 @@ export const Upload: React.FC = () => {
                   onClick={() => setCreateProjectOpen(true)}
                 >
                   <FolderKanban className="mr-1.5 h-3.5 w-3.5" />
-                  Create a project first
+                  {say("upload.createProjectFirst")}
                 </Button>
               ) : (
                 <div className="flex gap-2">
@@ -270,15 +275,15 @@ export const Upload: React.FC = () => {
                     size="sm"
                     onClick={() => setCreateProjectOpen(true)}
                   >
-                    New
+                    {say("upload.newProject")}
                   </Button>
                 </div>
               )}
               {existingProposal && (
                 <p className="mt-2 text-xs text-warn">
-                  This project already has a proposal (
-                  {existingProposal.filename}). Uploading another replaces it,
-                  and the old one is kept as a previous version.
+                  {say("upload.replacesProposal", {
+                    filename: existingProposal.filename,
+                  })}
                 </p>
               )}
             </div>
@@ -295,11 +300,13 @@ export const Upload: React.FC = () => {
 
             <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-4">
               <div>
-                <p className="text-sm font-medium">AI tokens</p>
+                <p className="text-sm font-medium">{say("upload.tokens")}</p>
                 <p className="text-xs text-muted-foreground">
                   {file
-                    ? `Analyzing this file costs about ${analyzeCost.toLocaleString()} tokens`
-                    : "Spent on analyzing and regenerating"}
+                    ? say("upload.fileCost", {
+                        cost: analyzeCost.toLocaleString(),
+                      })
+                    : say("upload.tokensSpentOn")}
                 </p>
               </div>
               <QuotaIndicator />
@@ -313,7 +320,7 @@ export const Upload: React.FC = () => {
                 onClick={() => setStage("confirming")}
               >
                 <Sparkles className="mr-2 h-4 w-4" />
-                Analyze & generate DMP
+                {say("upload.analyze")}
               </Button>
               <Button
                 variant="outline"
@@ -321,13 +328,13 @@ export const Upload: React.FC = () => {
                 disabled={!projectId}
                 onClick={handleSkipAi}
               >
-                Skip AI and fill it in myself
+                {say("upload.skipAi")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
             {!canAffordAnalyze && (
               <p className="text-center text-xs text-warn">
-                Not enough tokens left. You can still fill in the DMP manually.
+                {say("upload.notEnoughTokens")}
               </p>
             )}
           </>
@@ -337,9 +344,13 @@ export const Upload: React.FC = () => {
       <ConfirmDialog
         open={stage === "confirming"}
         onOpenChange={(open) => setStage(open ? "confirming" : "idle")}
-        title="Analyze this proposal?"
-        description={`This will use about ${analyzeCost.toLocaleString()} of your ${formatTokensLeft(tokensLeft)} remaining tokens. AI drafts a DMP for you to review, and nothing is submitted automatically.`}
-        confirmLabel="Analyze & generate"
+        title={say("upload.confirmTitle")}
+        description={say("upload.confirmBody", {
+          cost: analyzeCost.toLocaleString(),
+          left: formatTokensLeft(tokensLeft),
+        })}
+        confirmLabel={say("upload.confirmAnalyze")}
+        cancelLabel={say("dmp.cancel")}
         confirmVariant="ai"
         onConfirm={runAnalysis}
       />

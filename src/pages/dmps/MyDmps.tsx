@@ -11,23 +11,24 @@ import { buildDmpList, useDmpStore, type DmpRecord } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { planHome } from "@/routes/planRoutes";
+import { useT, type MessageKey } from "@/i18n";
 
 type StatusFilter = "all" | DmpRecord["status"] | "archived";
 type SortKey = "updated" | "created" | "title" | "status";
 
-const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All statuses" },
-  { value: "draft", label: "Draft" },
-  { value: "pending", label: "Pending approval" },
-  { value: "approved", label: "Approved" },
-  { value: "archived", label: "Archived" },
+const STATUS_OPTIONS: { value: StatusFilter; label: MessageKey }[] = [
+  { value: "all", label: "mydmps.status.all" },
+  { value: "draft", label: "mydmps.status.draft" },
+  { value: "pending", label: "mydmps.status.pending" },
+  { value: "approved", label: "mydmps.status.approved" },
+  { value: "archived", label: "mydmps.status.archived" },
 ];
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "updated", label: "Last updated" },
-  { value: "created", label: "Newest first" },
-  { value: "title", label: "Title A–Z" },
-  { value: "status", label: "Status" },
+const SORT_OPTIONS: { value: SortKey; label: MessageKey }[] = [
+  { value: "updated", label: "mydmps.sort.updated" },
+  { value: "created", label: "mydmps.sort.created" },
+  { value: "title", label: "mydmps.sort.title" },
+  { value: "status", label: "mydmps.sort.status" },
 ];
 
 // Draft first: the plans still needing work should surface above finished ones.
@@ -39,6 +40,7 @@ const STATUS_ORDER: Record<DmpRecord["status"], number> = {
 
 export const MyDmps: React.FC = () => {
   const navigate = useNavigate();
+  const say = useT();
   const dmps = useDmpStore((s) => s.dmps);
   const draft = useDmpStore((s) => s.draft);
   const status = useDmpStore((s) => s.status);
@@ -134,9 +136,10 @@ export const MyDmps: React.FC = () => {
   const handleOpen = async (dmp: DmpRecord) => {
     if (dmp.archived_at) {
       const ok = await confirm({
-        title: "Bring this plan back?",
-        description: "It returns to your plans as it was when archived.",
-        confirmLabel: "Unarchive",
+        title: say("mydmps.unarchiveTitle"),
+        description: say("mydmps.unarchiveHint"),
+        confirmLabel: say("mydmps.unarchive"),
+        cancelLabel: say("mydmps.keep"),
       });
       if (!ok || !(await unarchiveDmp(dmp.dmp_id))) return;
     }
@@ -149,19 +152,22 @@ export const MyDmps: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>My DMPs | DMP-Researcher</title>
+        <title>{say("mydmps.pageTitle")}</title>
       </Helmet>
 
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">My DMPs</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {say("dmp.myDmps")}
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Every plan you own: drafts, plans awaiting approval and approved
-              ones.
+              {say("mydmps.intro")}
             </p>
           </div>
-          <Button onClick={() => navigate("/upload")}>New DMP</Button>
+          <Button onClick={() => navigate("/upload")}>
+            {say("mydmps.newDmp")}
+          </Button>
         </div>
 
         {all.length > 0 && (
@@ -171,8 +177,8 @@ export const MyDmps: React.FC = () => {
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by title, description, or project"
-                aria-label="Search DMPs"
+                placeholder={say("mydmps.searchPlaceholder")}
+                aria-label={say("mydmps.search")}
                 className="pl-9"
               />
             </div>
@@ -183,12 +189,12 @@ export const MyDmps: React.FC = () => {
                 onChange={(e) =>
                   setStatusFilter(e.target.value as StatusFilter)
                 }
-                aria-label="Filter by status"
+                aria-label={say("mydmps.filterStatus")}
                 className="sm:w-48"
               >
                 {STATUS_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {say(option.label)}
                   </option>
                 ))}
               </Select>
@@ -196,10 +202,10 @@ export const MyDmps: React.FC = () => {
               <Select
                 value={projectFilter}
                 onChange={(e) => setProjectFilter(e.target.value)}
-                aria-label="Filter by project"
+                aria-label={say("mydmps.filterProject")}
                 className="sm:w-52"
               >
-                <option value="all">All projects</option>
+                <option value="all">{say("mydmps.allProjects")}</option>
                 {projects.map((project) => (
                   <option key={project.project_id} value={project.project_id}>
                     {project.project_name}
@@ -210,12 +216,12 @@ export const MyDmps: React.FC = () => {
               <Select
                 value={sort}
                 onChange={(e) => setSort(e.target.value as SortKey)}
-                aria-label="Sort DMPs"
+                aria-label={say("mydmps.sort")}
                 className="sm:w-44"
               >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    Sort: {option.label}
+                    {say("mydmps.sortOption", { label: say(option.label) })}
                   </option>
                 ))}
               </Select>
@@ -226,12 +232,16 @@ export const MyDmps: React.FC = () => {
         {all.length > 0 && (
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             <p>
-              Showing {visible.length} of {all.length} plan
-              {all.length === 1 ? "" : "s"}
+              {say(
+                all.length === 1
+                  ? "mydmps.showing.one"
+                  : "mydmps.showing.other",
+                { shown: visible.length, total: all.length },
+              )}
             </p>
             {isFiltered && (
               <Button variant="ghost" size="sm" onClick={clearFilters}>
-                Clear filters
+                {say("mydmps.clearFilters")}
               </Button>
             )}
           </div>
@@ -240,20 +250,22 @@ export const MyDmps: React.FC = () => {
         {all.length === 0 ? (
           <EmptyState
             icon={FileText}
-            title="No DMPs yet"
-            description="Start from uploading a proposal or creating a blank plan."
+            title={say("mydmps.none")}
+            description={say("mydmps.noneHint")}
             action={
-              <Button onClick={() => navigate("/upload")}>Start a DMP</Button>
+              <Button onClick={() => navigate("/upload")}>
+                {say("mydmps.start")}
+              </Button>
             }
           />
         ) : visible.length === 0 ? (
           <EmptyState
             icon={SlidersHorizontal}
-            title="No DMPs match these filters"
-            description="Try a different search term, status, or project."
+            title={say("mydmps.noMatch")}
+            description={say("mydmps.noMatchHint")}
             action={
               <Button variant="outline" onClick={clearFilters}>
-                Clear filters
+                {say("mydmps.clearFilters")}
               </Button>
             }
           />

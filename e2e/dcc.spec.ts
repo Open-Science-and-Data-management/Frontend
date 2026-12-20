@@ -127,10 +127,10 @@ test.describe("DCC checklist", () => {
     await page
       .locator("input[type=file]")
       .setInputFiles(fileURLToPath(new URL("./fixtures/proposal.docx", import.meta.url)));
-    await page.getByRole("button", { name: /Analyze & generate DMP/ }).click();
+    await page.getByRole("button", { name: /วิเคราะห์และสร้าง DMP/ }).click();
     await page
       .getByRole("dialog")
-      .getByRole("button", { name: "Analyze & generate", exact: true })
+      .getByRole("button", { name: "วิเคราะห์และสร้าง", exact: true })
       .click();
 
     await expect(page).toHaveURL(planUrl("dcc"), { timeout: 200_000 });

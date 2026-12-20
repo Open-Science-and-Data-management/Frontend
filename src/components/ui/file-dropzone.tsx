@@ -1,6 +1,7 @@
 import * as React from "react";
 import { FileText, Upload, X } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { useT, type MessageKey } from "@/i18n";
 
 const MAX_SIZE_BYTES = 20 * 1024 * 1024; // 20MB
 const ACCEPTED_EXTENSION = ".docx";
@@ -9,15 +10,17 @@ interface FileDropzoneProps {
   file: File | null;
   onFileSelect: (file: File) => void;
   onRemove: () => void;
-  error?: string;
+  /** What's wrong with the file picked, as `validateProposalFile` names it. */
+  error?: MessageKey;
 }
 
-export const validateProposalFile = (file: File): string | null => {
+/** What's wrong with a proposal file, if anything, as a message key. */
+export const validateProposalFile = (file: File): MessageKey | null => {
   if (!file.name.toLowerCase().endsWith(ACCEPTED_EXTENSION)) {
-    return "Only .docx files are supported.";
+    return "upload.file.onlyDocx";
   }
   if (file.size > MAX_SIZE_BYTES) {
-    return "This file is too large. The limit is 20 MB.";
+    return "upload.file.tooLarge";
   }
   return null;
 };
@@ -28,6 +31,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({
   onRemove,
   error,
 }) => {
+  const say = useT();
   const [isDragOver, setIsDragOver] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -51,7 +55,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`Remove ${file.name}`}
+          aria-label={say("upload.file.remove", { name: file.name })}
           className="rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="h-4 w-4" />
@@ -82,10 +86,14 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({
       >
         <Upload className="h-8 w-8 text-muted-foreground" />
         <p className="text-sm font-medium">
-          Drop your proposal here, or{" "}
-          <span className="text-primary underline-offset-4">browse</span>
+          {say("upload.file.drop")}{" "}
+          <span className="text-primary underline-offset-4">
+            {say("upload.file.browse")}
+          </span>
         </p>
-        <p className="text-xs text-muted-foreground">.docx, up to 20MB</p>
+        <p className="text-xs text-muted-foreground">
+          {say("upload.file.limits")}
+        </p>
         <input
           ref={inputRef}
           id="proposal-upload"
@@ -97,7 +105,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({
       </label>
       {error && (
         <p className="mt-2 text-xs text-destructive" role="alert">
-          {error}
+          {say(error)}
         </p>
       )}
     </div>
