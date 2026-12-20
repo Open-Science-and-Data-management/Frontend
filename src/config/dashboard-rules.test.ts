@@ -11,15 +11,32 @@ describe("where a project is in its timeline", () => {
   const end = new Date("2026-11-23T00:00:00.000Z"); // 84 days = 12 weeks
 
   it("counts weeks from the start date", () => {
-    expect(timelineOf(begin, end, new Date(2026, 8, 1))).toBe("Week 1 of 12");
-    expect(timelineOf(begin, end, new Date(2026, 8, 8))).toBe("Week 2 of 12");
-    expect(timelineOf(begin, end, new Date(2026, 9, 8))).toBe("Week 6 of 12");
+    expect(timelineOf(begin, end, new Date(2026, 8, 1))).toEqual({
+      key: "dashboard.timeline.week",
+      vars: { current: 1, total: 12 },
+    });
+    expect(timelineOf(begin, end, new Date(2026, 8, 8))).toEqual({
+      key: "dashboard.timeline.week",
+      vars: { current: 2, total: 12 },
+    });
+    expect(timelineOf(begin, end, new Date(2026, 9, 8))).toEqual({
+      key: "dashboard.timeline.week",
+      vars: { current: 6, total: 12 },
+    });
   });
 
   it("says when it hasn't started, has ended, or has no dates", () => {
-    expect(timelineOf(begin, end, new Date(2026, 7, 20))).toMatch(/^Starts /);
-    expect(timelineOf(begin, end, new Date(2027, 0, 1))).toBe("Timeline ended");
-    expect(timelineOf(undefined, end)).toBe("No timeline set");
+    // The start day itself, as a calendar day: the page words it.
+    expect(timelineOf(begin, end, new Date(2026, 7, 20))).toEqual({
+      key: "dashboard.timeline.starts",
+      date: new Date(2026, 8, 1),
+    });
+    expect(timelineOf(begin, end, new Date(2027, 0, 1))).toEqual({
+      key: "dashboard.timeline.ended",
+    });
+    expect(timelineOf(undefined, end)).toEqual({
+      key: "dashboard.timeline.none",
+    });
   });
 });
 

@@ -16,42 +16,50 @@ import { RecentDecisions } from "@/components/dashboard/RecentDecisions";
 import { ProjectProgressList } from "@/components/dashboard/ProjectProgressList";
 import { useCommitteeDashboard } from "@/hooks/useCommitteeDashboard";
 import { useCurrentUser } from "@/store/authStore";
+import { useT, type MessageKey } from "@/i18n";
 
-const greeting = (hour: number) =>
-  hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-
-const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
+const greeting = (hour: number): MessageKey =>
+  hour < 12 ? "dash.morning" : hour < 18 ? "dash.afternoon" : "dash.evening";
 
 /** The committee member's day: what's waiting, for how long, and what's moving. */
 export const CommitteeHome: React.FC = () => {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const data = useCommitteeDashboard();
+  const say = useT();
   const now = new Date();
+
+  const days = (n: number) =>
+    say(n === 1 ? "committee.day.one" : "committee.day.other", { count: n });
 
   const summary =
     data.waitingCount === 0
-      ? "Nothing is waiting for your decision. You're all caught up."
-      : `${data.waitingCount === 1 ? "1 plan is" : `${data.waitingCount} plans are`} waiting for your decision${
-          data.oldest && data.waitingCount > 1
-            ? `. The oldest has been waiting ${days(data.oldest.daysWaiting)}`
-            : data.oldest && data.oldest.daysWaiting > 0
-              ? `, submitted ${days(data.oldest.daysWaiting)} ago`
-              : ""
-        }.`;
+      ? say("committee.nothingWaiting")
+      : data.waitingCount > 1
+        ? data.oldest
+          ? say("committee.waitingMany", {
+              count: data.waitingCount,
+              days: days(data.oldest.daysWaiting),
+            })
+          : say("committee.waitingManyPlain", { count: data.waitingCount })
+        : data.oldest && data.oldest.daysWaiting > 0
+          ? say("committee.waitingOneSince", {
+              days: days(data.oldest.daysWaiting),
+            })
+          : say("committee.waitingOne");
 
   return (
     <>
       <Helmet>
-        <title>Dashboard | DMP-Researcher</title>
+        <title>{say("dash.pageTitle")}</title>
       </Helmet>
 
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              {greeting(now.getHours())}
-              {user ? `, ${user.name}` : ""}
+              {say(greeting(now.getHours()))}
+              {user ? say("dash.toName", { name: user.name }) : ""}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">{summary}</p>
           </div>
@@ -69,57 +77,73 @@ export const CommitteeHome: React.FC = () => {
             }
           >
             <ClipboardCheck className="mr-2 h-4 w-4" />
-            Review next plan
+            {say("committee.reviewNext")}
           </Button>
           <Button variant="outline" onClick={() => navigate("/projects")}>
             <FolderKanban className="mr-2 h-4 w-4" />
-            Browse projects
+            {say("committee.browseProjects")}
           </Button>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
-            label="Waiting my review"
+            label={say("committee.waitingMine")}
             value={data.waitingCount}
             icon={ClipboardCheck}
             to="/review"
             footer={
               data.waitingCount === 0
-                ? "Queue is empty"
-                : `${data.submittedThisWeek} submitted this week`
+                ? say("committee.queueEmpty")
+                : say("committee.submittedThisWeek", {
+                    count: data.submittedThisWeek,
+                  })
             }
           />
           <StatCard
-            label="Approved by you"
+            label={say("committee.approvedByYou")}
             value={data.approvedByMe}
             icon={CheckCircle2}
             to="/review"
             footer={
               data.decisionCount === 0
-                ? "No decisions yet"
-                : `of ${data.decisionCount} decision${data.decisionCount === 1 ? "" : "s"} · ${data.returnedByMe} sent back`
+                ? say("committee.noDecisions")
+                : say(
+                    data.decisionCount === 1
+                      ? "committee.ofDecisions.one"
+                      : "committee.ofDecisions.other",
+                    { count: data.decisionCount, returned: data.returnedByMe },
+                  )
             }
           />
           <StatCard
-            label="Longest waiting"
-            value={data.oldest ? days(data.oldest.daysWaiting) : "None"}
+            label={say("committee.longestWaiting")}
+            value={
+              data.oldest
+                ? days(data.oldest.daysWaiting)
+                : say("committee.none")
+            }
             icon={Hourglass}
             to={data.oldest ? `/review/${data.oldest.plan.dmp_id}` : "/review"}
             footer={
               data.oldest
-                ? `${data.oldest.plan.title} · v${data.oldest.version.number}`
-                : "Nothing waiting"
+                ? say("committee.planVersion", {
+                    title: data.oldest.plan.title,
+                    number: data.oldest.version.number,
+                  })
+                : say("committee.nothingWaitingShort")
             }
           />
           <StatCard
-            label="Projects overseeing"
+            label={say("committee.overseeing")}
             value={data.overseenCount}
             icon={ListChecks}
             to="/projects"
             footer={
               data.projectsWithOverdue > 0
-                ? `${data.projectsWithOverdue} with overdue tasks`
-                : "No overdue tasks"
+                ? say("committee.withOverdue", {
+                    count: data.projectsWithOverdue,
+                  })
+                : say("committee.noOverdue")
             }
           />
         </div>
@@ -135,7 +159,7 @@ export const CommitteeHome: React.FC = () => {
           <div className="min-w-0 space-y-6">
             <ProjectProgressList
               items={data.progress}
-              description="How the projects you oversee are getting on."
+              description={say("dash.progress.committeeHint")}
             />
           </div>
         </div>

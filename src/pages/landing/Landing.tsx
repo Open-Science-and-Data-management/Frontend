@@ -12,20 +12,23 @@ import {
 import { useCurrentUser } from "@/store/authStore";
 import { homePathFor } from "@/config/roles";
 import { Logo } from "@/components/ui/logo";
+import { useT, type MessageKey } from "@/i18n";
 
 /** Who the app is for — the two sides a visitor might be on. */
-const AUDIENCES = [
+const AUDIENCES: {
+  icon: typeof Users;
+  title: MessageKey;
+  description: MessageKey;
+}[] = [
   {
     icon: Users,
-    title: "For researchers",
-    description:
-      "Upload a proposal and let AI draft the plan. Check every field yourself, submit it, then track the tasks it turns into.",
+    title: "landing.forResearchers",
+    description: "landing.forResearchersBody",
   },
   {
     icon: ShieldCheck,
-    title: "For committee members",
-    description:
-      "See each submitted plan exactly as it was sent, what changed in a revision, and approve it or send it back with comments.",
+    title: "landing.forCommittee",
+    description: "landing.forCommitteeBody",
   },
 ];
 
@@ -36,36 +39,37 @@ const AUDIENCES = [
  */
 export const Landing: React.FC = () => {
   const user = useCurrentUser();
+  const say = useT();
   // Already signed in (they came via /welcome): the button goes back in.
   const start = user
-    ? { to: homePathFor(user.role), label: "Go to your dashboard" }
-    : { to: "/register", label: "Create an account" };
+    ? { to: homePathFor(user.role), label: say("landing.toDashboard") }
+    : { to: "/register", label: say("landing.createAccount") };
 
   return (
     <>
       <Helmet>
-        <title>DMP-Researcher | Data management plans, drafted with AI</title>
+        <title>{say("landing.pageTitle")}</title>
       </Helmet>
 
       <div className="flex min-h-dvh flex-col bg-background">
         <header className="sticky top-0 z-40 border-b bg-background">
           <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-6">
-            <Link to="/" aria-label="Home">
+            <Link to="/" aria-label={say("landing.home")}>
               <Logo />
             </Link>
             <div className="flex items-center gap-2">
               <ThemeToggle />
               {user ? (
                 <Button size="sm" variant="outline" asChild>
-                  <Link to={start.to}>Open app</Link>
+                  <Link to={start.to}>{say("landing.openApp")}</Link>
                 </Button>
               ) : (
                 <>
                   <Button size="sm" variant="ghost" asChild>
-                    <Link to="/login">Sign in</Link>
+                    <Link to="/login">{say("landing.signIn")}</Link>
                   </Button>
                   <Button size="sm" asChild>
-                    <Link to="/register">Sign up</Link>
+                    <Link to="/register">{say("landing.signUp")}</Link>
                   </Button>
                 </>
               )}
@@ -76,12 +80,10 @@ export const Landing: React.FC = () => {
         <main className="mx-auto w-full max-w-3xl flex-1 space-y-14 px-6 py-12">
           <section className="space-y-5 text-center">
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Turn your research proposal into a Data Management Plan
+              {say("welcome.heading")}
             </h1>
             <p className="mx-auto max-w-xl text-muted-foreground">
-              AI drafts a FAIRer maDMP-compliant plan from your proposal. You
-              check and confirm every field, and your committee makes the
-              decision. AI never approves anything.
+              {say("welcome.body")}
             </p>
             <Button size="lg" asChild>
               <Link to={start.to}>
@@ -92,7 +94,9 @@ export const Landing: React.FC = () => {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-center text-lg font-semibold">How it works</h2>
+            <h2 className="text-center text-lg font-semibold">
+              {say("landing.howItWorks")}
+            </h2>
             <HowItWorksSteps />
             <WhatToPrepare />
           </section>
@@ -104,9 +108,9 @@ export const Landing: React.FC = () => {
                 className="rounded-lg border bg-card p-5"
               >
                 <audience.icon className="h-5 w-5 text-primary" />
-                <h3 className="mt-3 font-semibold">{audience.title}</h3>
+                <h3 className="mt-3 font-semibold">{say(audience.title)}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {audience.description}
+                  {say(audience.description)}
                 </p>
               </div>
             ))}
@@ -114,7 +118,7 @@ export const Landing: React.FC = () => {
 
           <section className="space-y-4">
             <h2 className="text-center text-lg font-semibold">
-              Frequently asked questions
+              {say("landing.faq")}
             </h2>
             <FaqList />
           </section>
@@ -122,7 +126,8 @@ export const Landing: React.FC = () => {
 
         <footer className="border-t py-4">
           <p className="text-center text-sm text-muted-foreground">
-            © {new Date().getFullYear()} DMP-Researcher · MIT License
+            © {new Date().getFullYear()} DMP-Researcher ·{" "}
+            {say("landing.license")}
           </p>
         </footer>
       </div>

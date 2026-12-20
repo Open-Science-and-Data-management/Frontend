@@ -8,6 +8,7 @@ import {
   planInForce,
   projectProgressFor,
   timelineOf,
+  type Timeline,
 } from "@/config/dashboard";
 import { countBy } from "@/config/plan-diff";
 import type { DmpRecord, PlanVersion } from "@/store/dmpStore";
@@ -30,7 +31,7 @@ export interface AwaitingReview {
   /** Major / minor changes, for a revision. */
   changes: { major: number; minor: number };
   /** "Week 4 of 14" for the plan's own timeline. */
-  timeline: string;
+  timeline: Timeline;
 }
 
 export interface MyDecision {

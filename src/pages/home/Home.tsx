@@ -27,19 +27,19 @@ import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { useCurrentUser } from "@/store/authStore";
 import { toLocalDay } from "@/utils/calendarDate";
 import { usePlanPath } from "@/routes/planRoutes";
+import { useT, type MessageKey } from "@/i18n";
 
-const greeting = (hour: number) =>
-  hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+type Say = ReturnType<typeof useT>;
 
-const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n} ${n === 1 ? one : many}`;
+const greeting = (hour: number): MessageKey =>
+  hour < 12 ? "dash.morning" : hour < 18 ? "dash.afternoon" : "dash.evening";
 
 /** "1 in review · 1 approved · 1 draft", leaving out what there's none of. */
-const joinCounts = (parts: [number, string][]) =>
+const joinCounts = (parts: [number, MessageKey][], say: Say) =>
   parts
     .filter(([n]) => n > 0)
-    .map(([n, label]) => `${n} ${label}`)
-    .join(" · ");
+    .map(([n, label]) => say(label, { count: n }))
+    .join(say("dash.countSep"));
 
 /**
  * First visit: nothing to report yet, so the page explains the flow instead.
@@ -47,27 +47,26 @@ const joinCounts = (parts: [number, string][]) =>
  */
 const Welcome: React.FC = () => {
   const navigate = useNavigate();
+  const say = useT();
 
   return (
     <div className="mx-auto max-w-3xl space-y-10 py-8">
       <div className="space-y-3 text-center">
         <h1 className="text-3xl font-bold tracking-tight">
-          Turn your research proposal into a Data Management Plan
+          {say("welcome.heading")}
         </h1>
         <p className="mx-auto max-w-xl text-muted-foreground">
-          AI drafts a FAIRer maDMP-compliant plan from your proposal. You check
-          and confirm every field, and your committee makes the decision. AI
-          never approves anything.
+          {say("welcome.body")}
         </p>
       </div>
 
       <div className="flex flex-col items-center gap-3">
         <Button size="lg" onClick={() => navigate("/upload")}>
-          Create your first DMP
+          {say("welcome.createFirst")}
         </Button>
         {/* No sample plan exists on the server yet. */}
         <p className="text-sm text-muted-foreground">
-          A sample DMP walkthrough isn't available yet.
+          {say("welcome.noSample")}
         </p>
       </div>
 
@@ -83,6 +82,7 @@ const Dashboard: React.FC<{
   data: ReturnType<typeof useResearcherDashboard>;
 }> = ({ data }) => {
   const navigate = useNavigate();
+  const say = useT();
   const plan = usePlanPath();
   const user = useCurrentUser();
   // The plan last opened in this browser (kept across reloads), with the
@@ -101,28 +101,40 @@ const Dashboard: React.FC<{
 
   const summary = [
     data.dueThisWeek.length > 0 &&
-      `${plural(data.dueThisWeek.length, "task")} due this week`,
-    data.overdue.length > 0 && `${data.overdue.length} overdue`,
+      say(
+        data.dueThisWeek.length === 1
+          ? "dash.dueThisWeek.one"
+          : "dash.dueThisWeek.other",
+        { count: data.dueThisWeek.length },
+      ),
+    data.overdue.length > 0 &&
+      say("dash.overdueTasks", { count: data.overdue.length }),
     data.waitingOnCommittee > 0 &&
-      `${plural(data.waitingOnCommittee, "plan")} waiting on committee approval`,
+      say(
+        data.waitingOnCommittee === 1
+          ? "dash.waitingApproval.one"
+          : "dash.waitingApproval.other",
+        { count: data.waitingOnCommittee },
+      ),
   ].filter(Boolean) as string[];
 
   const summaryText =
     summary.length === 0
-      ? "Nothing urgent. You're all caught up."
-      : `You have ${
-          summary.length === 1
-            ? summary[0]
-            : `${summary.slice(0, -1).join(", ")} and ${summary[summary.length - 1]}`
-        }.`;
+      ? say("dash.nothingUrgent")
+      : say("dash.youHave", {
+          list:
+            summary.length === 1
+              ? summary[0]
+              : `${summary.slice(0, -1).join(say("dash.listSep"))}${say("dash.listAnd")}${summary[summary.length - 1]}`,
+        });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            {greeting(now.getHours())}
-            {user ? `, ${user.name}` : ""}
+            {say(greeting(now.getHours()))}
+            {user ? say("dash.toName", { name: user.name }) : ""}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{summaryText}</p>
         </div>
@@ -134,75 +146,89 @@ const Dashboard: React.FC<{
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => navigate("/upload")}>
           <Upload className="mr-2 h-4 w-4" />
-          Upload proposal
+          {say("dash.uploadProposal")}
         </Button>
         {openDraft ? (
           <Button onClick={() => navigate(plan.edit())}>
             <PenLine className="mr-2 h-4 w-4" />
-            Continue “{openDraft.title?.trim() || "Untitled DMP"}”
+            {say("dash.continue", {
+              title: openDraft.title?.trim() || say("dash.untitled"),
+            })}
           </Button>
         ) : (
           <Button onClick={() => navigate("/tasks")}>
             <ListChecks className="mr-2 h-4 w-4" />
-            Open my tasks
+            {say("dash.openTasksButton")}
           </Button>
         )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="My DMPs"
+          label={say("dmp.myDmps")}
           value={data.library.length}
           icon={FileText}
           to="/dmps"
           footer={
-            joinCounts([
-              [data.planCounts.pending, "in review"],
-              [data.planCounts.approved, "approved"],
-              [data.planCounts.draft, "draft"],
-            ]) || "No plans yet"
+            joinCounts(
+              [
+                [data.planCounts.pending, "dash.inReview"],
+                [data.planCounts.approved, "dash.approved"],
+                [data.planCounts.draft, "dash.draft"],
+              ],
+              say,
+            ) || say("dash.noPlans")
           }
         />
         <StatCard
-          label="Open tasks"
+          label={say("dash.openTasks")}
           value={data.openTasks.length}
           icon={ListChecks}
           to="/tasks"
           footer={
             data.openTasks.length === 0
-              ? "Nothing open"
-              : joinCounts([
-                  [data.inProgressCount, "in progress"],
-                  [data.openTasks.length - data.inProgressCount, "to do"],
-                ])
+              ? say("dash.nothingOpen")
+              : joinCounts(
+                  [
+                    [data.inProgressCount, "dash.inProgress"],
+                    [data.openTasks.length - data.inProgressCount, "dash.toDo"],
+                  ],
+                  say,
+                )
           }
         />
         <StatCard
-          label="Due this week"
+          label={say("dash.dueWeek")}
           value={data.dueThisWeek.length}
           icon={CalendarClock}
           to="/tasks"
           footer={[
-            data.overdue.length > 0 && `${data.overdue.length} overdue`,
+            data.overdue.length > 0 &&
+              say("dash.overdue", { count: data.overdue.length }),
             data.nextDue
-              ? `Next due: ${format(toLocalDay(data.nextDue.task.end_date as Date), "EEE, MMM d")}`
-              : "Nothing due soon",
+              ? say("dash.nextDue", {
+                  date: format(
+                    toLocalDay(data.nextDue.task.end_date as Date),
+                    "EEE, MMM d",
+                  ),
+                })
+              : say("dash.nothingDue"),
           ]
             .filter(Boolean)
             .join(" · ")}
         />
         <StatCard
-          label="AI tokens"
+          label={say("dash.aiTokens")}
           value={formatTokensLeft(tokensLeft)}
           icon={Sparkles}
           iconClassName="border-ai/30 bg-ai-subtle text-ai"
           to="/upload"
           footer={
             !quota
-              ? "Loading…"
+              ? say("dash.loading")
               : quota.limit === 0
-                ? `${quota.used.toLocaleString()} used, no limit`
-                : `left of ${quota.limit.toLocaleString()}`
+                ? say("dash.usedNoLimit", { used: quota.used.toLocaleString() })
+                : say("dash.leftOf", { limit: quota.limit.toLocaleString() })
           }
         />
       </div>
@@ -222,11 +248,12 @@ const Dashboard: React.FC<{
 
 export const Home: React.FC = () => {
   const data = useResearcherDashboard();
+  const say = useT();
 
   return (
     <>
       <Helmet>
-        <title>Dashboard | DMP-Researcher</title>
+        <title>{say("dash.pageTitle")}</title>
       </Helmet>
       {data.library.length > 0 ? <Dashboard data={data} /> : <Welcome />}
     </>

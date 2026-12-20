@@ -1,6 +1,7 @@
 import { differenceInCalendarDays } from "date-fns";
 import { toLocalDay } from "@/utils/calendarDate";
 import type { Task } from "@/types/task";
+import type { MessageKey } from "@/i18n";
 
 export type DueState = "overdue" | "due_soon" | "upcoming";
 
@@ -18,8 +19,9 @@ export const daysUntilDue = (end: Date, today: Date = new Date()): number =>
 export const dueState = (days: number): DueState =>
   days < 0 ? "overdue" : days <= DUE_SOON_DAYS ? "due_soon" : "upcoming";
 
-export const DUE_LABELS: Record<DueState, string> = {
-  overdue: "Overdue",
-  due_soon: "Due soon",
-  upcoming: "Upcoming",
+/** What each due state is called; say it with `useT`. */
+export const DUE_LABELS: Record<DueState, MessageKey> = {
+  overdue: "due.overdue",
+  due_soon: "due.due_soon",
+  upcoming: "due.upcoming",
 };

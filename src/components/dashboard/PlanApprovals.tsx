@@ -15,35 +15,54 @@ import type { PlanVersion } from "@/store/dmpStore";
 import type { User } from "@/types/user";
 import { cn } from "@/utils/cn";
 import { planHome } from "@/routes/planRoutes";
+import { useT, type MessageKey } from "@/i18n";
 
 const STATE_CHIP: Record<
   ApprovalState,
-  { label: string; variant: "warn" | "ok" | "neutral" }
+  { label: MessageKey; variant: "warn" | "ok" | "neutral" }
 > = {
-  in_review: { label: "In review", variant: "warn" },
-  returned: { label: "Sent back", variant: "neutral" },
-  approved: { label: "Approved", variant: "ok" },
+  in_review: { label: "dash.approvals.in_review", variant: "warn" },
+  returned: { label: "dash.approvals.returned", variant: "neutral" },
+  approved: { label: "dash.approvals.approved", variant: "ok" },
 };
 
-const deciderOf = (v: PlanVersion) =>
-  v.approver ? `${v.approver.name} (${v.approver.position})` : "the committee";
+type Say = ReturnType<typeof useT>;
+
+const deciderOf = (v: PlanVersion, say: Say) =>
+  v.approver
+    ? `${v.approver.name} (${v.approver.position})`
+    : say("dash.approvals.theCommittee");
 
 /** One sentence on where the decision stands, in the researcher's terms. */
 const statusLine = (
   state: ApprovalState,
   v: PlanVersion,
   committee: User[],
+  say: Say,
 ) => {
   if (state === "in_review") {
     const who =
       committee.length > 0
         ? committee.map((u) => userFullName(u)).join(", ")
-        : "your committee";
-    return `Waiting on ${who} · submitted ${formatDistanceToNow(v.created_at, { addSuffix: true })}.`;
+        : say("dash.approvals.yourCommittee");
+    return say("dash.approvals.waitingOn", {
+      who,
+      when: formatDistanceToNow(v.created_at, { addSuffix: true }),
+    });
   }
   if (state === "returned")
-    return `Sent back by ${deciderOf(v)}${v.note ? `: “${v.note}”` : "."}`;
-  return `Approved by ${deciderOf(v)}${v.decided_at ? ` on ${format(v.decided_at, "MMM d")}` : ""}.`;
+    return v.note
+      ? say("dash.approvals.sentBackNote", {
+          who: deciderOf(v, say),
+          note: v.note,
+        })
+      : say("dash.approvals.sentBack", { who: deciderOf(v, say) });
+  return v.decided_at
+    ? say("dash.approvals.approvedOn", {
+        who: deciderOf(v, say),
+        date: format(v.decided_at, "MMM d"),
+      })
+    : say("dash.approvals.approvedBy", { who: deciderOf(v, say) });
 };
 
 /** The committee's members as initials, the way a reviewer list reads. */
@@ -80,6 +99,7 @@ export const PlanApprovals: React.FC<{ items: PlanApproval[] }> = ({
   items,
 }) => {
   const navigate = useNavigate();
+  const say = useT();
   const openDmp = useDmpStore((s) => s.openDmp);
 
   const open = (item: PlanApproval) => {
@@ -90,16 +110,16 @@ export const PlanApprovals: React.FC<{ items: PlanApproval[] }> = ({
 
   return (
     <DashboardSection
-      title="Plan approval"
-      description="Where your submitted plans stand with the committee."
-      viewAll={{ to: "/dmps", label: "My DMPs" }}
+      title={say("dash.approvals.title")}
+      description={say("dash.approvals.hint")}
+      viewAll={{ to: "/dmps", label: say("dmp.myDmps") }}
     >
       {items.length === 0 ? (
         <div className="flex flex-col items-center gap-1 py-6 text-center">
           <ClipboardCheck className="h-6 w-6 text-muted-foreground" />
-          <p className="text-sm font-medium">Nothing submitted yet</p>
+          <p className="text-sm font-medium">{say("dash.approvals.none")}</p>
           <p className="text-xs text-muted-foreground">
-            Plans you submit for approval are tracked here.
+            {say("dash.approvals.noneHint")}
           </p>
         </div>
       ) : (
@@ -125,13 +145,21 @@ export const PlanApprovals: React.FC<{ items: PlanApproval[] }> = ({
                       )}
                     </div>
                     <Chip variant={chip.variant} className="shrink-0">
-                      v{item.version.number} · {chip.label}
+                      {say("dash.approvals.chip", {
+                        number: item.version.number,
+                        state: say(chip.label),
+                      })}
                     </Chip>
                   </div>
                   <div className="mt-3 flex items-center gap-3">
                     <Committee users={item.committee} state={item.state} />
                     <p className="min-w-0 flex-1 text-xs text-muted-foreground line-clamp-2">
-                      {statusLine(item.state, item.version, item.committee)}
+                      {statusLine(
+                        item.state,
+                        item.version,
+                        item.committee,
+                        say,
+                      )}
                     </p>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                   </div>
