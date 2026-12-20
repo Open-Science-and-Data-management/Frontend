@@ -8,14 +8,21 @@
  */
 import { dccMessages } from "./messages/dcc";
 import { editorMessages } from "./messages/editor";
+import { errorMessages } from "./messages/errors";
 import { shellMessages } from "./messages/shell";
 
-export const messageGroups = { shell: shellMessages, dcc: dccMessages, editor: editorMessages } as const;
+export const messageGroups = {
+  shell: shellMessages,
+  dcc: dccMessages,
+  editor: editorMessages,
+  errors: errorMessages,
+} as const;
 
 export const messages = {
   ...shellMessages,
   ...dccMessages,
   ...editorMessages,
+  ...errorMessages,
 };
 
 export type MessageKey = keyof typeof messages;

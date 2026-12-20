@@ -1,10 +1,14 @@
 import * as React from "react";
 import { X } from "lucide-react";
+import { messageText, useT } from "@/i18n";
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 
 export const Toaster: React.FC = () => {
   const { toasts, dismiss } = useToastStore();
+  // A part sent as a message is put into words here, in the language chosen
+  // now, so it follows a change of language while it's on screen.
+  const say = useT();
 
   return (
     <div
@@ -21,10 +25,12 @@ export const Toaster: React.FC = () => {
           )}
         >
           <div className="flex-1">
-            <p className="text-sm font-medium">{t.title}</p>
+            <p className="text-sm font-medium">
+              {messageText(t.messages?.title ?? t.title, say)}
+            </p>
             {t.description && (
               <p className="mt-0.5 text-xs text-muted-foreground">
-                {t.description}
+                {messageText(t.messages?.description ?? t.description, say)}
               </p>
             )}
             {t.action && (
@@ -36,7 +42,7 @@ export const Toaster: React.FC = () => {
                 }}
                 className="mt-2 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
               >
-                {t.action.label}
+                {messageText(t.messages?.actionLabel ?? t.action.label, say)}
               </button>
             )}
           </div>

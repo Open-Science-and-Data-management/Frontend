@@ -47,7 +47,7 @@ export const useLocaleStore = create<LocaleState>()(
 /** The language now, for code outside React (stores, toasts, helpers). */
 export const getLocale = (): Locale => useLocaleStore.getState().locale;
 
-type Vars = Record<string, string | number>;
+export type Vars = Record<string, string | number>;
 
 const fill = (text: string, vars?: Vars) =>
   vars
@@ -59,6 +59,33 @@ const fill = (text: string, vars?: Vars) =>
 /** A message in the chosen language, with {placeholders} filled in. */
 export const translate = (key: MessageKey, vars?: Vars): string =>
   fill(messages[key][getLocale()], vars);
+
+/**
+ * Text to show that is put into words only when it's shown: a message key
+ * with its values, so it reads in whatever language is chosen by then.
+ */
+export interface MessageDescriptor {
+  key: MessageKey;
+  vars?: Vars;
+}
+
+/** Text as it is (a string), or a message to put into words when shown. */
+export type Message = string | MessageDescriptor;
+
+/**
+ * A message's words: a string as it is, a descriptor through `t` (from
+ * `useT`, so the component follows the language). A key the app doesn't
+ * have shows as the key, rather than breaking whatever shows it.
+ */
+export const messageText = (
+  message: Message,
+  t: (key: MessageKey, vars?: Vars) => string,
+): string =>
+  typeof message === "string"
+    ? message
+    : message.key in messages
+      ? t(message.key, message.vars)
+      : message.key;
 
 /** The chosen language, re-rendering the component when it changes. */
 export const useLocale = (): Locale => useLocaleStore((s) => s.locale);
