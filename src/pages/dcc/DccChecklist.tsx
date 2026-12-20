@@ -22,6 +22,7 @@ import { answersToDirection } from "@/config/dcc/direction";
 import { PROMPT_OVERHEAD, estimateCost, tokensIn } from "@/api/aiApi";
 import { dccApi } from "@/api/dccApi";
 import { reportAiError } from "@/store/aiErrors";
+import { AnalyzeProposalError, markRetryUnsafe } from "@/store/aiFailures";
 import { useChatStore } from "@/store/chatStore";
 import { isDccEditable, useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
@@ -184,10 +185,22 @@ export const DccChecklist: React.FC = () => {
         direction,
         replace: dmpId,
       });
-      if (opened && !(await useDccStore.getState().reapplyAll(confirmWrite))) {
+      // The plan is redrafted by now: a failure re-applying the answers
+      // isn't answered by redrafting again. The same error goes on, marked.
+      if (
+        opened &&
+        !(await useDccStore
+          .getState()
+          .reapplyAll(confirmWrite)
+          .catch((err: unknown) => {
+            throw markRetryUnsafe(err);
+          }))
+      ) {
         setNote(tr("dcc.ai.notReapplied"));
       }
     } catch (err) {
+      // The save before the redraft has said why it failed: once is enough.
+      if (err instanceof AnalyzeProposalError && err.code === "not_saved") return;
       reportAiError(err, { what: "redraft the plan", retry: () => void redraft() });
     } finally {
       if (mounted.current) setBusy(null);

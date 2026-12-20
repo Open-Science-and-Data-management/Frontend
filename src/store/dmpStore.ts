@@ -40,6 +40,7 @@ import { analyzeProposalStream, runAiAction } from "@/api/aiStream";
 import { useToastStore } from "@/store/toastStore";
 import { useAiThread } from "@/store/aiThread";
 import { reportAiError, syncQuota } from "@/store/aiErrors";
+import { AnalyzeProposalError, markRetryUnsafe } from "@/store/aiFailures";
 import { sameValue } from "@/utils/sameValue";
 import {
   merge3,
@@ -1847,13 +1848,19 @@ export const useDmpStore = create<DmpDraftState>()(
           let base: DmpDraft | undefined;
           if (session) {
             if (!(await flush(session)))
-              throw new Error("Your changes weren't saved, so the plan wasn't redrafted.");
+              throw new AnalyzeProposalError(
+                "not_saved",
+                "Your changes weren't saved, so the plan wasn't redrafted.",
+              );
             // The plan's own draft as the save left it, wherever it is now:
             // the editor may hold another plan by now (audit F-1). None if
             // its session ended meanwhile (signed out): nothing is redrafted.
             const own = session.closed ? null : editorOf(session);
             if (!own)
-              throw new Error("The plan was closed, so it wasn't redrafted.");
+              throw new AnalyzeProposalError(
+                "closed",
+                "The plan was closed, so it wasn't redrafted.",
+              );
             base = own.draft;
             session.base = base;
           }
@@ -1868,7 +1875,11 @@ export const useDmpStore = create<DmpDraftState>()(
               { signal },
             );
             const dmpId = result.dmpId ?? replace;
-            if (!dmpId) throw new Error("The analysis didn't produce a plan.");
+            if (!dmpId)
+              throw new AnalyzeProposalError(
+                "no_plan",
+                "The analysis didn't produce a plan.",
+              );
             // The person who asked has signed out: the plan is theirs, on
             // the server; nothing of it is fetched or opened here (F-2).
             if (!isCurrentSession(signedIn))
@@ -1878,7 +1889,13 @@ export const useDmpStore = create<DmpDraftState>()(
             const opened =
               startedUnder === openGeneration && get().openDmpId === from;
             if (opened) get().openDmp(dmpId);
-            const record = await get().refreshDmp(dmpId);
+            // The AI has run: failing from here on, trying again would run
+            // it (and spend) again. The same error goes on, marked.
+            const record = await get()
+              .refreshDmp(dmpId)
+              .catch((err: unknown) => {
+                throw markRetryUnsafe(err);
+              });
             // The server doesn't report coverage; a draft that leaves much of
             // the submission checklist open counts as thin.
             const unmet = record?.readiness?.unmet_items.length ?? 0;
