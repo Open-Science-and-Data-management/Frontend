@@ -55,7 +55,8 @@ const changes = [
   },
   {
     path: "dataset[0].access",
-    label: "Access",
+    // Worded as diffPlans (and the server) store it.
+    label: "Research output 1: Access",
     from: "closed",
     to: "open",
     edit_type: "major",
