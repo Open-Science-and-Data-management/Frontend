@@ -2,7 +2,8 @@ import type { Text } from "./text";
 
 /**
  * Failures the app words itself (not the server): by their code, and the
- * plan, task, sign-in and chat actions that failed. The English is what the app has said so far.
+ * plan, task, sign-in, chat and AI actions that failed, and notices
+ * from stores with no screen to answer to. The English is what the app has said so far.
  */
 export const errorMessages = {
   "error.unknown": { th: "โปรดลองอีกครั้ง", en: "Please try again." },
@@ -153,5 +154,45 @@ export const errorMessages = {
   "chatAction.notAppliedBody": {
     th: "แผนเปลี่ยนไปแล้วหลังจากที่เสนอการแก้ไขเหล่านี้",
     en: "The plan moved on since they were suggested.",
+  },
+
+  // The AI thread's own requests, failed.
+  "aiThread.loadFailed": {
+    th: "โหลดประวัติ AI ไม่สำเร็จ",
+    en: "Couldn't load the AI history",
+  },
+  "aiThread.loadEarlierFailed": {
+    th: "โหลดรายการก่อนหน้าไม่สำเร็จ",
+    en: "Couldn't load earlier entries",
+  },
+  "aiThread.decideFailed": {
+    th: "บันทึกการตัดสินใจของคุณไม่สำเร็จ",
+    en: "Couldn't save your decision",
+  },
+  "aiThread.moveFailed": {
+    th: "ย้ายบทสนทนาไม่สำเร็จ",
+    en: "Couldn't move the conversation",
+  },
+  "aiThread.clearFailed": {
+    th: "ล้างบทสนทนาไม่สำเร็จ",
+    en: "Couldn't clear the conversation",
+  },
+
+  // An AI call: stopped, its button, and what failed (named by its caller).
+  "aiAction.stopped": { th: "หยุดแล้ว", en: "Stopped" },
+  "aiAction.tryAgain": { th: "ลองอีกครั้ง", en: "Try again" },
+  "aiAction.draftChangesFailed": {
+    th: "ร่างการแก้ไขไม่สำเร็จ",
+    en: "Couldn't draft the changes",
+  },
+
+  // Edits kept from a session that ended, put back.
+  "planNotice.recoveredTitle": {
+    th: "กู้คืนการแก้ไขที่ยังไม่ได้บันทึกแล้ว",
+    en: "Unsaved changes recovered",
+  },
+  "planNotice.recoveredBody": {
+    th: "การแก้ไขที่คุณทำไว้ก่อนเซสชันสิ้นสุดกลับมาแล้ว และกำลังบันทึก",
+    en: "Changes you made before your session ended are back, and are being saved.",
   },
 } satisfies Record<string, Text>;

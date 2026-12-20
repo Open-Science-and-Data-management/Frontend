@@ -1224,9 +1224,8 @@ export const useDmpStore = create<DmpDraftState>()(
               showConflict(session);
               touch(plan.dmp_id);
               useToastStore.getState().toast({
-                title: "Unsaved changes recovered",
-                description:
-                  "Changes you made before your session ended are back, and are being saved.",
+                title: { key: "planNotice.recoveredTitle" },
+                description: { key: "planNotice.recoveredBody" },
               });
             }
           };

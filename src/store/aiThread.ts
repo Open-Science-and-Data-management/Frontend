@@ -4,6 +4,8 @@ import { runToolCall } from "@/store/chatTools";
 import { totalTokens, type AiUsage } from "@/api/aiContract";
 import { aiThreadApi, type ServerThreadEntry } from "@/api/aiThreadApi";
 import { useToastStore } from "@/store/toastStore";
+import { errorText } from "@/api/errorText";
+import type { MessageKey } from "@/i18n";
 import {
   currentSession,
   isCurrentSession,
@@ -201,10 +203,15 @@ const draftOf = async (scope: string) => {
   return useDmpStore.getState().draftFor(scope);
 };
 
-const failed = (title: string, err: unknown) =>
+/**
+ * Says the thread's own request failed: the title as a message ({ key }),
+ * and for an error, its reason through `errorText` (the server's own words
+ * kept as it gave them). Anything else thrown has no reason under it.
+ */
+const failed = (title: MessageKey, err: unknown) =>
   useToastStore.getState().toast({
-    title,
-    description: err instanceof Error ? err.message : undefined,
+    title: { key: title },
+    description: err instanceof Error ? errorText(err).message : undefined,
     variant: "destructive",
   });
 
@@ -316,14 +323,12 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
       const key = scopeKey(dmpId);
       const paging = get().paging[key];
       if (paging?.loaded || paging?.loading) return;
-      await fetchPage(key).catch((err) =>
-        failed("Couldn't load the AI history", err),
-      );
+      await fetchPage(key).catch((err) => failed("aiThread.loadFailed", err));
     },
 
     reload: async (dmpId) => {
       await fetchPage(scopeKey(dmpId)).catch((err) =>
-        failed("Couldn't load the AI history", err),
+        failed("aiThread.loadFailed", err),
       );
     },
 
@@ -332,7 +337,7 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
       const oldest = get().raw[key]?.[0];
       if (!get().paging[key]?.hasMore || !oldest) return;
       await fetchPage(key, oldest.entry_id).catch((err) =>
-        failed("Couldn't load earlier entries", err),
+        failed("aiThread.loadEarlierFailed", err),
       );
     },
 
@@ -388,7 +393,7 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
             },
           })),
         )
-        .catch((err) => failed("Couldn't save your decision", err));
+        .catch((err) => failed("aiThread.decideFailed", err));
     },
 
     adopt: (from, to) => {
@@ -400,7 +405,7 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
       void aiThreadApi
         .adopt(to)
         .then(() => get().reload(to))
-        .catch((err) => failed("Couldn't move the conversation", err));
+        .catch((err) => failed("aiThread.moveFailed", err));
     },
 
     adoptions: [],
@@ -418,7 +423,7 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
       void aiThreadApi
         .clear(key)
         .then(() => get().reload(key))
-        .catch((err) => failed("Couldn't clear the conversation", err));
+        .catch((err) => failed("aiThread.clearFailed", err));
     },
 
     entriesFor: (dmpId) => get().threads[scopeKey(dmpId)] ?? NO_ENTRIES,

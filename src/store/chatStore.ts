@@ -297,7 +297,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     } catch (err) {
       if (!isCurrentSession(session)) return null;
       reportAiError(err, {
-        what: "draft the changes",
+        title: "aiAction.draftChangesFailed",
         retry: () =>
           void get().suggestChanges({
             dmpId,
