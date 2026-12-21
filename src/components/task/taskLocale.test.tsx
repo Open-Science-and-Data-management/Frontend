@@ -134,26 +134,12 @@ const DATA = [
 ];
 const MONTHS = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
 /**
- * Pieces drawn by shared parts outside this batch, named so they can't hide
- * anything else: the status word the shared status box puts before the
- * reason a task can't be closed yet (the reason itself is this batch's, and
- * is checked).
- */
-const OUTSIDE: [RegExp, string][] = [
-  [
-    /^aria-label:(To Do|In Progress|Done|Cancelled): /,
-    "TaskMeta.tsx (TaskStatusBox)",
-  ],
-];
-/**
  * English words left in an entry once the person's own data, dates
  * (formatting them is a later step) and acronyms such as DOI, URL and AI are
  * taken out.
  */
 const englishIn = (entry: string) => {
-  let rest = entry;
-  for (const [pattern] of OUTSIDE) rest = rest.replace(pattern, "");
-  rest = rest.slice(rest.indexOf(":") + 1);
+  let rest = entry.slice(entry.indexOf(":") + 1);
   for (const d of [...DATA].sort((x, y) => y.length - x.length))
     rest = rest.split(d).join(" ");
   rest = rest.replace(MONTHS, " ").replace(/\b[A-Z]{2,}\b/g, " ");

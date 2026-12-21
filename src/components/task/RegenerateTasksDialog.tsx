@@ -9,6 +9,7 @@ import { useTaskStore } from "@/store/taskStore";
 import { outputsInForce, type DmpRecord } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { estimateCost, TASK_DIRECTIONS } from "@/api/aiApi";
+import { useT } from "@/i18n";
 import { draftTasks } from "@/api/aiResults";
 import { totalTokens } from "@/api/aiContract";
 import { cn } from "@/utils/cn";
@@ -25,6 +26,7 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
   open,
   onOpenChange,
 }) => {
+  const say = useT();
   const tasks = useTaskStore((s) => s.tasks);
   const replaceGeneratedTasks = useTaskStore((s) => s.replaceGeneratedTasks);
   const addGeneratedTasks = useTaskStore((s) => s.addGeneratedTasks);
@@ -78,9 +80,8 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
       if (stale()) return;
       if (rows.length === 0) {
         toast({
-          title: "No tasks came back",
-          description:
-            "The AI didn't draft any usable tasks. Try a different direction.",
+          title: { key: "task.regen.none" },
+          description: { key: "task.regen.noneHint" },
           variant: "destructive",
         });
         return;
@@ -94,14 +95,21 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
       if (!result) return;
       const tokens = totalTokens(run.usage);
       toast({
-        title: `${result.added} tasks generated`,
-        description: `${result.removed} replaced, ${result.kept} kept · ${tokens.toLocaleString()} tokens.`,
+        title: { key: "task.regen.done", vars: { count: result.added } },
+        description: {
+          key: "task.regen.doneHint",
+          vars: {
+            removed: result.removed,
+            kept: result.kept,
+            tokens: tokens.toLocaleString(),
+          },
+        },
       });
       onOpenChange(false);
       setDirection("");
     } catch (err) {
       if (stale()) return;
-      reportAiError(err, { what: "regenerate tasks", retry: run });
+      reportAiError(err, { title: "task.regen.failed", retry: run });
     } finally {
       // The button is freed whoever is signed in now.
       setRunning(false);
@@ -122,15 +130,14 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <DialogPrimitive.Title className="text-lg font-semibold">
-                Regenerate tasks from the plan
+                {say("task.regen.title")}
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">
-                AI re-reads {plan.title} and proposes a fresh breakdown. Tell it
-                how you want the work split.
+                {say("task.regen.intro", { plan: plan.title })}
               </DialogPrimitive.Description>
             </div>
             <DialogPrimitive.Close
-              aria-label="Close"
+              aria-label={say("dialog.close")}
               className="rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-4 w-4" />
@@ -143,25 +150,27 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
                 htmlFor="task-direction"
                 className="mb-1 block text-sm font-medium"
               >
-                Direction
+                {say("task.regen.direction")}
               </label>
               <Textarea
                 id="task-direction"
                 rows={3}
                 value={direction}
                 onChange={(e) => setDirection(e.target.value)}
-                placeholder="e.g. focus on preservation, or split each stage into smaller steps"
+                placeholder={say("task.regen.directionPlaceholder")}
               />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {TASK_DIRECTIONS.map((d) => (
                   <button
                     key={d.id}
                     type="button"
-                    title={d.hint}
-                    onClick={() => setDirection(d.label)}
+                    title={say(`task.regen.${d.id}.hint`)}
+                    onClick={() =>
+                      setDirection(say(`task.regen.${d.id}.label`))
+                    }
                     className="rounded-full border px-2.5 py-0.5 text-xs transition-colors hover:border-ai hover:text-ai focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    {d.label}
+                    {say(`task.regen.${d.id}.label`)}
                   </button>
                 ))}
               </div>
@@ -177,10 +186,12 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
                 />
                 <span>
                   <span className="font-medium text-foreground">
-                    Only outputs without tasks yet
+                    {say("task.regen.newOnly")}
                   </span>{" "}
-                  ({untouchedOutputs.length} of {allOutputs.length}). Adds tasks
-                  for them and leaves the rest of the board alone.
+                  {say("task.regen.newOnlyHint", {
+                    count: untouchedOutputs.length,
+                    total: allOutputs.length,
+                  })}
                 </span>
               </label>
             )}
@@ -190,34 +201,34 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
                 <span className="font-medium text-foreground">
                   {newOnly ? 0 : replaceable.length}
                 </span>{" "}
-                untouched AI task
-                {!newOnly && replaceable.length === 1 ? "" : "s"} will be
-                replaced.
+                {say(
+                  !newOnly && replaceable.length === 1
+                    ? "task.regen.replaced.one"
+                    : "task.regen.replaced.other",
+                )}
               </p>
               <p className="mt-1">
                 <span className="font-medium text-foreground">
                   {protectedCount}
                 </span>{" "}
-                kept. Anything you wrote yourself or already backed with
-                evidence is never discarded.
+                {say("task.regen.kept")}
               </p>
               <p className="mt-2">
-                Costs about {cost.toLocaleString()} tokens ·{" "}
-                {formatTokensLeft(tokensLeft(), "en")} left.
+                {say("task.regen.cost", {
+                  cost: cost.toLocaleString(),
+                  left: formatTokensLeft(tokensLeft()),
+                })}
               </p>
             </div>
 
             {outputs.length === 0 && (
-              <p className="text-xs text-warn">
-                This plan has no research outputs yet, so there's nothing to
-                break into tasks.
-              </p>
+              <p className="text-xs text-warn">{say("task.regen.noOutputs")}</p>
             )}
           </div>
 
           <div className="mt-5 flex justify-end gap-2 border-t pt-4">
             <DialogPrimitive.Close asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline">{say("dialog.cancel")}</Button>
             </DialogPrimitive.Close>
             <Button
               variant="ai"
@@ -226,13 +237,13 @@ export const RegenerateTasksDialog: React.FC<RegenerateTasksDialogProps> = ({
               onClick={run}
             >
               <Sparkles className="mr-1.5 h-4 w-4" />
-              Regenerate
+              {say("task.regen.submit")}
             </Button>
           </div>
 
           {!affordable && (
             <p className="mt-2 text-right text-xs text-warn">
-              Not enough tokens left.
+              {say("task.regen.notEnough")}
             </p>
           )}
         </DialogPrimitive.Content>

@@ -8,9 +8,7 @@ import { QuotaBar, QuotaIndicator } from "@/components/ui/quota-indicator";
 import { AiChatPanel } from "@/components/dmp/AiChatPanel";
 import { ConfirmProvider } from "@/components/ui/confirm-provider";
 import { AiImproveForm } from "@/components/dmp/AiImproveForm";
-import { RegenerateTasksDialog } from "@/components/task/RegenerateTasksDialog";
 import { useLocaleStore } from "@/i18n";
-import type { DmpRecord } from "@/store/dmpStore";
 import { useQuotaStore } from "@/store/quotaStore";
 import { englishDates, gregorianYears, thaiDates } from "@/test/dateWords";
 import englishBefore from "./quotaEnglish.fixture.json";
@@ -239,32 +237,6 @@ describe("a change of language while it shows", () => {
 });
 
 describe("a sentence still wholly in English keeps its English count", () => {
-  // The regenerate-tasks dialog isn't localized yet (OUTSIDE): its token
-  // line stays one language, "Unlimited left.", not half Thai.
-  it("regenerating tasks, in Thai, no limit", async () => {
-    useLocaleStore.setState({ locale: "th" });
-    quota(100, 0);
-    const plan = {
-      dmp_id: "dmp-1",
-      title: "Plan",
-      status: "approved",
-      active_version: 1,
-      versions: [
-        {
-          number: 1,
-          status: "approved",
-          snapshot: { dataset: [{ dataset_id: "d1", title: "Survey" }] },
-        },
-      ],
-    } as unknown as DmpRecord;
-    await show(
-      <RegenerateTasksDialog plan={plan} open onOpenChange={() => undefined} />,
-    );
-    const text = document.body.textContent?.replace(/\s+/g, " ") ?? "";
-    expect(text).toContain("Unlimited left.");
-    expect(text).not.toContain("ไม่จำกัด");
-  });
-
   it("the assistant's token line, in Thai, no limit", async () => {
     useLocaleStore.setState({ locale: "th" });
     quota(100, 0);

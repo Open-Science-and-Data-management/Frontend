@@ -2,6 +2,7 @@ import React from "react";
 import { Helmet } from "react-helmet-async";
 import { useSearchParams } from "react-router-dom";
 import { Sparkles } from "lucide-react";
+import { useT } from "@/i18n";
 import { useTaskStore } from "@/store/taskStore";
 import { buildDmpList, useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 const ALL = "all";
 
 export const TaskDashboard: React.FC = () => {
+  const say = useT();
   const allTasks = useTaskStore((s) => s.tasks);
   const dmps = useDmpStore((s) => s.dmps);
   const draft = useDmpStore((s) => s.draft);
@@ -118,7 +120,7 @@ export const TaskDashboard: React.FC = () => {
         // With every project showing, the project name tells same-named plans apart.
         title:
           projectSelected === ALL
-            ? `${p.title} · ${projects.find((x) => x.project_id === p.project_id)?.project_name ?? "No project"}`
+            ? `${p.title} · ${projects.find((x) => x.project_id === p.project_id)?.project_name ?? say("task.page.noProject")}`
             : p.title,
       }));
     const orphans = [...new Set(tasks.map((t) => t.dmp_id))]
@@ -127,10 +129,10 @@ export const TaskDashboard: React.FC = () => {
       .map((id) => ({
         dmp_id: id,
         count: count(id),
-        title: "Plan no longer in your library",
+        title: say("task.page.planGone"),
       }));
     return [...inLibrary, ...orphans];
-  }, [plans, tasks, projects, projectSelected]);
+  }, [plans, tasks, projects, projectSelected, say]);
 
   const [selected, setSelected] = React.useState<string>(
     () => lastActiveDmpId ?? tasks[0]?.dmp_id ?? ALL,
@@ -176,17 +178,17 @@ export const TaskDashboard: React.FC = () => {
   );
   const emptyReason =
     inPlan.length > 0
-      ? "No tasks match these filters."
+      ? say("task.page.noMatch")
       : narrowedPlan
         ? isActive(narrowedPlan.status)
-          ? "This plan is approved but hasn't been broken into tasks yet."
-          : "This plan isn't approved yet. Its tasks are created once it is."
+          ? say("task.page.approvedNoTasks")
+          : say("task.page.notApproved")
         : narrowedProject &&
             !plans.some((p) => p.project_id === narrowedProject.project_id)
-          ? "This project has no plan yet. Upload its proposal to start one."
+          ? say("task.page.projectNoPlan")
           : narrowedProject
-            ? "None of this project's plans has tasks yet. They're created once a plan is approved."
-            : "No tasks yet. Approve a plan to generate its tasks.";
+            ? say("task.page.projectNoTasks")
+            : say("task.page.none");
 
   const editingTask = tasks.find((t) => t.task_id === editingTaskId) ?? null;
   const dialogOpen = isCreating || Boolean(editingTask);
@@ -199,16 +201,17 @@ export const TaskDashboard: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>My Tasks | DMP-Researcher</title>
+        <title>{say("task.page.tabTitle")}</title>
       </Helmet>
 
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">My Tasks</h1>
+            <h1 className="text-3xl font-bold tracking-tight">
+              {say("nav.myTasks")}
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Everything you're doing this week, across your plans. Tasks are
-              yours to manage. Only the DMP needs approval.
+              {say("task.page.intro")}
             </p>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
@@ -219,7 +222,7 @@ export const TaskDashboard: React.FC = () => {
                 onClick={() => setRegenOpen(true)}
               >
                 <Sparkles className="mr-1.5 h-4 w-4" />
-                Regenerate from plan
+                {say("task.page.regenerate")}
               </Button>
             )}
             <Button
@@ -231,10 +234,10 @@ export const TaskDashboard: React.FC = () => {
               title={
                 targetDmpId
                   ? undefined
-                  : "Pick a plan in the filter first. Every task belongs to one."
+                  : say("task.page.pickPlan")
               }
             >
-              Create New Task
+              {say("task.page.create")}
             </Button>
           </div>
         </div>

@@ -1,9 +1,11 @@
 import React from "react";
+import { type MessageKey, useT } from "@/i18n";
 import { useTaskStore } from "@/store/taskStore";
 import { useToastStore } from "@/store/toastStore";
 import { usePlanModeFor } from "@/hooks/usePlanMode";
 import { TaskCard } from "@/components/task/TaskCard";
-import { requirementFor, requirementHint } from "@/config/task-evidence";
+import { requirementHintMessage } from "@/components/task/requirementMessages";
+import { requirementFor } from "@/config/task-evidence";
 import type { Task } from "@/types/task";
 import { cn } from "@/utils/cn";
 
@@ -13,17 +15,21 @@ interface TaskKanbanProps {
   onEdit: (task: Task) => void;
 }
 
-const COLUMNS: { status: Task["status"]; title: string; hint: string }[] = [
-  { status: "todo", title: "To Do", hint: "Nothing waiting to start." },
+const COLUMNS: {
+  status: Task["status"];
+  title: MessageKey;
+  hint: MessageKey;
+}[] = [
+  { status: "todo", title: "task.state.todo", hint: "task.board.emptyTodo" },
   {
     status: "in_progress",
-    title: "In Progress",
-    hint: "Tick a checklist step to move a task here.",
+    title: "task.state.in_progress",
+    hint: "task.board.emptyInProgress",
   },
   {
     status: "done",
-    title: "Done",
-    hint: "Closed tasks land here once their evidence is in.",
+    title: "task.state.done",
+    hint: "task.board.emptyDone",
   },
 ];
 
@@ -37,6 +43,7 @@ export const TaskKanban: React.FC<TaskKanbanProps> = ({
   planLabel,
   onEdit,
 }) => {
+  const say = useT();
   const { completeTask, reopenTask, cancelTask } = useTaskStore();
   const toast = useToastStore((s) => s.toast);
   const planModeFor = usePlanModeFor();
@@ -49,8 +56,8 @@ export const TaskKanban: React.FC<TaskKanbanProps> = ({
         ...COLUMNS,
         {
           status: "cancelled" as const,
-          title: "Cancelled",
-          hint: "Kept for the record.",
+          title: "task.state.cancelled" as const,
+          hint: "task.board.emptyCancelled" as const,
         },
       ]
     : COLUMNS;
@@ -66,8 +73,8 @@ export const TaskKanban: React.FC<TaskKanbanProps> = ({
     if (status === "done") {
       if (!(await completeTask(id))) {
         toast({
-          title: "Evidence needed first",
-          description: requirementHint(
+          title: { key: "task.evidenceNeeded" },
+          description: requirementHintMessage(
             requirementFor(task),
             planModeFor(task.dmp_id),
           ),
@@ -108,7 +115,7 @@ export const TaskKanban: React.FC<TaskKanbanProps> = ({
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {column.title}
+                {say(column.title)}
               </h2>
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
                 {items.length}
@@ -139,7 +146,7 @@ export const TaskKanban: React.FC<TaskKanbanProps> = ({
 
             {items.length === 0 && (
               <p className="py-6 text-center text-xs text-muted-foreground">
-                {column.hint}
+                {say(column.hint)}
               </p>
             )}
           </div>

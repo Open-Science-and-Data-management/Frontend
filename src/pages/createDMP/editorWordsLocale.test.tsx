@@ -13,7 +13,6 @@ import { DmpReview } from "@/components/dmp/DmpReview";
 import { PlanChanges } from "@/components/dmp/PlanChanges";
 import { FileList } from "@/components/file/FileList";
 import { CreateProjectDialog } from "@/components/project/CreateProjectDialog";
-import { TaskCard } from "@/components/task/TaskCard";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ConfirmProvider, useConfirm } from "@/components/ui/confirm-provider";
 import { Stepper } from "@/components/ui/stepper";
@@ -33,7 +32,6 @@ import { useNotificationStore } from "@/store/notificationStore";
 import { useProjectStore } from "@/store/projectStore";
 import { useToastStore } from "@/store/toastStore";
 import type { Dataset } from "@/types/dataset";
-import type { Task } from "@/types/task";
 import englishBefore from "./editorWordsEnglish.fixture.json";
 
 /**
@@ -264,21 +262,6 @@ const inForce = () => {
     draft: { title: "Another title" },
   } as never);
 };
-const task = (over: object = {}) =>
-  ({
-    task_id: "t1",
-    dmp_id: "dmp-1",
-    title: "Back up raw files",
-    lifecycle_stage: "collect",
-    status: "todo",
-    priority: "medium",
-    progress_percent: 0,
-    checklist: [],
-    evidence: { type: "none" },
-    generated_by: "user",
-    ...over,
-  }) as unknown as Task;
-
 let ask: ReturnType<typeof useConfirm>;
 const Asker = () => {
   ask = useConfirm();
@@ -466,29 +449,6 @@ describe("what's chosen and saved doesn't change with the language", () => {
 describe("a dialog still wholly in English keeps an English button", () => {
   // These screens aren't localized yet; one Thai button wouldn't help.
   const english: Record<string, [() => Promise<void>, string]> = {
-    "deleting a task": [
-      async () => {
-        await show(() => <TaskCard task={task()} onEdit={() => undefined} />);
-        await click(
-          host.querySelector('[aria-label="Delete Back up raw files"]'),
-        );
-      },
-      "Keep",
-    ],
-    "cancelling a task": [
-      async () => {
-        await show(() => (
-          <TaskCard
-            task={task({ evidence: { type: "url", ref: "10.5281/x" } })}
-            onEdit={() => undefined}
-          />
-        ));
-        await click(
-          host.querySelector('[aria-label="Cancel Back up raw files"]'),
-        );
-      },
-      "Keep",
-    ],
     "removing a file": [
       async () => {
         useProjectStore.setState({

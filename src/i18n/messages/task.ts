@@ -1,7 +1,8 @@
 import type { Text } from "./text";
 
 /**
- * Tasks: the table, the filter bar, and a task's checklist and evidence.
+ * Tasks: every view of them, a task's card, form, checklist and evidence, and
+ * drafting them with the AI.
  * English is word for word what these said before. Stage, priority and
  * status values stay as they are in what's saved; only what's shown is
  * translated.
@@ -285,5 +286,270 @@ export const taskMessages = {
   "task.redraftKeepsTicked": {
     th: "ขั้นตอนที่ติ๊กไว้แล้วจะยังอยู่",
     en: "Steps you've already ticked are kept.",
+  },
+
+  // A task's card, and the marks every view shares.
+  "task.priorityLabel.high": { th: "ความสำคัญสูง", en: "high priority" },
+  "task.priorityLabel.medium": { th: "ความสำคัญกลาง", en: "medium priority" },
+  "task.priorityLabel.low": { th: "ความสำคัญต่ำ", en: "low priority" },
+  "task.lifecycleStage": {
+    th: "ขั้นของวงจรชีวิตข้อมูล: {stage}",
+    en: "Lifecycle stage: {stage}",
+  },
+  "task.openNamed": { th: "เปิด {title}", en: "Open {title}" },
+  "task.cancelNamed": { th: "ยกเลิก {title}", en: "Cancel {title}" },
+  "task.deleteNamed": { th: "ลบ {title}", en: "Delete {title}" },
+  "task.stepsOf": {
+    th: "{done} จาก {total} ขั้นตอน",
+    en: "{done} of {total} steps",
+  },
+  "task.outputRemoved": { th: "ผลผลิตถูกลบแล้ว", en: "Output removed" },
+  "task.outputRemovedHint": {
+    th: "ผลผลิตงานวิจัยที่งานนี้สังกัดถูกลบออกจากแผนแล้ว",
+    en: "The research output this task belonged to was removed from the plan",
+  },
+  "task.evidenceToClose": {
+    th: "ต้องมีหลักฐานจึงปิดได้",
+    en: "Evidence needed to close",
+  },
+  "task.dueOn": { th: "ครบกำหนด {date}", en: "Due {date}" },
+  "task.cancelConfirm": { th: "ยกเลิกงานนี้หรือไม่", en: "Cancel this task?" },
+  "task.cancelConfirmHint": {
+    th: "มีการบันทึกงานไว้แล้ว งานนี้จึงยังอยู่บนบอร์ดพร้อมหลักฐาน โดยแสดงว่ายกเลิกแล้ว",
+    en: "Work is recorded on it, so it's kept on the board, marked cancelled, with its evidence.",
+  },
+
+  // The views: which one, the board, the timeline, the read-only list.
+  "task.view": { th: "มุมมองงาน", en: "Task view" },
+  "task.view.list": { th: "รายการ", en: "List" },
+  "task.view.table": { th: "ตาราง", en: "Table" },
+  "task.view.board": { th: "บอร์ด", en: "Board" },
+  "task.view.timeline": { th: "ไทม์ไลน์", en: "Timeline" },
+  "task.board.emptyTodo": {
+    th: "ไม่มีงานที่รอเริ่ม",
+    en: "Nothing waiting to start.",
+  },
+  "task.board.emptyInProgress": {
+    th: "ติ๊กขั้นตอนในรายการตรวจเพื่อย้ายงานมาที่นี่",
+    en: "Tick a checklist step to move a task here.",
+  },
+  "task.board.emptyDone": {
+    th: "งานที่ปิดแล้วจะมาอยู่ที่นี่เมื่อมีหลักฐานครบ",
+    en: "Closed tasks land here once their evidence is in.",
+  },
+  "task.board.emptyCancelled": {
+    th: "เก็บไว้เป็นบันทึก",
+    en: "Kept for the record.",
+  },
+  "task.timeline.scheduled": {
+    th: "กำหนดวันแล้ว {count} งาน",
+    en: "{count} scheduled",
+  },
+  "task.timeline.bar": {
+    th: "{title}, {start} ถึง {end}",
+    en: "{title}, {start} to {end}",
+  },
+  "task.timeline.none": {
+    th: "ยังไม่มีงานที่กำหนดวัน",
+    en: "No tasks have dates yet.",
+  },
+  "task.timeline.unscheduled": {
+    th: "ยังไม่กำหนดวัน ({count}) เปิดงานเพื่อกำหนดวัน",
+    en: "Not scheduled ({count}). Open a task to give it dates.",
+  },
+  "task.due": { th: "ครบกำหนด", en: "Due" },
+  "task.noDueDate": { th: "ไม่มีวันครบกำหนด", en: "No due date" },
+  "task.noEvidenceYet": { th: "ยังไม่มี", en: "None yet" },
+
+  // The form a task is made and edited in.
+  "task.form.create": { th: "สร้างงานใหม่", en: "Create new task" },
+  "task.form.editHint": {
+    th: "แก้รายละเอียดทางซ้าย ความคืบหน้าทางขวามาจากหลักฐาน จึงพิมพ์เองไม่ได้",
+    en: "Edit the details on the left. Progress on the right comes from evidence and can't be typed in.",
+  },
+  "task.form.filedUnder": {
+    th: "อยู่ในแผน {plan} ใส่หลักฐานได้เมื่อสร้างงานแล้ว",
+    en: "Filed under {plan}. Evidence opens once the task exists.",
+  },
+  "task.form.evidenceLater": {
+    th: "ใส่หลักฐานได้เมื่อสร้างงานแล้ว",
+    en: "Evidence opens once the task exists.",
+  },
+  "task.form.details": { th: "รายละเอียด", en: "Details" },
+  "task.form.detailsNote": { th: "ส่วนนี้คุณแก้ได้", en: "Yours to edit." },
+  "task.form.progressNote": {
+    th: "กำหนดจากหลักฐานด้านล่าง",
+    en: "Set by the evidence below.",
+  },
+  "task.form.startsAtZero": {
+    th: "งานใหม่เริ่มที่ 0% บันทึกงานก่อน แล้วแนบหลักฐานที่นี่เพื่อให้งานคืบหน้า",
+    en: "A new task starts at 0%. Save it, then attach evidence here to move it along.",
+  },
+  "task.form.title": { th: "ชื่องาน", en: "Title" },
+  "task.form.titleRequired": { th: "ต้องใส่ชื่องาน", en: "Title is required" },
+  "task.form.endBeforeStart": {
+    th: "วันครบกำหนดต้องไม่อยู่ก่อนวันเริ่ม",
+    en: "end_date should not be before start_date",
+  },
+  "task.form.stage": { th: "ขั้นของวงจรชีวิตข้อมูล", en: "Lifecycle Stage" },
+  "task.form.output": {
+    th: "ผลผลิตงานวิจัย (ไม่บังคับ)",
+    en: "Research output (optional)",
+  },
+  "task.form.generalWork": {
+    th: "งานทั่วไป (ไม่ผูกกับผลผลิต)",
+    en: "General work (not tied to an output)",
+  },
+  "task.form.outputFixed": {
+    th: "เปลี่ยนไม่ได้ขณะที่งานปิดอยู่ เพราะค่านี้กำหนดว่าใช้กฎหลักฐานข้อใด เปิดงานอีกครั้งเพื่อเปลี่ยน",
+    en: "Fixed while the task is closed, because it decided which evidence rule applied. Reopen the task to change it.",
+  },
+  "task.form.start": {
+    th: "วันเริ่ม (ไม่บังคับ)",
+    en: "Start Date (Optional)",
+  },
+  "task.form.due": { th: "วันครบกำหนด (ไม่บังคับ)", en: "Due Date (Optional)" },
+  "task.form.submitUpdate": { th: "บันทึกงาน", en: "Update Task" },
+  "task.form.submitCreate": { th: "สร้างงาน", en: "Create Task" },
+
+  // My Tasks.
+  "task.page.tabTitle": {
+    th: "งานของฉัน | DMP-Researcher",
+    en: "My Tasks | DMP-Researcher",
+  },
+  "task.page.intro": {
+    th: "ทุกอย่างที่คุณกำลังทำสัปดาห์นี้จากทุกแผน งานเป็นของคุณจัดการเอง มีเพียง DMP ที่ต้องขออนุมัติ",
+    en: "Everything you're doing this week, across your plans. Tasks are yours to manage. Only the DMP needs approval.",
+  },
+  "task.page.regenerate": {
+    th: "สร้างงานใหม่จากแผน",
+    en: "Regenerate from plan",
+  },
+  "task.page.create": { th: "สร้างงานใหม่", en: "Create New Task" },
+  "task.page.pickPlan": {
+    th: "เลือกแผนในตัวกรองก่อน ทุกงานต้องอยู่ในแผน",
+    en: "Pick a plan in the filter first. Every task belongs to one.",
+  },
+  "task.page.noProject": { th: "ไม่มีโครงการ", en: "No project" },
+  "task.page.planGone": {
+    th: "แผนที่ไม่อยู่ในรายการของคุณแล้ว",
+    en: "Plan no longer in your library",
+  },
+  "task.page.noMatch": {
+    th: "ไม่มีงานที่ตรงกับตัวกรองนี้",
+    en: "No tasks match these filters.",
+  },
+  "task.page.approvedNoTasks": {
+    th: "แผนนี้ได้รับอนุมัติแล้ว แต่ยังไม่ได้แตกเป็นงาน",
+    en: "This plan is approved but hasn't been broken into tasks yet.",
+  },
+  "task.page.notApproved": {
+    th: "แผนนี้ยังไม่ได้รับอนุมัติ งานจะถูกสร้างเมื่ออนุมัติแล้ว",
+    en: "This plan isn't approved yet. Its tasks are created once it is.",
+  },
+  "task.page.projectNoPlan": {
+    th: "โครงการนี้ยังไม่มีแผน อัปโหลดข้อเสนอโครงการเพื่อเริ่มแผน",
+    en: "This project has no plan yet. Upload its proposal to start one.",
+  },
+  "task.page.projectNoTasks": {
+    th: "แผนของโครงการนี้ยังไม่มีงาน งานจะถูกสร้างเมื่อแผนได้รับอนุมัติ",
+    en: "None of this project's plans has tasks yet. They're created once a plan is approved.",
+  },
+  "task.page.none": {
+    th: "ยังไม่มีงาน อนุมัติแผนเพื่อสร้างงานของแผน",
+    en: "No tasks yet. Approve a plan to generate its tasks.",
+  },
+
+  // Drafting a plan's tasks again with the AI. A direction picked is put in
+  // the box, and sent, in the words shown; its English is TASK_DIRECTIONS'.
+  "task.regen.title": {
+    th: "สร้างงานใหม่จากแผน",
+    en: "Regenerate tasks from the plan",
+  },
+  "task.regen.intro": {
+    th: "AI จะอ่าน {plan} อีกครั้งแล้วเสนอการแบ่งงานใหม่ บอกได้ว่าอยากให้แบ่งงานอย่างไร",
+    en: "AI re-reads {plan} and proposes a fresh breakdown. Tell it how you want the work split.",
+  },
+  "task.regen.direction": { th: "แนวทาง", en: "Direction" },
+  "task.regen.directionPlaceholder": {
+    th: "เช่น เน้นการเก็บรักษา หรือแบ่งแต่ละขั้นเป็นขั้นตอนย่อย",
+    en: "e.g. focus on preservation, or split each stage into smaller steps",
+  },
+  "task.regen.granular.label": { th: "แบ่งละเอียดขึ้น", en: "More granular" },
+  "task.regen.granular.hint": {
+    th: "แบ่งแต่ละขั้นเป็นสองงาน",
+    en: "Split each stage in two",
+  },
+  "task.regen.broader.label": {
+    th: "งานน้อยลง กว้างขึ้น",
+    en: "Fewer, broader",
+  },
+  "task.regen.broader.hint": {
+    th: "เฉพาะรวบรวม เก็บรักษา และเผยแพร่",
+    en: "Collect, preserve, share only",
+  },
+  "task.regen.preservation.label": {
+    th: "เน้นการเก็บรักษา",
+    en: "Focus on preservation",
+  },
+  "task.regen.preservation.hint": {
+    th: "เก็บรักษาและเผยแพร่ โดยให้ความสำคัญสูงขึ้น",
+    en: "Preserve & share, raised priority",
+  },
+  "task.regen.sharing.label": { th: "เน้นการเผยแพร่", en: "Focus on sharing" },
+  "task.regen.sharing.hint": {
+    th: "ขั้นตอนการเผยแพร่โดยละเอียด",
+    en: "Publishing steps in detail",
+  },
+  "task.regen.newOnly": {
+    th: "เฉพาะผลผลิตที่ยังไม่มีงาน",
+    en: "Only outputs without tasks yet",
+  },
+  "task.regen.newOnlyHint": {
+    th: "({count} จาก {total}) เพิ่มงานให้ผลผลิตเหล่านี้ โดยไม่แตะงานอื่นบนบอร์ด",
+    en: "({count} of {total}). Adds tasks for them and leaves the rest of the board alone.",
+  },
+  // After the count, shown in bold.
+  "task.regen.replaced.one": {
+    th: "งานจาก AI ที่ยังไม่ได้เริ่มจะถูกแทนที่",
+    en: "untouched AI task will be replaced.",
+  },
+  "task.regen.replaced.other": {
+    th: "งานจาก AI ที่ยังไม่ได้เริ่มจะถูกแทนที่",
+    en: "untouched AI tasks will be replaced.",
+  },
+  "task.regen.kept": {
+    th: "งานจะเก็บไว้ งานที่คุณเขียนเองหรือมีหลักฐานแล้วจะไม่ถูกทิ้ง",
+    en: "kept. Anything you wrote yourself or already backed with evidence is never discarded.",
+  },
+  "task.regen.cost": {
+    th: "ใช้ประมาณ {cost} โทเคน · โทเคนที่เหลือ: {left}",
+    en: "Costs about {cost} tokens · {left} left.",
+  },
+  "task.regen.noOutputs": {
+    th: "แผนนี้ยังไม่มีผลผลิตงานวิจัย จึงยังไม่มีอะไรให้แตกเป็นงาน",
+    en: "This plan has no research outputs yet, so there's nothing to break into tasks.",
+  },
+  "task.regen.submit": { th: "สร้างใหม่", en: "Regenerate" },
+  "task.regen.notEnough": {
+    th: "โทเคนที่เหลือไม่พอ",
+    en: "Not enough tokens left.",
+  },
+  "task.regen.none": { th: "ไม่ได้งานกลับมา", en: "No tasks came back" },
+  "task.regen.noneHint": {
+    th: "AI ไม่ได้ร่างงานที่ใช้ได้ ลองเปลี่ยนแนวทาง",
+    en: "The AI didn't draft any usable tasks. Try a different direction.",
+  },
+  "task.regen.done": {
+    th: "สร้างงานแล้ว {count} งาน",
+    en: "{count} tasks generated",
+  },
+  "task.regen.doneHint": {
+    th: "แทนที่ {removed} งาน เก็บไว้ {kept} งาน · {tokens} โทเคน",
+    en: "{removed} replaced, {kept} kept · {tokens} tokens.",
+  },
+  "task.regen.failed": {
+    th: "สร้างงานใหม่ไม่สำเร็จ",
+    en: "Couldn't regenerate tasks",
   },
 } satisfies Record<string, Text>;

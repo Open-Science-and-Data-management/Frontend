@@ -1,4 +1,5 @@
 import React from "react";
+import { useT } from "@/i18n";
 import { useDates } from "@/i18n/dates";
 import { toLocalDay } from "@/utils/calendarDate";
 import { Ban, Link2, Paperclip, ShieldCheck, Trash2 } from "lucide-react";
@@ -13,6 +14,7 @@ import {
   TaskPriorityBar,
   TaskStatusBox,
 } from "@/components/task/TaskMeta";
+import { requirementHintMessage } from "@/components/task/requirementMessages";
 import { requirementFor, toggleState } from "@/config/task-evidence";
 import { useToastStore } from "@/store/toastStore";
 import { usePlanModeFor } from "@/hooks/usePlanMode";
@@ -38,6 +40,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   onEdit,
 }) => {
   const { deleteTask, cancelTask, completeTask, reopenTask } = useTaskStore();
+  const say = useT();
   const dates = useDates();
   const toast = useToastStore((s) => s.toast);
   const planModeFor = usePlanModeFor();
@@ -53,10 +56,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({
     task.dataset_id ? !s.datasetExists(task.dmp_id, task.dataset_id) : false,
   );
 
-  const { canToggle, blockedReason } = toggleState(
-    task,
-    planModeFor(task.dmp_id),
-  );
+  const planMode = planModeFor(task.dmp_id);
+  const { canToggle, blockedReason } = toggleState(task, planMode);
+  // Whether it's locked is toggleState's call; why, in the chosen language.
+  const reason = blockedReason
+    ? requirementHintMessage(requirement, planMode)
+    : undefined;
 
   const toggle = async () => {
     if (isDone) {
@@ -64,7 +69,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       return;
     }
     if (await completeTask(taskId)) {
-      toast({ title: "Task closed", description: task.title });
+      toast({ title: { key: "task.closed" }, description: task.title });
     }
   };
 
@@ -74,11 +79,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       tabIndex={0}
       onClick={(e) => {
         // Aiming at the locked box deserves an answer, not a silent jump.
-        if (
-          blockedReason &&
-          (e.target as HTMLElement).closest('[role="img"]')
-        ) {
-          toast({ title: "Evidence needed first", description: blockedReason });
+        if (reason && (e.target as HTMLElement).closest('[role="img"]')) {
+          toast({ title: { key: "task.evidenceNeeded" }, description: reason });
         }
         onEdit(task);
       }}
@@ -88,7 +90,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           onEdit(task);
         }
       }}
-      aria-label={`Open ${task.title}`}
+      aria-label={say("task.openNamed", { title: task.title })}
       className={cn(
         "flex cursor-pointer overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isCancelled && "opacity-60",
@@ -103,10 +105,11 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               status={task.status}
               className={canToggle ? "mt-0.5" : "mt-1"}
               onToggle={canToggle ? toggle : undefined}
-              blockedReason={blockedReason}
-              actionLabel={
-                isDone ? `Reopen ${task.title}` : `Mark ${task.title} done`
-              }
+              blockedReason={reason && say(reason.key)}
+              actionLabel={say(
+                isDone ? "task.reopenNamed" : "task.markNamedDone",
+                { title: task.title },
+              )}
             />
             <div className="min-w-0">
               <h3
@@ -138,13 +141,16 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>
-                {doneCount} of {task.checklist.length} steps
+                {say("task.stepsOf", {
+                  done: doneCount,
+                  total: task.checklist.length,
+                })}
               </span>
               <span className="tabular-nums">{task.progress_percent}%</span>
             </div>
             <ProgressBar
               value={task.progress_percent}
-              label={`${task.title} progress`}
+              label={say("task.progressOf", { title: task.title })}
             />
           </div>
         )}
@@ -168,17 +174,19 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             {orphaned && (
               <span
                 className="inline-flex items-center gap-1 rounded border border-dashed border-input px-1.5 text-muted-foreground"
-                title="The research output this task belonged to was removed from the plan"
+                title={say("task.outputRemovedHint")}
               >
-                Output removed
+                {say("task.outputRemoved")}
               </span>
             )}
             {!EvidenceIcon && requirement !== "declared" && !isCancelled && (
-              <span className="text-warn">Evidence needed to close</span>
+              <span className="text-warn">{say("task.evidenceToClose")}</span>
             )}
             {task.end_date && (
               <span>
-                Due {dates.date(toLocalDay(task.end_date), "dayMonthYear")}
+                {say("task.dueOn", {
+                  date: dates.date(toLocalDay(task.end_date), "dayMonthYear"),
+                })}
               </span>
             )}
           </div>
@@ -192,16 +200,15 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 variant="ghost"
                 size="sm"
                 className="text-muted-foreground"
-                aria-label={`Cancel ${task.title}`}
+                aria-label={say("task.cancelNamed", { title: task.title })}
                 onClick={async (e) => {
                   e.stopPropagation();
                   if (
                     await confirm({
-                      title: "Cancel this task?",
-                      description:
-                        "Work is recorded on it, so it's kept on the board, marked cancelled, with its evidence.",
-                      confirmLabel: "Cancel task",
-                      cancelLabel: "Keep",
+                      title: say("task.cancelConfirm"),
+                      description: say("task.cancelConfirmHint"),
+                      confirmLabel: say("task.cancelTask"),
+                      cancelLabel: say("task.keep"),
                     })
                   )
                     cancelTask(task.task_id as string);
@@ -215,15 +222,15 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               variant="ghost"
               size="sm"
               className="text-destructive hover:bg-destructive/10"
-              aria-label={`Delete ${task.title}`}
+              aria-label={say("task.deleteNamed", { title: task.title })}
               onClick={async (e) => {
                 e.stopPropagation();
                 if (
                   await confirm({
-                    title: "Delete this task?",
-                    description: "No work is recorded on it yet.",
-                    confirmLabel: "Delete task",
-                    cancelLabel: "Keep",
+                    title: say("task.deleteConfirm"),
+                    description: say("task.deleteConfirmHint"),
+                    confirmLabel: say("task.deleteTask"),
+                    cancelLabel: say("task.keep"),
                   })
                 )
                   deleteTask(task.task_id as string);

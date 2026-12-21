@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, Lock } from "lucide-react";
+import { type MessageKey, useT } from "@/i18n";
 import type { Task } from "@/types/task";
 import { cn } from "@/utils/cn";
 
@@ -9,10 +10,10 @@ const PRIORITY_BAR: Record<Task["priority"], string> = {
   low: "bg-transparent",
 };
 
-const PRIORITY_LABEL: Record<Task["priority"], string> = {
-  high: "high priority",
-  medium: "medium priority",
-  low: "low priority",
+const PRIORITY_LABEL: Record<Task["priority"], MessageKey> = {
+  high: "task.priorityLabel.high",
+  medium: "task.priorityLabel.medium",
+  low: "task.priorityLabel.low",
 };
 
 /**
@@ -23,17 +24,20 @@ const PRIORITY_LABEL: Record<Task["priority"], string> = {
 export const TaskPriorityBar: React.FC<{
   priority: Task["priority"];
   className?: string;
-}> = ({ priority, className }) => (
-  <span
-    role="img"
-    aria-label={PRIORITY_LABEL[priority]}
-    className={cn(
-      "w-1 shrink-0 rounded-l-lg",
-      PRIORITY_BAR[priority],
-      className,
-    )}
-  />
-);
+}> = ({ priority, className }) => {
+  const say = useT();
+  return (
+    <span
+      role="img"
+      aria-label={say(PRIORITY_LABEL[priority])}
+      className={cn(
+        "w-1 shrink-0 rounded-l-lg",
+        PRIORITY_BAR[priority],
+        className,
+      )}
+    />
+  );
+};
 
 const STAGE_DOTS: Record<Task["lifecycle_stage"], string> = {
   collect: "bg-primary/30",
@@ -51,27 +55,31 @@ const STAGE_DOTS: Record<Task["lifecycle_stage"], string> = {
 export const TaskLifecycleTag: React.FC<{
   stage: Task["lifecycle_stage"];
   className?: string;
-}> = ({ stage, className }) => (
-  <span
-    title={`Lifecycle stage: ${stage}`}
-    className={cn(
-      "inline-flex items-center gap-1.5 rounded-md border border-input bg-muted/60 px-2 py-0.5 text-xs font-medium capitalize text-foreground",
-      className,
-    )}
-  >
+}> = ({ stage, className }) => {
+  const say = useT();
+  const name = say(`task.stage.${stage}`);
+  return (
     <span
-      className={cn("h-1.5 w-1.5 rounded-full", STAGE_DOTS[stage])}
-      aria-hidden="true"
-    />
-    {stage}
-  </span>
-);
+      title={say("task.lifecycleStage", { stage: name })}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md border border-input bg-muted/60 px-2 py-0.5 text-xs font-medium capitalize text-foreground",
+        className,
+      )}
+    >
+      <span
+        className={cn("h-1.5 w-1.5 rounded-full", STAGE_DOTS[stage])}
+        aria-hidden="true"
+      />
+      {name}
+    </span>
+  );
+};
 
-const STATUS_LABELS: Record<Task["status"], string> = {
-  todo: "To Do",
-  in_progress: "In Progress",
-  done: "Done",
-  cancelled: "Cancelled",
+const STATUS_LABELS: Record<Task["status"], MessageKey> = {
+  todo: "task.state.todo",
+  in_progress: "task.state.in_progress",
+  done: "task.state.done",
+  cancelled: "task.state.cancelled",
 };
 
 /**
@@ -90,6 +98,7 @@ export const TaskStatusBox: React.FC<{
   /** What the button does, for screen readers. */
   actionLabel?: string;
 }> = ({ status, className, onToggle, blockedReason, actionLabel }) => {
+  const say = useT();
   // The visual box stays 16px; the control around it does not. A 16px target
   // is below the 24px minimum, and a near-miss lands on the row instead —
   // which opens the task and reads as "the checkbox is broken".
@@ -113,7 +122,7 @@ export const TaskStatusBox: React.FC<{
     return (
       <button
         type="button"
-        aria-label={actionLabel ?? STATUS_LABELS[status]}
+        aria-label={actionLabel ?? say(STATUS_LABELS[status])}
         aria-pressed={status === "done"}
         onClick={(e) => {
           // The row opens the task; this box is about closing it.
@@ -136,7 +145,7 @@ export const TaskStatusBox: React.FC<{
     return (
       <span
         role="img"
-        aria-label={`${STATUS_LABELS[status]}: ${blockedReason}`}
+        aria-label={`${say(STATUS_LABELS[status])}: ${blockedReason}`}
         title={blockedReason}
         className={cn(
           "flex h-4 w-4 shrink-0 items-center justify-center rounded border border-dashed border-warn/70 bg-warn-subtle text-warn",
@@ -151,7 +160,7 @@ export const TaskStatusBox: React.FC<{
   return (
     <span
       role="img"
-      aria-label={STATUS_LABELS[status]}
+      aria-label={say(STATUS_LABELS[status])}
       className={cn(box, className)}
     >
       {mark}

@@ -1,4 +1,5 @@
 import React from "react";
+import { useT } from "@/i18n";
 import { useDates } from "@/i18n/dates";
 import { fromLocalDay, toLocalDay } from "@/utils/calendarDate";
 import {
@@ -66,6 +67,7 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
   onEdit,
 }) => {
   const updateTask = useTaskStore((s) => s.updateTask);
+  const say = useT();
   const dates = useDates();
   const [drag, setDrag] = React.useState<DragState | null>(null);
   /**
@@ -205,7 +207,7 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
               className="shrink-0 px-3 py-2 text-xs font-medium text-muted-foreground"
               style={{ width: NAME_WIDTH }}
             >
-              {scheduled.length} scheduled
+              {say("task.timeline.scheduled", { count: scheduled.length })}
             </div>
             <div
               className="relative"
@@ -245,7 +247,7 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
                     className="shrink-0 px-3 py-1 text-xs font-semibold capitalize text-muted-foreground"
                     style={{ width: NAME_WIDTH }}
                   >
-                    {group.stage}
+                    {say(`task.stage.${group.stage}`)}
                   </div>
                   <div style={{ width: totalDays * DAY_WIDTH }} />
                 </div>
@@ -288,7 +290,11 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
                         <div
                           role="button"
                           tabIndex={0}
-                          aria-label={`${task.title}, ${dates.date(place.start, "dayMonth")} to ${dates.date(place.end, "dayMonth")}`}
+                          aria-label={say("task.timeline.bar", {
+                            title: task.title,
+                            start: dates.date(place.start, "dayMonth"),
+                            end: dates.date(place.end, "dayMonth"),
+                          })}
                           onPointerDown={(e) => beginDrag(e, task, "move")}
                           onClick={() => {
                             if (draggedRef.current) {
@@ -338,7 +344,7 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
 
             {scheduled.length === 0 && (
               <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-                No tasks have dates yet.
+                {say("task.timeline.none")}
               </p>
             )}
           </div>
@@ -349,7 +355,7 @@ export const TaskTimeline: React.FC<TaskTimelineProps> = ({
       {unscheduled.length > 0 && (
         <div className="rounded-lg border border-dashed p-3">
           <p className="text-xs font-medium text-muted-foreground">
-            Not scheduled ({unscheduled.length}). Open a task to give it dates.
+            {say("task.timeline.unscheduled", { count: unscheduled.length })}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {unscheduled.map((task) => (

@@ -1,6 +1,7 @@
 import React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X, Lock, Pencil } from "lucide-react";
+import { useT } from "@/i18n";
 import { TaskForm } from "@/components/task/TaskForm";
 import { TaskEvidence } from "@/components/task/TaskEvidence";
 import { TaskLifecycleTag, TaskStatusBox } from "@/components/task/TaskMeta";
@@ -54,6 +55,7 @@ export const TaskFormDialog: React.FC<TaskFormDialogProps> = ({
   onOpenChange,
   onSuccess,
 }) => {
+  const say = useT();
   const evidenceRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -78,14 +80,14 @@ export const TaskFormDialog: React.FC<TaskFormDialogProps> = ({
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <DialogPrimitive.Title className="truncate text-lg font-semibold">
-                {task ? task.title : "Create new task"}
+                {task ? task.title : say("task.form.create")}
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">
                 {task
-                  ? "Edit the details on the left. Progress on the right comes from evidence and can't be typed in."
+                  ? say("task.form.editHint")
                   : planName
-                    ? `Filed under ${planName}. Evidence opens once the task exists.`
-                    : "Evidence opens once the task exists."}
+                    ? say("task.form.filedUnder", { plan: planName })
+                    : say("task.form.evidenceLater")}
               </DialogPrimitive.Description>
             </div>
 
@@ -97,7 +99,7 @@ export const TaskFormDialog: React.FC<TaskFormDialogProps> = ({
                 </>
               )}
               <DialogPrimitive.Close
-                aria-label="Close"
+                aria-label={say("dialog.close")}
                 className="rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-4 w-4" />
@@ -110,8 +112,8 @@ export const TaskFormDialog: React.FC<TaskFormDialogProps> = ({
               <section className="space-y-4">
                 <PaneHeading
                   icon={<Pencil className="h-3.5 w-3.5" />}
-                  title="Details"
-                  note="Yours to edit."
+                  title={say("task.form.details")}
+                  note={say("task.form.detailsNote")}
                 />
                 {/* Keyed so switching between tasks re-seeds the form defaults. */}
                 <TaskForm
@@ -129,8 +131,8 @@ export const TaskFormDialog: React.FC<TaskFormDialogProps> = ({
               >
                 <PaneHeading
                   icon={<Lock className="h-3.5 w-3.5" />}
-                  title="Progress"
-                  note="Set by the evidence below."
+                  title={say("task.column.progress")}
+                  note={say("task.form.progressNote")}
                   accent="derived"
                 />
 
@@ -138,8 +140,7 @@ export const TaskFormDialog: React.FC<TaskFormDialogProps> = ({
                   <TaskEvidence task={task} />
                 ) : (
                   <p className="rounded-md border border-dashed bg-background/60 p-4 text-center text-xs text-muted-foreground">
-                    A new task starts at 0%. Save it, then attach evidence here
-                    to move it along.
+                    {say("task.form.startsAtZero")}
                   </p>
                 )}
               </section>

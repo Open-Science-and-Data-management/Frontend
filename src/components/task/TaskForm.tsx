@@ -4,17 +4,22 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { type MessageKey, messageText, useT } from "@/i18n";
 import { useTaskStore } from "@/store/taskStore";
 import { useDmpStore } from "@/store/dmpStore";
-import { requirementFor, REQUIREMENT_COPY } from "@/config/task-evidence";
+import { requirementMessages } from "@/components/task/requirementMessages";
+import { requirementFor } from "@/config/task-evidence";
 import { Task, Priority, LifecycleStage } from "@/types/task";
 
 // Validates only the fields this form edits; ownership fields (dmp_id,
 // dataset_id, generated_by) aren't user-editable here and are filled in
 // on submit, so they're excluded from the domain schema's requirements.
+// Each reason is a message's key, put into words where it's shown.
 const taskFormSchema = z
   .object({
-    title: z.string().min(1, { message: "Title is required" }),
+    title: z
+      .string()
+      .min(1, { message: "task.form.titleRequired" satisfies MessageKey }),
     details: z.string().optional(),
     priority: Priority.default("medium"),
     lifecycle_stage: LifecycleStage,
@@ -23,7 +28,7 @@ const taskFormSchema = z
     end_date: z.string().optional(),
   })
   .refine((t) => !t.start_date || !t.end_date || t.end_date >= t.start_date, {
-    message: "end_date should not be before start_date",
+    message: "task.form.endBeforeStart" satisfies MessageKey,
     path: ["end_date"],
   });
 
@@ -47,6 +52,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   onSuccess,
   onCancel,
 }) => {
+  const say = useT();
+  const reason = (key = "") => messageText({ key: key as MessageKey }, say);
   const { addTask, updateTask } = useTaskStore();
   const dmps = useDmpStore((s) => s.dmps);
   const draft = useDmpStore((s) => s.draft);
@@ -113,7 +120,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <div>
         <label htmlFor="title" className="block text-sm font-medium mb-1">
-          Title
+          {say("task.form.title")}
         </label>
         <input
           id="title"
@@ -123,14 +130,14 @@ export const TaskForm: React.FC<TaskFormProps> = ({
         />
         {errors.title && (
           <p className="text-sm text-destructive mt-1">
-            {errors.title.message}
+            {reason(errors.title.message)}
           </p>
         )}
       </div>
 
       <div>
         <label htmlFor="details" className="block text-sm font-medium mb-1">
-          Details
+          {say("task.form.details")}
         </label>
         <textarea
           id="details"
@@ -140,7 +147,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
         />
         {errors.details && (
           <p className="text-sm text-destructive mt-1">
-            {errors.details.message}
+            {reason(errors.details.message)}
           </p>
         )}
       </div>
@@ -148,7 +155,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label htmlFor="priority" className="block text-sm font-medium mb-1">
-            Priority
+            {say("task.column.priority")}
           </label>
           <select
             id="priority"
@@ -157,7 +164,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
           >
             {PRIORITY_OPTIONS.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {say(`task.priority.${option}`)}
               </option>
             ))}
           </select>
@@ -168,7 +175,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
             htmlFor="lifecycle_stage"
             className="block text-sm font-medium mb-1"
           >
-            Lifecycle Stage
+            {say("task.form.stage")}
           </label>
           <select
             id="lifecycle_stage"
@@ -177,13 +184,13 @@ export const TaskForm: React.FC<TaskFormProps> = ({
           >
             {LIFECYCLE_OPTIONS.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {say(`task.stage.${option}`)}
               </option>
             ))}
           </select>
           {errors.lifecycle_stage && (
             <p className="text-sm text-destructive mt-1">
-              {errors.lifecycle_stage.message}
+              {reason(errors.lifecycle_stage.message)}
             </p>
           )}
         </div>
@@ -193,7 +200,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
             htmlFor="dataset_id"
             className="block text-sm font-medium mb-1"
           >
-            Research output (optional)
+            {say("task.form.output")}
           </label>
           <select
             id="dataset_id"
@@ -201,22 +208,24 @@ export const TaskForm: React.FC<TaskFormProps> = ({
             disabled={task?.status === "done"}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <option value="">General work (not tied to an output)</option>
+            <option value="">{say("task.form.generalWork")}</option>
             {datasets.map((d) => (
               <option key={d.dataset_id} value={d.dataset_id}>
-                {d.title || "Untitled output"}
+                {d.title || say("summary.untitledOutput")}
               </option>
             ))}
           </select>
           <p className="mt-1 text-xs text-muted-foreground">
             {task?.status === "done"
-              ? "Fixed while the task is closed, because it decided which evidence rule applied. Reopen the task to change it."
-              : REQUIREMENT_COPY[
-                  requirementFor({
-                    dataset_id: watchedDataset || undefined,
-                    lifecycle_stage: watchedStage,
-                  })
-                ].hint}
+              ? say("task.form.outputFixed")
+              : say(
+                  requirementMessages[
+                    requirementFor({
+                      dataset_id: watchedDataset || undefined,
+                      lifecycle_stage: watchedStage,
+                    })
+                  ].hint.key,
+                )}
           </p>
         </div>
 
@@ -225,7 +234,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
             htmlFor="start_date"
             className="block text-sm font-medium mb-1"
           >
-            Start Date (Optional)
+            {say("task.form.start")}
           </label>
           <input
             id="start_date"
@@ -237,7 +246,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
 
         <div>
           <label htmlFor="end_date" className="block text-sm font-medium mb-1">
-            Due Date (Optional)
+            {say("task.form.due")}
           </label>
           <input
             id="end_date"
@@ -247,7 +256,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
           />
           {errors.end_date && (
             <p className="text-sm text-destructive mt-1">
-              {errors.end_date.message}
+              {reason(errors.end_date.message)}
             </p>
           )}
         </div>
@@ -256,11 +265,11 @@ export const TaskForm: React.FC<TaskFormProps> = ({
       <div className="flex justify-end space-x-2">
         {onCancel && (
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            {say("dialog.cancel")}
           </Button>
         )}
         <Button type="submit" disabled={isSubmitting}>
-          {task ? "Update Task" : "Create Task"}
+          {task ? say("task.form.submitUpdate") : say("task.form.submitCreate")}
         </Button>
       </div>
     </form>

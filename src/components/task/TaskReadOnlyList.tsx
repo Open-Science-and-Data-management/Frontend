@@ -1,4 +1,5 @@
 import React from "react";
+import { type MessageKey, useT } from "@/i18n";
 import { useDates } from "@/i18n/dates";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -8,12 +9,12 @@ import type { Dataset } from "@/types/dataset";
 
 const STATUS: Record<
   Task["status"],
-  { label: string; badge: "draft" | "pending" | "approved" | "rejected" }
+  { label: MessageKey; badge: "draft" | "pending" | "approved" | "rejected" }
 > = {
-  todo: { label: "To do", badge: "draft" },
-  in_progress: { label: "In progress", badge: "pending" },
-  done: { label: "Done", badge: "approved" },
-  cancelled: { label: "Cancelled", badge: "rejected" },
+  todo: { label: "task.filter.status.todo", badge: "draft" },
+  in_progress: { label: "task.filter.status.in_progress", badge: "pending" },
+  done: { label: "task.filter.status.done", badge: "approved" },
+  cancelled: { label: "task.filter.status.cancelled", badge: "rejected" },
 };
 
 const STAGE_ORDER = LifecycleStage.options;
@@ -27,6 +28,7 @@ export const TaskReadOnlyList: React.FC<{
   tasks: Task[];
   datasets: Dataset[];
 }> = ({ tasks, datasets }) => {
+  const say = useT();
   const dates = useDates();
   const outputTitle = (id?: string) =>
     datasets.find((d) => d.dataset_id === id)?.title;
@@ -43,12 +45,20 @@ export const TaskReadOnlyList: React.FC<{
       <table className="w-full min-w-[640px] text-sm">
         <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
           <tr>
-            <th className="px-3 py-2 font-medium">Task</th>
-            <th className="px-3 py-2 font-medium">Stage</th>
-            <th className="px-3 py-2 font-medium">Status</th>
-            <th className="w-32 px-3 py-2 font-medium">Progress</th>
-            <th className="px-3 py-2 font-medium">Due</th>
-            <th className="px-3 py-2 font-medium">Evidence</th>
+            <th className="px-3 py-2 font-medium">{say("task.column.name")}</th>
+            <th className="px-3 py-2 font-medium">
+              {say("task.column.stage")}
+            </th>
+            <th className="px-3 py-2 font-medium">
+              {say("task.column.state")}
+            </th>
+            <th className="w-32 px-3 py-2 font-medium">
+              {say("task.column.progress")}
+            </th>
+            <th className="px-3 py-2 font-medium">{say("task.due")}</th>
+            <th className="px-3 py-2 font-medium">
+              {say("task.column.evidence")}
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -66,17 +76,19 @@ export const TaskReadOnlyList: React.FC<{
                     <p className="text-xs text-muted-foreground">{output}</p>
                   )}
                 </td>
-                <td className="px-3 py-2 capitalize">{task.lifecycle_stage}</td>
+                <td className="px-3 py-2 capitalize">
+                  {say(`task.stage.${task.lifecycle_stage}`)}
+                </td>
                 <td className="px-3 py-2">
                   <StatusBadge status={STATUS[task.status].badge}>
-                    {STATUS[task.status].label}
+                    {say(STATUS[task.status].label)}
                   </StatusBadge>
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-2">
                     <ProgressBar
                       value={task.progress_percent}
-                      label={`${task.title} progress`}
+                      label={say("task.progressOf", { title: task.title })}
                       className="flex-1"
                     />
                     <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
@@ -87,10 +99,10 @@ export const TaskReadOnlyList: React.FC<{
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
                   {task.end_date
                     ? dates.date(task.end_date, "date")
-                    : "No due date"}
+                    : say("task.noDueDate")}
                 </td>
                 <td className="max-w-[12rem] truncate px-3 py-2 text-xs text-muted-foreground">
-                  {evidence ?? "None yet"}
+                  {evidence ?? say("task.noEvidenceYet")}
                 </td>
               </tr>
             );
