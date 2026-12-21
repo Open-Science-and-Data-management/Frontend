@@ -28,6 +28,36 @@ export const errorMessages = {
     en: "Couldn't reach the AI service. Try again.",
   },
 
+  // A spent AI budget, under the title of what couldn't be done.
+  "error.quotaSpentUntil": {
+    th: "คุณใช้งบ AI หมดแล้ว งบจะรีเซ็ตวันที่ {date} ระหว่างนี้คุณยังแก้ไขเองได้",
+    en: "You've used your AI budget. It resets on {date}. You can keep editing by hand meanwhile.",
+  },
+  "error.quotaSpent": {
+    th: "คุณใช้งบ AI หมดแล้ว คุณยังแก้ไขเองได้",
+    en: "You've used your AI budget. You can keep editing by hand.",
+  },
+
+  // Analyzing a proposal stopped before there was a plan, by its code.
+  "analyze.not_saved": {
+    th: "การแก้ไขของคุณยังไม่ได้บันทึก จึงไม่ได้ร่างแผนใหม่",
+    en: "Your changes weren't saved, so the plan wasn't redrafted.",
+  },
+  "analyze.closed": {
+    th: "แผนถูกปิดไปแล้ว จึงไม่ได้ร่างใหม่",
+    en: "The plan was closed, so it wasn't redrafted.",
+  },
+  "analyze.no_plan": {
+    th: "การวิเคราะห์ไม่ได้สร้างแผนขึ้นมา",
+    en: "The analysis didn't produce a plan.",
+  },
+
+  // A file that couldn't be uploaded (the toast's title).
+  "fileAction.uploadFailed": {
+    th: "อัปโหลดไม่สำเร็จ",
+    en: "Upload failed",
+  },
+
   // A plan action that failed (the toast's title; the reason goes under it).
   "planAction.unarchiveFailed": {
     th: "กู้คืนแผนไม่สำเร็จ",

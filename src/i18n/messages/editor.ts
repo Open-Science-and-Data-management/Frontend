@@ -612,6 +612,8 @@ export const editorMessages = {
   "save.retry": { th: "ลองใหม่", en: "Retry" },
   "save.saved": { th: "บันทึกแล้ว", en: "Saved" },
   "save.savedExcept": { th: "บันทึกแล้ว ยกเว้น {label} ({reason})", en: "Saved, except {label} ({reason})" },
+  "save.addField": { th: "เพิ่ม {field}", en: "add a {field}" },
+  "save.checkField": { th: "ตรวจสอบ {field}", en: "check the {field}" },
   "save.andMore": { th: " และอีก {count} รายการ", en: " and {count} more" },
   "editor.askAi": { th: "ถาม AI", en: "Ask AI" },
   "system.validates": { th: "ไฟล์ส่งออกตรวจกับ", en: "Exports validate against the" },

@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/http";
-import { translate as tr, type MessageKey } from "@/i18n";
+import { getLocale, messages, translate as tr, type MessageKey } from "@/i18n";
 import type { DmpDraft } from "@/types/dmp";
 
 /**
@@ -80,7 +80,34 @@ const ITEM_LABELS: Record<string, MessageKey> = {
   cost: "cost.heading",
 };
 
-const words = (field: string) => field.replace(/_/g, " ");
+/** Fields whose name isn't among the plan's fields, by where it is. */
+const FIELD_LABELS: Record<string, MessageKey> = {
+  repository_url: "outputs.repositoryUrl",
+  software_version: "outputs.softwareVersion",
+};
+
+const has = (key: string): key is MessageKey =>
+  Object.prototype.hasOwnProperty.call(messages, key);
+
+/**
+ * A field's name: in English the server's own, as words; in Thai its name in
+ * the editor (`list` is the list it's in, whose own name for it comes
+ * first), or the server's if the app has none.
+ */
+const words = (field: string, list?: string) => {
+  const plain = field.replace(/_/g, " ");
+  if (getLocale() === "en") return plain;
+  const key = [
+    `changeField.${list}.${field}`,
+    `changeField.${field}`,
+    `field.${field}`,
+    `group.${field}`,
+  ].find(has);
+  if (key) return tr(key);
+  return Object.prototype.hasOwnProperty.call(FIELD_LABELS, field)
+    ? tr(FIELD_LABELS[field])
+    : plain;
+};
 
 export interface HeldItem {
   /** "Contributor 2", or a field's name. */
@@ -104,9 +131,12 @@ export const describeHeld = (
       const label = Array.isArray(value)
         ? `${ITEM_LABELS[key] ? tr(ITEM_LABELS[key]) : words(key)} ${i + 1}`
         : words(key);
-      const reason = /at least 1|required/i.test(hit.message)
-        ? `add a ${words(hit.field)}`
-        : `check the ${words(hit.field)}`;
+      const reason = tr(
+        /at least 1|required/i.test(hit.message)
+          ? "save.addField"
+          : "save.checkField",
+        { field: words(hit.field, key) },
+      );
       held.push({ label, reason });
     });
   }

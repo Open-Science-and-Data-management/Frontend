@@ -3,16 +3,20 @@ import { ApiError } from "@/api/http";
 import { useQuotaStore } from "@/store/quotaStore";
 import { useToastStore } from "@/store/toastStore";
 import { errorText } from "@/api/errorText";
-import type { Message, MessageKey } from "@/i18n";
+import { translate, type Message, type MessageKey } from "@/i18n";
+import { formatDate } from "@/i18n/dates";
 import { AnalyzeProposalError, isRetryUnsafe } from "@/store/aiFailures";
 
-/** What to say when the budget is spent — a reset date only if the server gave one. */
+/**
+ * What to say when the budget is spent — a reset date only if the server gave
+ * one. In English: the chat's words (its panel isn't translated yet).
+ */
 export const quotaSpentMessage = (resetsAt: Date | null) =>
   resetsAt
     ? `You've used your AI budget. It resets on ${resetsAt.toLocaleDateString()}. You can keep editing by hand meanwhile.`
     : "You've used your AI budget. You can keep editing by hand.";
 
-/** The words a person sees for a failed AI call. */
+/** The words the chat shows for a failed AI call. */
 export const describeAiError = (err: AiError) =>
   err.code === "quota_exceeded" ? quotaSpentMessage(err.resets_at) : err.userMessage;
 
@@ -23,13 +27,35 @@ export const describeAiError = (err: AiError) =>
  */
 type FailedAction = { title: MessageKey } | { what: string };
 
+/** The same under a title in the chosen language, when it's shown. */
+const budgetSpent = (resetsAt: Date | null) => {
+  if (!resetsAt) return translate("error.quotaSpent");
+  // A date that can't be read has no Thai form: worded as it was.
+  const date = Number.isNaN(resetsAt.getTime())
+    ? resetsAt.toLocaleDateString()
+    : formatDate(resetsAt, "system");
+  return translate("error.quotaSpentUntil", { date });
+};
+
 /**
  * The reason under the title: the budget message (with its reset date) for
  * a spent budget, else the app's own words where it has them for the code,
- * else the service's.
+ * else the service's. Under a title given in words (English), the budget
+ * message is in English too, so the notice doesn't mix the two.
  */
-const aiReason = (e: AiError): Message =>
-  e.code === "quota_exceeded" ? describeAiError(e) : errorText(e).message;
+const aiReason = (e: AiError, opts: FailedAction): Message => {
+  if (e.code !== "quota_exceeded") return errorText(e).message;
+  return "title" in opts ? budgetSpent(e.resets_at) : describeAiError(e);
+};
+
+/**
+ * The reason for any other failure: an analysis that stopped, by its code
+ * (the error's own words stay as they are), else as `errorText` says.
+ */
+const otherReason = (err: unknown): Message =>
+  err instanceof AnalyzeProposalError
+    ? translate(`analyze.${err.code}`)
+    : errorText(err).message;
 
 /**
  * Whether trying again could help, and is safe: never for a failure marked
@@ -61,12 +87,12 @@ export const reportAiError = (
 ) => {
   const { toast } = useToastStore.getState();
   if (err instanceof AiError && err.code === "aborted") {
-    toast({ title: { key: "aiAction.stopped" }, description: aiReason(err) });
+    toast({ title: { key: "aiAction.stopped" }, description: aiReason(err, opts) });
     return err;
   }
   toast({
     title: "title" in opts ? { key: opts.title } : `Couldn't ${opts.what}`,
-    description: err instanceof AiError ? aiReason(err) : errorText(err).message,
+    description: err instanceof AiError ? aiReason(err, opts) : otherReason(err),
     variant: "destructive",
     action:
       opts.retry && retrySafe(err)

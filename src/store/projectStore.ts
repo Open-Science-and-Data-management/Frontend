@@ -3,6 +3,7 @@ import type { Project, ProjectMember } from "@/types/project";
 import type { FileRecord } from "@/types/file";
 import type { User } from "@/types/user";
 import { fileApi } from "@/api/fileApi";
+import { errorText } from "@/api/errorText";
 import { useToastStore } from "@/store/toastStore";
 import {
   currentSession,
@@ -130,8 +131,8 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       // Stopped on purpose: nothing went wrong.
       if (signal?.aborted) throw err;
       useToastStore.getState().toast({
-        title: "Upload failed",
-        description: err instanceof Error ? err.message : "Please try again.",
+        title: { key: "fileAction.uploadFailed" },
+        description: errorText(err).message,
         variant: "destructive",
       });
       throw err;
