@@ -669,6 +669,66 @@ describe("removing a file", () => {
   }
 });
 
+describe("archiving a file that fails", () => {
+  const archive = async () => {
+    await states["toast, a task's evidence"]();
+    await act(async () => useToastStore.getState().toasts[0].action!.onClick());
+  };
+  const last = () => useToastStore.getState().toasts.at(-1)!;
+
+  for (const [locale, title, offline] of [
+    [
+      "en",
+      "notes.docx wasn't archived",
+      "Couldn't reach the server. Check your connection and try again.",
+    ],
+    [
+      "th",
+      "เก็บถาวร notes.docx ไม่สำเร็จ",
+      "ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    ],
+  ] as const) {
+    it(`${locale}: says so, with the reason, and never that it's archived`, async () => {
+      useLocaleStore.setState({ locale });
+      vi.spyOn(serverSync, "archiveFileOnServer").mockImplementation(
+        fails("network", "The connection dropped."),
+      );
+      await archive();
+      expect(useToastStore.getState().toasts).toHaveLength(2);
+      expect(last()).toMatchObject({
+        title,
+        description: offline,
+        variant: "destructive",
+      });
+      // Still in the list: nothing was archived.
+      expect(host.textContent).toContain("notes.docx");
+    });
+  }
+
+  it("the server's own reason, as it came", async () => {
+    vi.spyOn(serverSync, "archiveFileOnServer").mockImplementation(fails());
+    await archive();
+    expect(last().description).toBe("The disk is full.");
+  });
+
+  it("isn't told to someone who signed in meanwhile", async () => {
+    let fail!: (err: Error) => void;
+    vi.spyOn(serverSync, "archiveFileOnServer").mockReturnValue(
+      new Promise<void>((_, reject) => (fail = reject)),
+    );
+    await archive();
+    const told = useToastStore.getState().toasts.length;
+    await act(async () => useAuthStore.setState({ userId: "u2" } as never));
+    await act(async () => fail(new Error("late")));
+    expect(useToastStore.getState().toasts.length).toBeLessThanOrEqual(told);
+    expect(
+      useToastStore
+        .getState()
+        .toasts.some((t) => String(t.title).includes("archived")),
+    ).toBe(false);
+  });
+});
+
 describe("what's sent is the same in either language", () => {
   for (const locale of ["en", "th"] as const) {
     it(`${locale}: a new project`, async () => {

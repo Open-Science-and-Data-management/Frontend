@@ -14,6 +14,7 @@ import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 import { errorText } from "@/api/errorText";
 import { ApiError } from "@/api/http";
+import { currentSession, isCurrentSession } from "@/config/current-user";
 import { archiveFileOnServer } from "@/store/serverSync";
 import type { FileRecord } from "@/types/file";
 
@@ -114,6 +115,23 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
     link.download = record.filename;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const archive = async (record: FileRecord) => {
+    const session = currentSession();
+    const vars = { name: record.filename };
+    try {
+      await archiveFileOnServer(record.file_id as string);
+      toast({ title: { key: "file.archived", vars } });
+    } catch (err) {
+      // Asked for by someone who has signed out since: not theirs to see.
+      if (!isCurrentSession(session)) return;
+      toast({
+        title: { key: "file.archiveFailed", vars },
+        description: errorText(err).message,
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -259,17 +277,7 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
                             ? {
                                 action: {
                                   label: { key: "file.archive" },
-                                  onClick: () =>
-                                    void archiveFileOnServer(
-                                      record.file_id as string,
-                                    ).then(() =>
-                                      toast({
-                                        title: {
-                                          key: "file.archived",
-                                          vars: { name: record.filename },
-                                        },
-                                      }),
-                                    ),
+                                  onClick: () => void archive(record),
                                 },
                               }
                             : {}),

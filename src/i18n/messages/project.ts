@@ -231,4 +231,8 @@ export const projectMessages = {
   },
   "file.archive": { th: "เก็บถาวร", en: "Archive" },
   "file.archived": { th: "เก็บถาวร {name} แล้ว", en: "{name} archived" },
+  "file.archiveFailed": {
+    th: "เก็บถาวร {name} ไม่สำเร็จ",
+    en: "{name} wasn't archived",
+  },
 } satisfies Record<string, Text>;
