@@ -147,7 +147,7 @@ export const taskMessages = {
   "task.noPlan": { th: "ไม่มีแผน", en: "No plan" },
   "task.orphan": { th: "ไร้ต้นทาง", en: "orphan" },
   "task.orphanHint": {
-    th: "ผลลัพธ์การวิจัยที่งานนี้สังกัดถูกลบไปแล้ว",
+    th: "ผลผลิตงานวิจัยที่งานนี้สังกัดถูกลบไปแล้ว",
     en: "The research output this task belonged to was removed",
   },
   "task.actionsFor": {

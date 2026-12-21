@@ -258,7 +258,7 @@ export const editorMessages = {
   "outputs.domain": { th: "สาขาการวิจัย", en: "Research domain" },
   "outputs.remove.title": { th: "ลบผลผลิตนี้?", en: "Remove this research output?" },
   "outputs.remove.major": {
-    th: "การลบผลผลิตเป็นการเปลี่ยนแปลงแบบ major จึงต้องขออนุมัติ งานของผลผลิตนี้ยังทำต่อได้จนกว่าจะอนุมัติ เมื่อการเปลี่ยนแปลงมีผลแล้วงานจะถูกยกเลิก ไม่ได้ถูกลบ",
+    th: "การลบผลผลิตเป็นการเปลี่ยนแปลงสำคัญ จึงต้องขออนุมัติ งานของผลผลิตนี้ยังทำต่อได้จนกว่าจะอนุมัติ เมื่อการเปลี่ยนแปลงมีผลแล้วงานจะถูกยกเลิก ไม่ได้ถูกลบ",
     en: "Removing an output is a major change, so it goes for sign-off. Its tasks keep running until then. Once the change is in force they're cancelled, not deleted.",
   },
   "outputs.remove.body": {
@@ -567,7 +567,7 @@ export const editorMessages = {
     en: "Your committee sent it back, and the server doesn't accept a second submission of a plan that was never approved. You can keep editing the draft; ask your administrator to reopen the plan.",
   },
   "review.submittedBody": {
-    th: "การเปลี่ยนแปลงจะบันทึกเป็นการแก้ไขแบบ minor หรือส่งให้กรรมการเป็นฉบับใหม่จากหน้าแก้ไข",
+    th: "การเปลี่ยนแปลงจะบันทึกเป็นการแก้ไขเล็กน้อย หรือส่งให้กรรมการเป็นฉบับใหม่จากหน้าแก้ไข",
     en: "Changes to it are saved as minor edits or sent to your committee as a new version from the editor.",
   },
   "review.backToEditor": { th: "กลับไปหน้าแก้ไข", en: "Back to the editor" },

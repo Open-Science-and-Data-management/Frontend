@@ -105,7 +105,7 @@ export const dccMessages = {
   },
   "dcc.confirm.title": { th: "เปลี่ยนค่าในแผนร่าง?", en: "Change the draft?" },
   "dcc.confirm.major": {
-    th: "การเปลี่ยนช่องนี้ต้องส่งแก้ไขแบบ major",
+    th: "การเปลี่ยนช่องนี้ต้องส่งเป็นการแก้ไขสำคัญ",
     en: "Changing this field needs a major revision.",
   },
   "dcc.confirm.change": { th: "เปลี่ยน", en: "Change" },

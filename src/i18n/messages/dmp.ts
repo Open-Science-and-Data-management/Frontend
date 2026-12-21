@@ -217,11 +217,11 @@ export const dmpMessages = {
     en: "Break this plan into tasks",
   },
   "statusPage.breakIntoTasksHint.one": {
-    th: "AI จะร่างงานหนึ่งงานต่อหนึ่งขั้นของวงจรชีวิตข้อมูล สำหรับผลลัพธ์การวิจัยแต่ละรายการของคุณ {count} รายการ คุณแก้ไขได้ภายหลัง",
+    th: "AI จะร่างงานหนึ่งงานต่อหนึ่งขั้นของวงจรชีวิตข้อมูล สำหรับผลผลิตงานวิจัยแต่ละรายการของคุณ {count} รายการ คุณแก้ไขได้ภายหลัง",
     en: "AI drafts one task per lifecycle stage for each of your {count} research output. You can edit them after.",
   },
   "statusPage.breakIntoTasksHint.other": {
-    th: "AI จะร่างงานหนึ่งงานต่อหนึ่งขั้นของวงจรชีวิตข้อมูล สำหรับผลลัพธ์การวิจัยแต่ละรายการของคุณ {count} รายการ คุณแก้ไขได้ภายหลัง",
+    th: "AI จะร่างงานหนึ่งงานต่อหนึ่งขั้นของวงจรชีวิตข้อมูล สำหรับผลผลิตงานวิจัยแต่ละรายการของคุณ {count} รายการ คุณแก้ไขได้ภายหลัง",
     en: "AI drafts one task per lifecycle stage for each of your {count} research outputs. You can edit them after.",
   },
   "statusPage.generateTasks": { th: "สร้างงาน", en: "Generate tasks" },
@@ -243,11 +243,11 @@ export const dmpMessages = {
     en: "Generate tasks from this plan?",
   },
   "statusPage.confirmBody.one": {
-    th: "จะใช้ประมาณ {cost} จากโทเคนที่เหลือ {left} และเพิ่มงานสำหรับผลลัพธ์การวิจัย {count} รายการ คุณแก้ไขหรือลบงานได้ภายหลัง",
+    th: "จะใช้ประมาณ {cost} จากโทเคนที่เหลือ {left} และเพิ่มงานสำหรับผลผลิตงานวิจัย {count} รายการ คุณแก้ไขหรือลบงานได้ภายหลัง",
     en: "This will use about {cost} of your {left} remaining tokens and add tasks for {count} research output. You can edit or delete them afterwards.",
   },
   "statusPage.confirmBody.other": {
-    th: "จะใช้ประมาณ {cost} จากโทเคนที่เหลือ {left} และเพิ่มงานสำหรับผลลัพธ์การวิจัย {count} รายการ คุณแก้ไขหรือลบงานได้ภายหลัง",
+    th: "จะใช้ประมาณ {cost} จากโทเคนที่เหลือ {left} และเพิ่มงานสำหรับผลผลิตงานวิจัย {count} รายการ คุณแก้ไขหรือลบงานได้ภายหลัง",
     en: "This will use about {cost} of your {left} remaining tokens and add tasks for {count} research outputs. You can edit or delete them afterwards.",
   },
 
