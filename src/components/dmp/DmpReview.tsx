@@ -143,15 +143,17 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                 <span className="font-medium">
                   {d.title || tr("summary.untitledOutput")}
                 </span>
-                <StatusBadge status="draft">{d.type}</StatusBadge>
+                <StatusBadge status="draft">
+                  {tr(`enum.datasetType.${d.type}`)}
+                </StatusBadge>
                 <span className="text-xs text-muted-foreground capitalize">
-                  {d.status}
+                  {tr(`enum.datasetStatus.${d.status}`)}
                 </span>
               </div>
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Field label={tr("field.access")}>{d.access}</Field>
-                <Field label={tr("field.personal_data")}>{d.personal_data}</Field>
-                <Field label={tr("field.sensitive_data")}>{d.sensitive_data}</Field>
+                <Field label={tr("field.access")}>{tr(`enum.access.${d.access}`)}</Field>
+                <Field label={tr("field.personal_data")}>{tr(`enum.yesNoUnknown.${d.personal_data}`)}</Field>
+                <Field label={tr("field.sensitive_data")}>{tr(`enum.yesNoUnknown.${d.sensitive_data}`)}</Field>
                 <Field label={tr("summary.protection")}>
                   {d.protection_level === "Other"
                     ? d.protection_level_other
@@ -181,7 +183,7 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
               )}
               {d.preservation?.statement && (
                 <p className="mt-3 text-xs text-muted-foreground">
-                  <span className="font-medium">Preservation:</span>{" "}
+                  <span className="font-medium">{tr("summary.preservation")}</span>{" "}
                   {d.preservation.statement}
                 </p>
               )}

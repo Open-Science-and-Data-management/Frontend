@@ -4,6 +4,14 @@ import type { Text } from "./text";
 export const shellMessages = {
   // Dialogs: the close button (×) of the confirm dialog
   "dialog.close": { th: "ปิด", en: "Close" },
+  // ...and its buttons, when the caller doesn't name them
+  "dialog.confirm": { th: "ยืนยัน", en: "Confirm" },
+  "dialog.cancel": { th: "ยกเลิก", en: "Cancel" },
+  "dialog.discard": { th: "ทิ้ง", en: "Discard" },
+  "dialog.keep": { th: "เก็บไว้", en: "Keep" },
+  "toast.dismiss": { th: "ปิดการแจ้งเตือน", en: "Dismiss notification" },
+  "stepper.step": { th: "ขั้นตอนที่ {current} จาก {total}", en: "Step {current} of {total}" },
+  "stepper.done": { th: "ครบทั้ง {total} ขั้นตอนแล้ว", en: "All {total} steps done" },
 
   // Shell: navbar, sidebar, account menu
   "meta.description": {

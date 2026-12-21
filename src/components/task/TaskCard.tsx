@@ -201,6 +201,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                       description:
                         "Work is recorded on it, so it's kept on the board, marked cancelled, with its evidence.",
                       confirmLabel: "Cancel task",
+                      cancelLabel: "Keep",
                     })
                   )
                     cancelTask(task.task_id as string);
@@ -222,6 +223,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                     title: "Delete this task?",
                     description: "No work is recorded on it yet.",
                     confirmLabel: "Delete task",
+                    cancelLabel: "Keep",
                   })
                 )
                   deleteTask(task.task_id as string);

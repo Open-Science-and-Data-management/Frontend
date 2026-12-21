@@ -49,7 +49,7 @@ export const ReviewSubmit: React.FC = () => {
   if (!draft.title && !draft.description) {
     return (
       <div className="flex h-[60vh] flex-col items-center justify-center gap-3 text-center">
-        <p className="text-lg font-medium">Nothing to review yet</p>
+        <p className="text-lg font-medium">{tr("review.nothing")}</p>
         <p className="text-sm text-muted-foreground">
           {tr("review.startFirst")}
         </p>

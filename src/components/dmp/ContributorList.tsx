@@ -284,7 +284,9 @@ export const ContributorList: React.FC = () => {
                   )
                     removeContributor(dmpId, contributor.contributor_id as string);
                 }}
-                aria-label={`Remove ${contributorFullName(contributor) || "contributor"}`}
+                aria-label={tr("common.removeNamed", {
+                  name: contributorFullName(contributor) || tr("people.unnamed"),
+                })}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

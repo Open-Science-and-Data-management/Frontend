@@ -79,8 +79,7 @@ export const DomainFields: React.FC<DomainFieldsProps> = ({
   if (profile.fields.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        {profile.description} Pick a research domain above to record the details
-        that field expects.
+        {profile.description} {tr("domain.pickAbove")}
       </p>
     );
   }

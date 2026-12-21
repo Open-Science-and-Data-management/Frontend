@@ -134,7 +134,9 @@ export const CostList: React.FC = () => {
                 )
                   removeCost(dmpId, cost.cost_id as string);
               }}
-              aria-label={`Remove ${cost.title || "cost item"}`}
+              aria-label={tr("common.removeNamed", {
+                name: cost.title || tr("cost.unnamed"),
+              })}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -144,7 +146,9 @@ export const CostList: React.FC = () => {
 
       {costs.length > 0 && (
         <p className="text-right text-sm font-medium">
-          Total: {total.toLocaleString()} {currency}
+          {tr("summary.total", {
+            amount: `${total.toLocaleString()} ${currency}`,
+          })}
         </p>
       )}
     </div>

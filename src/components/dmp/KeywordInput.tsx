@@ -35,7 +35,7 @@ export const KeywordInput: React.FC<KeywordInputProps> = ({
               <button
                 type="button"
                 onClick={() => onChange(keywords.filter((k) => k !== keyword))}
-                aria-label={`Remove keyword ${keyword}`}
+                aria-label={tr("keyword.remove", { keyword })}
                 className="ml-0.5 rounded-full hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <X className="h-3 w-3" />

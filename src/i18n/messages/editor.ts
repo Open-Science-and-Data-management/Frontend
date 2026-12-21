@@ -189,6 +189,8 @@ export const editorMessages = {
   "cost.none": { th: "ยังไม่มีรายการค่าใช้จ่าย", en: "No cost items yet." },
   "cost.remove.title": { th: "ลบรายการค่าใช้จ่ายนี้?", en: "Remove this cost item?" },
   "common.remove": { th: "ลบ", en: "Remove" },
+  "common.removeNamed": { th: "ลบ {name}", en: "Remove {name}" },
+  "cost.unnamed": { th: "รายการค่าใช้จ่าย", en: "cost item" },
 
   // Contributors
   "people.heading": { th: "ผู้ร่วมโครงการ", en: "Contributors" },
@@ -199,6 +201,7 @@ export const editorMessages = {
   "people.fromProfile": { th: "ใช้ข้อมูลจากโปรไฟล์ของฉัน", en: "Use my profile" },
   "people.alreadyListed": { th: "คุณอยู่ในรายชื่อแล้ว", en: "You're already listed" },
   "people.add": { th: "เพิ่มผู้ร่วมโครงการ", en: "Add contributor" },
+  "people.unnamed": { th: "ผู้ร่วมโครงการ", en: "contributor" },
   "people.none": { th: "ยังไม่มีผู้ร่วมโครงการ", en: "No contributors yet." },
   "people.titleLabel": { th: "คำนำหน้า", en: "Title" },
   "people.titlePlaceholder": { th: "ดร.", en: "Dr." },
@@ -266,6 +269,7 @@ export const editorMessages = {
   "outputs.outputTitle": { th: "ชื่อผลผลิต", en: "Output title" },
   "outputs.outputDescription": { th: "คำอธิบายผลผลิต", en: "Output description" },
   "outputs.domainDetails": { th: "รายละเอียดตามสาขา", en: "Domain details" },
+  "outputs.detailsOf": { th: "รายละเอียดของ {domain}", en: "{domain} details" },
   "outputs.coreFields": {
     th: "ช่องหลักครอบคลุมทุกสาขาแล้ว",
     en: "Core fields cover every domain.",
@@ -279,6 +283,7 @@ export const editorMessages = {
     en: "Personal data handling plan",
   },
   "outputs.security": { th: "ระดับชั้นความลับ", en: "Security classification" },
+  "outputs.earlierScale": { th: "{value} (ระดับแบบเดิม)", en: "{value} (earlier scale)" },
   "outputs.schemeName": {
     th: "ชื่อระบบการจัดชั้นของคุณ",
     en: "Name of your classification scheme",
@@ -290,6 +295,7 @@ export const editorMessages = {
   "outputs.schemeLevel": { th: "ระดับในระบบนั้น", en: "Level within that scheme" },
   "outputs.schemeLevelPlaceholder": { th: "ระดับในระบบนั้น", en: "Level within it" },
   "outputs.qa": { th: "การประกันคุณภาพข้อมูล", en: "Data quality assurance" },
+  "outputs.repositoryUrl": { th: "URL ของคลังโค้ด", en: "Repository URL" },
   "outputs.softwareVersion": { th: "เวอร์ชันซอฟต์แวร์", en: "Software version" },
   "outputs.repository": { th: "คลังข้อมูล", en: "Repository" },
   "outputs.duration": { th: "ระยะเวลา", en: "Duration" },
@@ -329,8 +335,16 @@ export const editorMessages = {
   "dist.openNeedsLicence": { th: "ข้อมูลแบบเปิดต้องมีสัญญาอนุญาต", en: "Open data needs a licence." },
   "dist.remove": { th: "ลบการเผยแพร่", en: "Remove distribution" },
   "dist.add": { th: "เพิ่มการเผยแพร่", en: "Add distribution" },
+  "domain.pickAbove": {
+    th: "เลือกสาขาการวิจัยด้านบนเพื่อบันทึกรายละเอียดที่สาขานั้นต้องใช้",
+    en: "Pick a research domain above to record the details that field expects.",
+  },
   "domain.notSpecified": { th: "ไม่ระบุ", en: "Not specified" },
+  "keyword.remove": { th: "ลบคำสำคัญ {keyword}", en: "Remove keyword {keyword}" },
   "keyword.placeholder": { th: "พิมพ์คำสำคัญแล้วกด Enter", en: "Type a keyword and press Enter" },
+  "schema.name": { th: "ชื่อ", en: "Name" },
+  "schema.type": { th: "ชนิด", en: "Type" },
+  "schema.description": { th: "คำอธิบาย", en: "Description" },
   "schema.fieldName": { th: "ชื่อฟิลด์", en: "Field name" },
   "schema.fieldType": { th: "ชนิดฟิลด์", en: "Field type" },
   "schema.typePlaceholder": { th: "เช่น string", en: "e.g. string" },
@@ -517,6 +531,7 @@ export const editorMessages = {
 
   // Review & submit
   "review.pageTitle": { th: "ตรวจและส่ง | DMP-Researcher", en: "Review & submit | DMP-Researcher" },
+  "review.nothing": { th: "ยังไม่มีอะไรให้ตรวจ", en: "Nothing to review yet" },
   "review.startFirst": {
     th: "เริ่มสร้างแผนก่อนแล้วค่อยส่งให้อนุมัติ",
     en: "Start a plan before submitting it for approval.",
@@ -623,6 +638,7 @@ export const editorMessages = {
   "summary.security": { th: "ชั้นความลับ", en: "Security" },
   "summary.distributions": { th: "การเผยแพร่", en: "Distributions" },
   "summary.schemaFields": { th: "ฟิลด์ใน schema", en: "Schema fields" },
+  "summary.preservation": { th: "การเก็บรักษา:", en: "Preservation:" },
   "summary.contributors": { th: "ผู้ร่วมโครงการ ({count})", en: "Contributors ({count})" },
   "summary.unnamed": { th: "ผู้ร่วมโครงการที่ยังไม่มีชื่อ", en: "Unnamed contributor" },
   "summary.cost": { th: "ค่าใช้จ่าย ({count})", en: "Cost ({count})" },

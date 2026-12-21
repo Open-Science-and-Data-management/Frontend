@@ -23,8 +23,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   onConfirm,
   confirmVariant = "default",
   isConfirming,
@@ -63,14 +63,16 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
           <div className="mt-6 flex justify-end gap-2">
             <DialogPrimitive.Close asChild>
-              <Button variant="ghost">{cancelLabel}</Button>
+              <Button variant="ghost">
+                {cancelLabel ?? say("dialog.cancel")}
+              </Button>
             </DialogPrimitive.Close>
             <Button
               variant={confirmVariant}
               onClick={onConfirm}
               isLoading={isConfirming}
             >
-              {confirmLabel}
+              {confirmLabel ?? say("dialog.confirm")}
             </Button>
           </div>
         </DialogPrimitive.Content>

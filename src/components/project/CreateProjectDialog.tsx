@@ -40,6 +40,7 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
       title="New project"
       description="A project holds your proposal, its DMP, files, and team."
       confirmLabel="Create project"
+      cancelLabel="Cancel"
       onConfirm={async () => {
         if (!name.trim()) return;
         const input = {

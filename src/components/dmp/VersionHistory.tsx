@@ -68,6 +68,7 @@ export const VersionHistory: React.FC = () => {
         ? `Its changes come back into the editor so you can fix them and submit again. Version ${active} stays in force meanwhile. Unsubmitted edits are replaced.`
         : `Its content replaces your working draft. If that differs from version ${active} in a way that needs sign-off, it goes back for approval like any other change. Unsubmitted edits are replaced.`,
       confirmLabel: `Restore version ${v.number}`,
+      cancelLabel: "Keep",
     });
     if (!ok || !(await restoreVersion(dmpId, v.number))) return;
     toast({

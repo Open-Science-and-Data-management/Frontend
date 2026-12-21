@@ -1,4 +1,5 @@
 import React from "react";
+import { useT } from "@/i18n";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface ConfirmOptions {
@@ -26,6 +27,7 @@ const ConfirmContext = React.createContext<
 export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const say = useT();
   const [options, setOptions] = React.useState<ConfirmOptions | null>(null);
   const resolverRef = React.useRef<Resolver | null>(null);
 
@@ -54,8 +56,8 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
           onOpenChange={(open) => !open && settle(false)}
           title={options.title}
           description={options.description}
-          confirmLabel={options.confirmLabel ?? "Discard"}
-          cancelLabel={options.cancelLabel ?? "Keep"}
+          confirmLabel={options.confirmLabel ?? say("dialog.discard")}
+          cancelLabel={options.cancelLabel ?? say("dialog.keep")}
           confirmVariant={options.variant ?? "destructive"}
           onConfirm={() => settle(true)}
         />

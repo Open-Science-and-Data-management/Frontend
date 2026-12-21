@@ -32,9 +32,9 @@ export const SchemaFieldTable: React.FC<SchemaFieldTableProps> = ({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
-                <th className="p-2 font-medium">Name</th>
-                <th className="p-2 font-medium">Type</th>
-                <th className="p-2 font-medium">Description</th>
+                <th className="p-2 font-medium">{tr("schema.name")}</th>
+                <th className="p-2 font-medium">{tr("schema.type")}</th>
+                <th className="p-2 font-medium">{tr("schema.description")}</th>
                 <th className="w-8 p-2" />
               </tr>
             </thead>

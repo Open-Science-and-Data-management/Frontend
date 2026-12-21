@@ -180,9 +180,11 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
           <span className="font-medium">
             {dataset.title || tr("outputs.untitled")}
           </span>
-          <StatusBadge status="draft">{dataset.type}</StatusBadge>
+          <StatusBadge status="draft">
+            {tr(`enum.datasetType.${dataset.type}`)}
+          </StatusBadge>
           <span className="text-xs text-muted-foreground capitalize">
-            {dataset.status}
+            {tr(`enum.datasetStatus.${dataset.status}`)}
           </span>
         </div>
         <ChevronDown
@@ -332,7 +334,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
             className="space-y-3 rounded-lg border border-dashed p-3"
           >
             <div>
-              <h4 className="text-sm font-medium">{profile.label} details</h4>
+              <h4 className="text-sm font-medium">{tr("outputs.detailsOf", { domain: profile.label })}</h4>
               <p className="text-xs text-muted-foreground">
                 {profile.key === "generic"
                   ? tr("outputs.coreFields")
@@ -475,7 +477,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                   {/* A value from before maDMP v3.0 stays visible until changed. */}
                   {legacy(dataset.protection_level, PROTECTION_LEVELS) && (
                     <option value={dataset.protection_level}>
-                      {dataset.protection_level} (earlier scale)
+                      {tr("outputs.earlierScale", { value: dataset.protection_level })}
                     </option>
                   )}
                 </Select>
@@ -522,7 +524,9 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                     SECURITY_CLASSIFICATION_LEVELS,
                   ) && (
                     <option value={dataset.security_classification_level}>
-                      {dataset.security_classification_level} (earlier scale)
+                      {tr("outputs.earlierScale", {
+                        value: dataset.security_classification_level,
+                      })}
                     </option>
                   )}
                 </Select>
@@ -566,7 +570,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
 
           {dataset.type === "raw" && (
             <div>
-              <h3 className="mb-2 text-sm font-medium">Schema fields</h3>
+              <h3 className="mb-2 text-sm font-medium">{tr("summary.schemaFields")}</h3>
               <SchemaFieldTable
                 fields={dataset.schema_fields}
                 onChange={(schema_fields) => patch({ schema_fields })}
@@ -581,7 +585,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
                   htmlFor={`repo-url-${id}`}
                   className="mb-1 block text-sm font-medium"
                 >
-                  Repository URL
+                  {tr("outputs.repositoryUrl")}
                 </label>
                 <Input
                   id={`repo-url-${id}`}
@@ -607,7 +611,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
           )}
 
           <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
-            <h3 className="text-sm font-medium">Preservation</h3>
+            <h3 className="text-sm font-medium">{tr("field.preservation")}</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Input
                 aria-label={tr("outputs.repository")}
@@ -697,7 +701,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
           </div>
 
           <div>
-            <h3 className="mb-2 text-sm font-medium">Distribution</h3>
+            <h3 className="mb-2 text-sm font-medium">{tr("field.distribution")}</h3>
             <DistributionList
               datasetId={id}
               distributions={dataset.distribution}

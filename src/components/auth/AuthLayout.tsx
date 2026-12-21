@@ -13,29 +13,32 @@ export const AuthLayout: React.FC<{
   /** Card width; sign-up needs more room than sign-in. */
   width?: "sm" | "lg";
   children: React.ReactNode;
-}> = ({ width = "sm", children }) => (
-  <div className="flex min-h-dvh flex-col bg-background">
-    <header className="flex h-16 items-center justify-between border-b px-6">
-      <Link to="/" aria-label="Home">
-        <Logo />
-      </Link>
-      <div className="flex items-center gap-1">
-        <LanguageToggle />
-        <ThemeToggle />
-      </div>
-    </header>
-    <main className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center">
-      <div
-        className={cn(
-          "w-full space-y-6",
-          width === "lg" ? "max-w-2xl" : "max-w-md",
-        )}
-      >
-        {children}
-      </div>
-    </main>
-  </div>
-);
+}> = ({ width = "sm", children }) => {
+  const say = useT();
+  return (
+    <div className="flex min-h-dvh flex-col bg-background">
+      <header className="flex h-16 items-center justify-between border-b px-6">
+        <Link to="/" aria-label={say("nav.home")}>
+          <Logo />
+        </Link>
+        <div className="flex items-center gap-1">
+          <LanguageToggle />
+          <ThemeToggle />
+        </div>
+      </header>
+      <main className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center">
+        <div
+          className={cn(
+            "w-full space-y-6",
+            width === "lg" ? "max-w-2xl" : "max-w-md",
+          )}
+        >
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+};
 
 /** A labelled input with its hint or error underneath, wired for screen readers. */
 export const AuthField: React.FC<{

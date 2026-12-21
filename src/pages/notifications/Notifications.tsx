@@ -80,6 +80,7 @@ export const Notifications: React.FC = () => {
       title: "Clear all notifications?",
       description: "They're deleted and can't be restored.",
       confirmLabel: "Clear all",
+      cancelLabel: "Keep",
     });
     if (ok) void clearAll().catch(failed("Couldn't clear them"));
   };

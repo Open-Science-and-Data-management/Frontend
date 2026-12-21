@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Check } from "lucide-react";
+import { useT } from "@/i18n";
 import { cn } from "@/utils/cn";
 
 export interface StepperStep {
@@ -17,13 +18,17 @@ export const Stepper: React.FC<StepperProps> = ({
   activeIndex,
   className,
 }) => {
+  const say = useT();
   return (
     <ol
       className={cn("flex flex-wrap items-center gap-y-2", className)}
       aria-label={
         activeIndex >= steps.length
-          ? `All ${steps.length} steps done`
-          : `Step ${activeIndex + 1} of ${steps.length}`
+          ? say("stepper.done", { total: steps.length })
+          : say("stepper.step", {
+              current: activeIndex + 1,
+              total: steps.length,
+            })
       }
     >
       {steps.map((step, i) => {

@@ -229,6 +229,7 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
                           description:
                             "The file and anything referencing it lose this attachment.",
                           confirmLabel: "Remove file",
+                          cancelLabel: "Keep",
                         }))
                       )
                         return;
