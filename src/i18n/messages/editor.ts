@@ -385,7 +385,7 @@ export const editorMessages = {
     en: "Your edits match it. Nothing outstanding.",
   },
   "changes.counts": {
-    th: "minor {minor} · ต้องตัดสิน {major}",
+    th: "เล็กน้อย {minor} · ต้องตัดสิน {major}",
     en: "{minor} minor · {major} needing a decision",
   },
   "changes.whatNeedsSignOff": { th: "อะไรบ้างที่ต้องขออนุมัติใหม่", en: "What needs sign-off again" },
@@ -425,13 +425,35 @@ export const editorMessages = {
     th: "ร่างจะกลับไปเป็นฉบับที่ {number} ซึ่งเป็นฉบับที่มีผลอยู่ สิ่งที่ส่งหรือตัดสินไปแล้วไม่ได้รับผลกระทบ",
     en: "Your draft goes back to version {number}, the version in force. Nothing that's been submitted or decided is affected.",
   },
+  "changes.discardBack": {
+    th: "ทิ้งการเปลี่ยนแปลงแล้วกลับไปฉบับที่ {number}",
+    en: "Discard changes and go back to version {number}",
+  },
+  "changes.sentBack": { th: "ฉบับที่ {number} ถูกส่งกลับมาให้แก้ไข", en: "Version {number} was sent back" },
+  "changes.reviseAgain": {
+    th: "แก้ไขแผน แล้วตรวจและส่งอีกครั้ง",
+    en: "Revise the plan, then review & submit it again.",
+  },
+  "changes.waiting": {
+    th: "ฉบับที่ {pending} รอผลการพิจารณา ระหว่างนี้ฉบับที่ {active} ยังมีผลอยู่",
+    en: "Version {pending} is waiting on a decision. Version {active} keeps running until then.",
+  },
+  "changes.cameBack": { th: "ฉบับที่ {number} ถูกส่งกลับ: {note}", en: "Version {number} came back: {note}" },
+  "changes.restoring": {
+    th: "การเปลี่ยนแปลงเหล่านี้กู้คืนฉบับที่ {number}",
+    en: "These changes restore version {number}.",
+  },
+  "changes.oneAtATime": {
+    th: "ฉบับที่ {number} ยังรอผลการพิจารณา การเปลี่ยนแปลงที่ต้องขออนุมัติจะส่งได้เมื่อทราบผลแล้ว ส่วนการแก้ไขเล็กน้อยบันทึกได้เลย",
+    en: "Version {number} is still waiting on a decision. Changes that need sign-off can be submitted once it's decided. Minor fixes can be saved now.",
+  },
   "changes.backTo": { th: "กลับไปที่ฉบับที่ {number}", en: "Back to version {number}" },
 
   // Editing a plan in force
   "approved.editThis": { th: "แก้ไขแผนนี้", en: "Edit this plan" },
   "approved.keepUpToDate": { th: "ปรับแผนให้เป็นปัจจุบัน", en: "Keep the plan up to date" },
   "approved.minorApply": {
-    th: "การแก้ไขแบบ minor มีผลทันทีและบันทึกไว้กับฉบับที่ {number}",
+    th: "การแก้ไขเล็กน้อยมีผลทันทีและบันทึกไว้กับฉบับที่ {number}",
     en: "Minor edits apply straight away and are recorded against version {number}.",
   },
   "approved.raiseSelf": {

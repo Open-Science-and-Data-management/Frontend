@@ -15,9 +15,11 @@ import {
   type ExportFormat,
 } from "@/api/exportDmp";
 import { useRoutePlanId } from "@/routes/planRoutes";
+import { useT } from "@/i18n";
 
 /** Download the plan as a standards document, in either format. */
 export const ExportPanel: React.FC = () => {
+  const say = useT();
   const draft = useDmpStore((s) => s.draft);
   const status = useDmpStore((s) => s.status);
   const dmps = useDmpStore((s) => s.dmps);
@@ -50,36 +52,34 @@ export const ExportPanel: React.FC = () => {
     });
     if (!result.ok) {
       toast({
-        title: "Can't export yet",
-        description: result.reason,
+        title: { key: "export.notYet" },
+        description: { key: result.reason },
         variant: "destructive",
       });
       return;
     }
     downloadJson(result.json, result.filename);
-    toast({ title: "Exported", description: result.filename });
+    toast({ title: { key: "export.done" }, description: result.filename });
   };
 
   return (
     <section
-      aria-label="Export"
+      aria-label={say("export.label")}
       className="rounded-lg border bg-card p-5 text-left"
     >
-      <h2 className="text-sm font-semibold">
-        Export as machine-actionable DMP
-      </h2>
+      <h2 className="text-sm font-semibold">{say("export.heading")}</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {!canExport
-          ? "Finish the readiness list first. Both standards require those fields."
+          ? say("export.finishFirst")
           : version !== undefined
-            ? `Exports version ${version}, the version in force, as JSON that validates against each standard's published schema.`
-            : "JSON files that validate against each standard's published schema."}
+            ? say("export.versionInForce", { number: version })
+            : say("export.files")}
       </p>
       {unexported && (
         <p className="mt-2 rounded-md bg-muted/60 p-2 text-xs text-muted-foreground">
           {waiting
-            ? `Version ${waiting.number}, still waiting on a decision, isn't included until it's in force.`
-            : "Edits you haven't saved or submitted yet aren't included."}
+            ? say("export.withoutWaiting", { number: waiting.number })
+            : say("export.withoutEdits")}
         </p>
       )}
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -95,7 +95,7 @@ export const ExportPanel: React.FC = () => {
             <span className="grid">
               <span>{EXPORT_FORMATS[format].label}</span>
               <span className="text-xs font-normal text-muted-foreground">
-                {EXPORT_FORMATS[format].detail}
+                {say(EXPORT_FORMATS[format].detail)}
               </span>
             </span>
           </Button>

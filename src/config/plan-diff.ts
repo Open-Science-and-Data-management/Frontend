@@ -407,24 +407,25 @@ export const countBy = (changes: FieldChange[]) => ({
 
 /**
  * What a person should know before editing an approved plan: the edits that
- * send it back for sign-off. Read from the same policy the diff uses.
+ * send it back for sign-off. Read from the same policy the diff uses, and
+ * named in the chosen language.
  */
 export const majorTriggers = (): string[] => [
   ...DMP_KEYS.filter((key) => editTypeFor(key, dmpFieldPolicy) === "major").map(
-    humanise,
+    fieldLabel,
   ),
   // Named one by one, nested parts included ("Repository of a research
   // output"), so the list says exactly which edits need sign-off.
   ...Object.entries(datasetFieldPolicy)
     .filter(([, policy]) => policy.isMajorTrigger)
-    .map(([key]) => `${humanise(key)} of a research output`),
+    .map(([key]) => translate("signOff.ofOutput", { field: fieldLabel(key) })),
   ...(planListPolicy.dataset.isMajorTrigger
-    ? ["Adding or removing a research output"]
+    ? [translate("signOff.outputs")]
     : []),
   ...(planListPolicy.contributor.isMajorTrigger
-    ? ["Any change to contributors"]
+    ? [translate("signOff.contributors")]
     : []),
-  ...(planListPolicy.cost.isMajorTrigger ? ["Any change to costs"] : []),
+  ...(planListPolicy.cost.isMajorTrigger ? [translate("signOff.costs")] : []),
 ];
 
 type Entity = Record<string, unknown>;

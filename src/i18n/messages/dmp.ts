@@ -251,6 +251,140 @@ export const dmpMessages = {
     en: "This will use about {cost} of your {left} remaining tokens and add tasks for {count} research outputs. You can edit or delete them afterwards.",
   },
 
+  // Exporting the plan
+  "export.label": { th: "ส่งออก", en: "Export" },
+  "export.heading": {
+    th: "ส่งออกเป็น DMP ที่เครื่องอ่านได้",
+    en: "Export as machine-actionable DMP",
+  },
+  "export.finishFirst": {
+    th: "ทำรายการความพร้อมให้ครบก่อน ทั้งสองมาตรฐานต้องใช้ข้อมูลเหล่านั้น",
+    en: "Finish the readiness list first. Both standards require those fields.",
+  },
+  "export.versionInForce": {
+    th: "ส่งออกฉบับที่ {number} ซึ่งมีผลบังคับใช้อยู่ เป็นไฟล์ JSON ที่ตรงตาม schema ที่แต่ละมาตรฐานเผยแพร่",
+    en: "Exports version {number}, the version in force, as JSON that validates against each standard's published schema.",
+  },
+  "export.files": {
+    th: "ไฟล์ JSON ที่ตรงตาม schema ที่แต่ละมาตรฐานเผยแพร่",
+    en: "JSON files that validate against each standard's published schema.",
+  },
+  "export.withoutWaiting": {
+    th: "ไม่รวมฉบับที่ {number} ซึ่งยังรอผลการพิจารณา จนกว่าจะมีผลบังคับใช้",
+    en: "Version {number}, still waiting on a decision, isn't included until it's in force.",
+  },
+  "export.withoutEdits": {
+    th: "ไม่รวมการแก้ไขที่คุณยังไม่ได้บันทึกหรือส่ง",
+    en: "Edits you haven't saved or submitted yet aren't included.",
+  },
+  "export.detail.madmp": {
+    th: "มาตรฐาน GCWG-RDA พร้อมข้อมูลการอนุมัติและระดับการจำแนก",
+    en: "GCWG-RDA standard, with approval and classifications",
+  },
+  "export.detail.rda": {
+    th: "RDA DMP Common Standard ข้อมูลหลักที่รองรับอย่างแพร่หลาย",
+    en: "RDA DMP Common Standard, the widely supported core",
+  },
+  "export.done": { th: "ส่งออกแล้ว", en: "Exported" },
+  "export.notYet": { th: "ยังส่งออกไม่ได้", en: "Can't export yet" },
+  "export.incomplete": {
+    th: "ทำรายการความพร้อมให้ครบก่อน ทั้งสองมาตรฐานต้องใช้ข้อมูลเหล่านั้น",
+    en: "Finish the items on the readiness list first. Both standards require them.",
+  },
+  "export.notConverted": {
+    th: "แปลงแผนเป็นมาตรฐานนี้ไม่ได้ จึงไม่มีไฟล์ถูกดาวน์โหลด",
+    en: "The plan couldn't be converted to this standard. Nothing was downloaded.",
+  },
+
+  // The plan's versions (words shared with the review page: reviewPages.ts)
+  "versions.superseded": {
+    th: "เคยอนุมัติก่อนหน้านี้",
+    en: "Approved earlier",
+  },
+  "versions.waiting": { th: "รอผลการพิจารณา", en: "Waiting on a decision" },
+  "versions.changes.one": { th: "เปลี่ยน {count} จุด", en: "{count} change" },
+  "versions.changes.other": {
+    th: "เปลี่ยน {count} จุด",
+    en: "{count} changes",
+  },
+  "versions.minorEdits.one": {
+    th: "แก้ไขเล็กน้อย {count} ครั้งหลังจากนั้น",
+    en: "{count} minor edit since",
+  },
+  "versions.minorEdits.other": {
+    th: "แก้ไขเล็กน้อย {count} ครั้งหลังจากนั้น",
+    en: "{count} minor edits since",
+  },
+  "versions.restores": {
+    th: "กู้คืนจากฉบับที่ {number}",
+    en: "restores version {number}",
+  },
+  "versions.restore": { th: "กู้คืน", en: "Restore" },
+  "versions.restoreNumber": {
+    th: "กู้คืนฉบับที่ {number}",
+    en: "Restore version {number}",
+  },
+  "versions.restoreTitle": {
+    th: "กู้คืนฉบับที่ {number} หรือไม่",
+    en: "Restore version {number}?",
+  },
+  "versions.restoreSentBack": {
+    th: "การเปลี่ยนแปลงของฉบับนี้จะกลับมาในหน้าแก้ไขเพื่อให้คุณแก้แล้วส่งอีกครั้ง ระหว่างนี้ฉบับที่ {active} ยังมีผลบังคับใช้ การแก้ไขที่ยังไม่ได้ส่งจะถูกแทนที่",
+    en: "Its changes come back into the editor so you can fix them and submit again. Version {active} stays in force meanwhile. Unsubmitted edits are replaced.",
+  },
+  "versions.restoreEarlier": {
+    th: "เนื้อหาของฉบับนี้จะแทนที่ร่างที่คุณกำลังทำ ถ้าต่างจากฉบับที่ {active} ในส่วนที่ต้องขออนุมัติ จะกลับไปขออนุมัติเหมือนการเปลี่ยนแปลงอื่น การแก้ไขที่ยังไม่ได้ส่งจะถูกแทนที่",
+    en: "Its content replaces your working draft. If that differs from version {active} in a way that needs sign-off, it goes back for approval like any other change. Unsubmitted edits are replaced.",
+  },
+  "versions.loaded": {
+    th: "โหลดฉบับที่ {number} เข้าหน้าแก้ไขแล้ว",
+    en: "Version {number} loaded into the editor",
+  },
+  "versions.loadedHint": {
+    th: "ตรวจการเปลี่ยนแปลง แล้วบันทึกหรือส่ง",
+    en: "Review the changes, then save or submit them.",
+  },
+
+  // Tasks cancelled with their output, now that it's back
+  "reopen.label": {
+    th: "เปิดงานที่ยกเลิกอีกครั้ง",
+    en: "Reopen cancelled tasks",
+  },
+  "reopen.heading": {
+    th: "ผลผลิตที่กลับมามีงานที่ถูกยกเลิกไว้",
+    en: "An output came back with cancelled tasks",
+  },
+  "reopen.intro": {
+    th: "งานเหล่านี้ถูกยกเลิกเมื่อลบผลผลิต เลือกงานที่ต้องการเปิดอีกครั้ง แต่ละงานจะกลับไปเป็นสถานะเดิม งานที่ไม่ได้เลือกจะยังถูกยกเลิก",
+    en: "They were cancelled when the output was removed. Choose any to reopen. Each goes back to the status it had; the rest stay cancelled.",
+  },
+  "reopen.backTo": { th: "กลับเป็น “{status}”", en: "Back to {status}" },
+  "reopen.relinked": {
+    th: "เชื่อมใหม่แล้ว เพราะผลผลิตกลับมาด้วยรหัสใหม่",
+    en: "Relinked, since the output came back under a new id",
+  },
+  "reopen.chosenNone": { th: "เปิดงานที่เลือกอีกครั้ง", en: "Reopen selected" },
+  "reopen.chosen": {
+    th: "เปิดงานที่เลือก {count} งานอีกครั้ง",
+    en: "Reopen {count} selected",
+  },
+  "reopen.keep": {
+    th: "คงสถานะยกเลิกไว้ทุกงาน",
+    en: "Keep them all cancelled",
+  },
+  "reopen.done.one": {
+    th: "เปิดงานอีกครั้งแล้ว {count} งาน",
+    en: "{count} task reopened",
+  },
+  "reopen.done.other": {
+    th: "เปิดงานอีกครั้งแล้ว {count} งาน",
+    en: "{count} tasks reopened",
+  },
+  "reopen.doneHint": {
+    th: "แต่ละงานกลับเป็นสถานะเดิมแล้ว",
+    en: "Each is back to the status it had before.",
+  },
+
   // Uploading a proposal.
   "upload.pageTitle": {
     th: "อัปโหลดข้อเสนอโครงการ | DMP-Researcher",

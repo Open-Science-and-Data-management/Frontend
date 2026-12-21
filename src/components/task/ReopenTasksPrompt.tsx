@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useDmpStore } from "@/store/dmpStore";
 import { useTaskStore } from "@/store/taskStore";
 import { useToastStore } from "@/store/toastStore";
-import { STATUS_LABELS } from "@/components/task/TaskMeta";
+import { useT } from "@/i18n";
 
 /**
  * Tasks cancelled when their output was removed, now that the output is back.
@@ -13,6 +13,7 @@ import { STATUS_LABELS } from "@/components/task/TaskMeta";
  * output as it returned.
  */
 export const ReopenTasksPrompt: React.FC = () => {
+  const say = useT();
   const openDmpId = useDmpStore((s) => s.openDmpId);
   const offers = useTaskStore((s) => s.reopenOffers);
   const reopenFromOffer = useTaskStore((s) => s.reopenFromOffer);
@@ -30,15 +31,12 @@ export const ReopenTasksPrompt: React.FC = () => {
 
   return (
     <section
-      aria-label="Reopen cancelled tasks"
+      aria-label={say("reopen.label")}
       className="rounded-lg border bg-card p-5 text-left"
     >
-      <h2 className="text-sm font-semibold">
-        An output came back with cancelled tasks
-      </h2>
+      <h2 className="text-sm font-semibold">{say("reopen.heading")}</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        They were cancelled when the output was removed. Choose any to reopen.
-        Each goes back to the status it had; the rest stay cancelled.
+        {say("reopen.intro")}
       </p>
 
       <ul className="mt-3 space-y-2">
@@ -55,9 +53,11 @@ export const ReopenTasksPrompt: React.FC = () => {
               <span className="min-w-0">
                 <span className="block font-medium">{item.title}</span>
                 <span className="block text-xs text-muted-foreground">
-                  Back to {STATUS_LABELS[item.restore_to]} · {item.output_title}
-                  {item.relinked &&
-                    " · Relinked, since the output came back under a new id"}
+                  {say("reopen.backTo", {
+                    status: say(`task.state.${item.restore_to}`),
+                  })}{" "}
+                  · {item.output_title}
+                  {item.relinked && ` · ${say("reopen.relinked")}`}
                 </span>
               </span>
             </label>
@@ -74,13 +74,18 @@ export const ReopenTasksPrompt: React.FC = () => {
             setChosen([]);
             if (n === 0) return;
             toast({
-              title: `${n} task${n === 1 ? "" : "s"} reopened`,
-              description: "Each is back to the status it had before.",
+              title: {
+                key: n === 1 ? "reopen.done.one" : "reopen.done.other",
+                vars: { count: n },
+              },
+              description: { key: "reopen.doneHint" },
             });
           }}
         >
           <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-          Reopen {chosen.length > 0 ? chosen.length : ""} selected
+          {chosen.length > 0
+            ? say("reopen.chosen", { count: chosen.length })
+            : say("reopen.chosenNone")}
         </Button>
         <Button
           size="sm"
@@ -90,7 +95,7 @@ export const ReopenTasksPrompt: React.FC = () => {
             setChosen([]);
           }}
         >
-          Keep them all cancelled
+          {say("reopen.keep")}
         </Button>
       </div>
     </section>

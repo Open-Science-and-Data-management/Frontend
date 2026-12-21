@@ -63,11 +63,11 @@ export const PlanChanges: React.FC = () => {
       <div className="space-y-1.5 rounded-lg border border-warn/40 bg-warn-subtle/40 p-4">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-warn">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          Version {rejected.number} was sent back
+          {tr("changes.sentBack", { number: rejected.number })}
         </h3>
         {rejected.note && <p className="text-xs">“{rejected.note}”</p>}
         <p className="text-xs text-muted-foreground">
-          Revise the plan, then review &amp; submit it again.
+          {tr("changes.reviseAgain")}
         </p>
       </div>
     );
@@ -108,21 +108,26 @@ export const PlanChanges: React.FC = () => {
       {pending && (
         <p className="flex items-start gap-1.5 rounded-md bg-muted/60 p-2 text-xs text-muted-foreground">
           <Send className="mt-0.5 h-3 w-3 shrink-0" />
-          Version {pending.number} is waiting on a decision. Version{" "}
-          {active.number} keeps running until then.
+          {tr("changes.waiting", {
+            pending: pending.number,
+            active: active.number,
+          })}
         </p>
       )}
 
       {rejected && !pending && (
         <p className="flex items-start gap-1.5 rounded-md border border-warn/40 bg-warn-subtle/40 p-2 text-xs text-warn">
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-          Version {rejected.number} came back: {rejected.note}
+          {tr("changes.cameBack", {
+            number: rejected.number,
+            note: rejected.note ?? "",
+          })}
         </p>
       )}
 
       {restoredFrom !== null && changes.length > 0 && (
         <p className="rounded-md bg-muted/60 p-2 text-xs text-muted-foreground">
-          These changes restore version {restoredFrom}.
+          {tr("changes.restoring", { number: restoredFrom })}
         </p>
       )}
 
@@ -139,7 +144,7 @@ export const PlanChanges: React.FC = () => {
                       : "bg-muted text-muted-foreground",
                   )}
                 >
-                  {change.edit_type}
+                  {tr(`reviewHistory.edit.${change.edit_type}`)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">
@@ -159,9 +164,7 @@ export const PlanChanges: React.FC = () => {
         (needsReview && pending ? (
           // One decision at a time.
           <p className="rounded-md border border-warn/40 bg-warn-subtle/40 p-2 text-xs text-warn">
-            Version {pending.number} is still waiting on a decision. Changes
-            that need sign-off can be submitted once it's decided. Minor fixes
-            can be saved now.
+            {tr("changes.oneAtATime", { number: pending.number })}
           </p>
         ) : needsReview ? (
           <>
@@ -240,7 +243,7 @@ export const PlanChanges: React.FC = () => {
           }}
           className="w-full text-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Discard changes and go back to version {active.number}
+          {tr("changes.discardBack", { number: active.number })}
         </button>
       )}
     </div>

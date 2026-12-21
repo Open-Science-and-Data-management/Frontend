@@ -11,7 +11,6 @@ import { CostList } from "@/components/dmp/CostList";
 import { DatasetCard } from "@/components/dmp/DatasetCard";
 import { DmpReview } from "@/components/dmp/DmpReview";
 import { PlanChanges } from "@/components/dmp/PlanChanges";
-import { VersionHistory } from "@/components/dmp/VersionHistory";
 import { FileList } from "@/components/file/FileList";
 import { CreateProjectDialog } from "@/components/project/CreateProjectDialog";
 import { TaskCard } from "@/components/task/TaskCard";
@@ -506,18 +505,6 @@ describe("a dialog still wholly in English keeps an English button", () => {
         } as never);
         await show(() => <FileList projectId="p1" />);
         await click(host.querySelector('[aria-label="Remove notes.docx"]'));
-      },
-      "Keep",
-    ],
-    "restoring a version": [
-      async () => {
-        inForce();
-        await show(() => <VersionHistory />);
-        await click(
-          [...host.querySelectorAll("button")].find((b) =>
-            /restore/i.test(b.textContent ?? ""),
-          ),
-        );
       },
       "Keep",
     ],

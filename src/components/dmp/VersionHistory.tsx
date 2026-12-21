@@ -13,19 +13,23 @@ import {
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
+import { useT, type MessageKey } from "@/i18n";
 
 const STATE: Record<
   "in_force" | "superseded" | "rejected" | "pending",
-  { label: string; tone: string }
+  { label: MessageKey; tone: string }
 > = {
-  in_force: { label: "In force", tone: "bg-ok-subtle text-ok" },
+  in_force: { label: "reviewHistory.inForce", tone: "bg-ok-subtle text-ok" },
   superseded: {
-    label: "Approved earlier",
+    label: "versions.superseded",
     tone: "bg-muted text-muted-foreground",
   },
-  rejected: { label: "Sent back", tone: "bg-warn-subtle text-warn" },
+  rejected: {
+    label: "reviewHistory.status.rejected",
+    tone: "bg-warn-subtle text-warn",
+  },
   pending: {
-    label: "Waiting on a decision",
+    label: "versions.waiting",
     tone: "bg-accent text-accent-foreground",
   },
 };
@@ -45,6 +49,7 @@ const stateOf = (v: PlanVersion, active?: number) =>
  * edit against the version in force, minor or major like any other.
  */
 export const VersionHistory: React.FC = () => {
+  const say = useT();
   const navigate = useNavigate();
   const plan = usePlanPath();
   const confirm = useConfirm();
@@ -63,17 +68,18 @@ export const VersionHistory: React.FC = () => {
   const restore = async (v: PlanVersion) => {
     const reopening = v.status === "rejected";
     const ok = await confirm({
-      title: `Restore version ${v.number}?`,
-      description: reopening
-        ? `Its changes come back into the editor so you can fix them and submit again. Version ${active} stays in force meanwhile. Unsubmitted edits are replaced.`
-        : `Its content replaces your working draft. If that differs from version ${active} in a way that needs sign-off, it goes back for approval like any other change. Unsubmitted edits are replaced.`,
-      confirmLabel: `Restore version ${v.number}`,
-      cancelLabel: "Keep",
+      title: say("versions.restoreTitle", { number: v.number }),
+      description: say(
+        reopening ? "versions.restoreSentBack" : "versions.restoreEarlier",
+        // None in force: worded as it was.
+        { active: String(active) },
+      ),
+      confirmLabel: say("versions.restoreNumber", { number: v.number }),
     });
     if (!ok || !(await restoreVersion(dmpId, v.number))) return;
     toast({
-      title: aboutPlan(`Version ${v.number} loaded into the editor`, dmpId),
-      description: "Review the changes, then save or submit them.",
+      title: aboutPlan(say("versions.loaded", { number: v.number }), dmpId),
+      description: say("versions.loadedHint"),
     });
     // Moved to another plan meanwhile: not taken back to this one.
     if (isOnPlan(dmpId)) navigate(plan.edit("general"));
@@ -81,10 +87,12 @@ export const VersionHistory: React.FC = () => {
 
   return (
     <section
-      aria-label="Version history"
+      aria-label={say("reviewPage.versionHistory")}
       className="rounded-lg border bg-card p-5 text-left"
     >
-      <h2 className="text-sm font-semibold">Version history</h2>
+      <h2 className="text-sm font-semibold">
+        {say("reviewPage.versionHistory")}
+      </h2>
       <ol className="mt-3 divide-y">
         {versions.map((v) => {
           const state = STATE[stateOf(v, active)];
@@ -97,17 +105,19 @@ export const VersionHistory: React.FC = () => {
             >
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-medium">Version {v.number}</span>
+                  <span className="font-medium">
+                    {say("reviewPage.version", { number: v.number })}
+                  </span>
                   <span
                     className={cn(
                       "rounded px-1.5 text-[11px] font-medium leading-5",
                       state.tone,
                     )}
                   >
-                    {state.label}
+                    {say(state.label)}
                   </span>
                   <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {v.edit_type}
+                    {say(`reviewHistory.edit.${v.edit_type}`)}
                   </span>
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
@@ -115,11 +125,11 @@ export const VersionHistory: React.FC = () => {
                   {v.approver &&
                     ` · ${v.approver.name} (${v.approver.position})`}
                   {v.number > 1 &&
-                    ` · ${v.changes.length} change${v.changes.length === 1 ? "" : "s"}`}
+                    ` · ${say(v.changes.length === 1 ? "versions.changes.one" : "versions.changes.other", { count: v.changes.length })}`}
                   {v.minor_edits.length > 0 &&
-                    ` · ${v.minor_edits.length} minor edit${v.minor_edits.length === 1 ? "" : "s"} since`}
+                    ` · ${say(v.minor_edits.length === 1 ? "versions.minorEdits.one" : "versions.minorEdits.other", { count: v.minor_edits.length })}`}
                   {v.restored_from !== undefined &&
-                    ` · restores version ${v.restored_from}`}
+                    ` · ${say("versions.restores", { number: v.restored_from })}`}
                 </p>
                 {v.note && <p className="mt-1 text-xs text-warn">“{v.note}”</p>}
               </div>
@@ -130,7 +140,7 @@ export const VersionHistory: React.FC = () => {
                   onClick={() => void restore(v)}
                 >
                   <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                  Restore
+                  {say("versions.restore")}
                 </Button>
               )}
             </li>

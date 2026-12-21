@@ -6,21 +6,22 @@ import { contributorFullName } from "@/schemas/contributor/contributor.schema";
 import type { DmpDraft } from "@/types/dmp";
 import type { PlanMode } from "@/types/project";
 import type { DmpRecord } from "@/store/dmpStore";
+import type { MessageKey } from "@/i18n";
 
 export type ExportFormat = "madmp" | "rda";
 
 export const EXPORT_FORMATS: Record<
   ExportFormat,
-  { label: string; detail: string; suffix: string }
+  { label: string; detail: MessageKey; suffix: string }
 > = {
   madmp: {
     label: `maDMP ${MADMP_SCHEMA_VERSION}`,
-    detail: "GCWG-RDA standard, with approval and classifications",
+    detail: "export.detail.madmp",
     suffix: `madmp-${MADMP_SCHEMA_VERSION}`,
   },
   rda: {
     label: `RDA ${RDA_SCHEMA_VERSION}`,
-    detail: "RDA DMP Common Standard, the widely supported core",
+    detail: "export.detail.rda",
     suffix: `rda-${RDA_SCHEMA_VERSION}`,
   },
 };
@@ -35,8 +36,10 @@ export interface ExportInput {
   projectName?: string;
 }
 
+/** Refused: why, as a message to put into the chosen language. */
 export type ExportResult =
-  { ok: true; json: string; filename: string } | { ok: false; reason: string };
+  | { ok: true; json: string; filename: string }
+  | { ok: false; reason: MessageKey };
 
 const slug = (title: string) =>
   title
@@ -76,8 +79,7 @@ export const buildExport = (
   if (!parsed.success)
     return {
       ok: false,
-      reason:
-        "Finish the items on the readiness list first. Both standards require them.",
+      reason: "export.incomplete",
     };
 
   const form = parsed.data;
@@ -122,8 +124,7 @@ export const buildExport = (
     console.error(error);
     return {
       ok: false,
-      reason:
-        "The plan couldn't be converted to this standard. Nothing was downloaded.",
+      reason: "export.notConverted",
     };
   }
 

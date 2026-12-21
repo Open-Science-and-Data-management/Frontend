@@ -150,4 +150,22 @@ export const changeMessages = {
     th: "บัญชีที่ไม่รู้จัก",
     en: "Unknown account",
   },
+
+  // Edits that send a plan in force back for sign-off
+  "signOff.ofOutput": {
+    th: "{field}ของผลผลิตงานวิจัย",
+    en: "{field} of a research output",
+  },
+  "signOff.outputs": {
+    th: "การเพิ่มหรือลบผลผลิตงานวิจัย",
+    en: "Adding or removing a research output",
+  },
+  "signOff.contributors": {
+    th: "การเปลี่ยนแปลงใด ๆ เกี่ยวกับผู้ร่วมโครงการ",
+    en: "Any change to contributors",
+  },
+  "signOff.costs": {
+    th: "การเปลี่ยนแปลงใด ๆ เกี่ยวกับค่าใช้จ่าย",
+    en: "Any change to costs",
+  },
 } satisfies Record<string, Text>;
