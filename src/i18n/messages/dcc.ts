@@ -35,6 +35,8 @@ export const dccMessages = {
     th: "ให้ AI ร่างใหม่ทั้งแผนด้วยคำตอบเหล่านี้",
     en: "Have AI redraft the whole plan with these answers",
   },
+  "dcc.ai.redraftFailed": { th: "ร่างแผนใหม่ไม่สำเร็จ", en: "Couldn't redraft the plan" },
+  "dcc.ai.suggestFailed": { th: "ขอตัวเลือกจาก AI ไม่สำเร็จ", en: "Couldn't suggest options" },
   "dcc.ai.adjust": {
     th: "ให้ AI ปรับคำอธิบายตามคำตอบ",
     en: "Have AI adjust the descriptions to the answers",

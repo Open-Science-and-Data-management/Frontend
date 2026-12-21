@@ -201,7 +201,7 @@ export const DccChecklist: React.FC = () => {
     } catch (err) {
       // The save before the redraft has said why it failed: once is enough.
       if (err instanceof AnalyzeProposalError && err.code === "not_saved") return;
-      reportAiError(err, { what: "redraft the plan", retry: () => void redraft() });
+      reportAiError(err, { title: "dcc.ai.redraftFailed", retry: () => void redraft() });
     } finally {
       if (mounted.current) setBusy(null);
     }
@@ -220,7 +220,7 @@ export const DccChecklist: React.FC = () => {
     } catch (err) {
       if (!controller.signal.aborted) {
         reportAiError(err, {
-          what: "suggest options",
+          title: "dcc.ai.suggestFailed",
           retry: () => void askSuggestions(),
         });
       }
