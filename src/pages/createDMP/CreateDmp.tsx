@@ -26,7 +26,7 @@ import {
 } from "@/hooks/useDmpReadiness";
 import { aboutPlan, useDmpStore } from "@/store/dmpStore";
 import { useStillHere } from "@/hooks/useStillHere";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession } from "@/store/toastStore";
 import { isActive, planStepIndex, planSteps } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
 import { usePlanPath, useRoutePlanId } from "@/routes/planRoutes";
@@ -47,7 +47,6 @@ export const CreateDmp: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { closeDraft } = useDmpStore();
   const markHere = useStillHere();
-  const toast = useToastStore((s) => s.toast);
   const status = useDmpStore((s) => s.status);
   const openDmpId = useDmpStore((s) => s.openDmpId);
   const saveState = useDmpStore((s) => s.saveState);
@@ -282,6 +281,7 @@ export const CreateDmp: React.FC = () => {
         confirmVariant="destructive"
         onConfirm={async () => {
           const stillHere = markHere();
+          const toast = toastForSession();
           const outcome = await closeDraft(dmpId);
           if (outcome === "kept") return;
           // Moved on meanwhile (to another plan, or off the editor, as to

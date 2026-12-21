@@ -16,7 +16,7 @@ import {
 } from "@/components/task/TaskMeta";
 import { requirementHintMessage } from "@/components/task/requirementMessages";
 import { requirementFor, toggleState } from "@/config/task-evidence";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession, useToastStore } from "@/store/toastStore";
 import { usePlanModeFor } from "@/hooks/usePlanMode";
 import { cn } from "@/utils/cn";
 
@@ -68,8 +68,9 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       await reopenTask(taskId);
       return;
     }
+    const tell = toastForSession();
     if (await completeTask(taskId)) {
-      toast({ title: { key: "task.closed" }, description: task.title });
+      tell({ title: { key: "task.closed" }, description: task.title });
     }
   };
 

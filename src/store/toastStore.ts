@@ -1,5 +1,11 @@
 import { create } from "zustand";
 import {
+  currentSession,
+  getSessionUserId,
+  isCurrentSession,
+  onSessionChange,
+} from "@/config/current-user";
+import {
   messageText,
   translate,
   type Message,
@@ -105,3 +111,21 @@ export const useToastStore = create<ToastState>((set) => ({
   dismiss: (id) =>
     set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
 }));
+
+/**
+ * `toast` for whoever is signed in now. Taken when something is started and
+ * used when it ends: if someone else has signed in by then, the notice isn't
+ * theirs, and is dropped.
+ */
+export const toastForSession = () => {
+  const session = currentSession();
+  return (toast: ToastInput) => {
+    if (isCurrentSession(session)) useToastStore.getState().toast(toast);
+  };
+};
+
+// Notices, and the buttons on them, belong to the person who was signed in:
+// none is left when the next signs in. (Signed out, no page shows any.)
+onSessionChange(() => {
+  if (getSessionUserId() !== null) useToastStore.setState({ toasts: [] });
+});

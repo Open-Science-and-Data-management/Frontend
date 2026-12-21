@@ -392,9 +392,12 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
           ? "stale"
           : "rejected";
       const reason = proposals.find((p) => p.staleReason)?.staleReason;
+      const session = currentSession();
       void aiThreadApi
         .decide(key, entryId, status, reason)
-        .then((saved) =>
+        .then((saved) => {
+          // Saved for someone who has signed out since: not theirs to see.
+          if (!isCurrentSession(session)) return;
           set((s) => ({
             raw: {
               ...s.raw,
@@ -402,9 +405,11 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
                 e.entry_id === entryId ? saved : e,
               ),
             },
-          })),
-        )
-        .catch((err) => failed("aiThread.decideFailed", err));
+          }));
+        })
+        .catch((err) => {
+          if (isCurrentSession(session)) failed("aiThread.decideFailed", err);
+        });
     },
 
     adopt: (from, to) => {
@@ -413,10 +418,15 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
         adoptions: from === UNSCOPED ? [...s.adoptions, to] : s.adoptions,
       }));
       if (from !== UNSCOPED) return;
+      const session = currentSession();
       void aiThreadApi
         .adopt(to)
-        .then(() => get().reload(to))
-        .catch((err) => failed("aiThread.moveFailed", err));
+        .then(() => {
+          if (isCurrentSession(session)) return get().reload(to);
+        })
+        .catch((err) => {
+          if (isCurrentSession(session)) failed("aiThread.moveFailed", err);
+        });
     },
 
     adoptions: [],
@@ -431,10 +441,15 @@ export const useAiThread = create<AiThreadState>()((set, get) => {
 
     clear: (dmpId) => {
       const key = scopeKey(dmpId);
+      const session = currentSession();
       void aiThreadApi
         .clear(key)
-        .then(() => get().reload(key))
-        .catch((err) => failed("aiThread.clearFailed", err));
+        .then(() => {
+          if (isCurrentSession(session)) return get().reload(key);
+        })
+        .catch((err) => {
+          if (isCurrentSession(session)) failed("aiThread.clearFailed", err);
+        });
     },
 
     entriesFor: (dmpId) => get().threads[scopeKey(dmpId)] ?? NO_ENTRIES,

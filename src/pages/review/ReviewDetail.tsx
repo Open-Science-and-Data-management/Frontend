@@ -26,7 +26,7 @@ import { userFullName } from "@/schemas/user";
 import { useCurrentUser } from "@/store/authStore";
 import { useDmpStore, type Approver } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession } from "@/store/toastStore";
 import { useStillHere } from "@/hooks/useStillHere";
 import { translate, useT } from "@/i18n";
 
@@ -43,7 +43,6 @@ export const ReviewDetail: React.FC = () => {
   const returnDmp = useDmpStore((s) => s.returnDmp);
   const projects = useProjectStore((s) => s.projects);
   const getResearcherFor = useProjectStore((s) => s.getResearcherFor);
-  const toast = useToastStore((s) => s.toast);
   const markHere = useStillHere();
 
   const [note, setNote] = React.useState("");
@@ -116,6 +115,7 @@ export const ReviewDetail: React.FC = () => {
     if (!pending || !approver || !confirming) return;
     const decided = record;
     const stillHere = markHere();
+    const toast = toastForSession();
     // Moved on meanwhile (to another plan's review, or off these screens):
     // the notice names the plan, and the reviewer stays where they are (R-3).
     const about = (title: string) =>

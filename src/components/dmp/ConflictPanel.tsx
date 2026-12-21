@@ -9,7 +9,7 @@ import {
   type ConflictChoice,
   type DraftConflictItem,
 } from "@/store/dmpStore";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession } from "@/store/toastStore";
 import { conflictLabel, conflictValue, isItemPath } from "./conflictText";
 
 /**
@@ -23,7 +23,6 @@ export const ConflictPanel: React.FC = () => {
   const tr = useT();
   const conflict = useDmpStore((s) => s.conflict);
   const draft = useDmpStore((s) => s.draft);
-  const toast = useToastStore((s) => s.toast);
   // Notices and the apply in progress belong to the plan they're about:
   // the panel can stay mounted while the editor moves to another plan,
   // whose clashes are its own (F5 layer 2).
@@ -58,6 +57,7 @@ export const ConflictPanel: React.FC = () => {
 
   const apply = async () => {
     const dmpId = conflict.dmpId;
+    const toast = toastForSession();
     setBusyFor(dmpId);
     setNotice(null);
     const result = await useDmpStore

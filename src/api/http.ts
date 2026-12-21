@@ -1,4 +1,9 @@
 import { API_BASE_URL } from "@/config/api-mode";
+import {
+  currentSession,
+  getSessionUserId,
+  isCurrentSession,
+} from "@/config/current-user";
 
 /**
  * The one door to the backend: base URL, the access token, the refresh flow
@@ -10,6 +15,10 @@ import { API_BASE_URL } from "@/config/api-mode";
  * - A 401 for a missing or expired token triggers one refresh (shared by
  *   every request waiting on it), then one retry. If refreshing fails, the
  *   person is signed out.
+ * - A request belongs to whoever was signed in when it was made. The refresh
+ *   cookie is shared by every tab and may be someone else's by the time it's
+ *   used, so a request is sent again only with its own person's token, and
+ *   otherwise fails as `not_signed_in` (see `asSender`).
  * - Errors arrive as `{ error: { type, code, message, param } }` and are
  *   thrown as `ApiError`.
  */
@@ -48,27 +57,40 @@ export class ApiError extends Error {
   }
 }
 
-let accessToken: string | null = null;
-let refreshing: Promise<Session | null> | null = null;
+/** The access token, and whose it is where that's known. */
+let held: { token: string; userId?: string } | null = null;
+/**
+ * Signed out on this page: from then on the refresh cookie, if there is one,
+ * is another tab's sign-in and not this page's to use.
+ */
+let signedOut = false;
+let refreshing: { session: number; run: Promise<Session | null> } | null = null;
 
 let hooks: {
   /** A refresh produced a new session (its user may have changed). */
   onSession?: (session: Session) => void;
   /** Refreshing failed: the person has to sign in again. */
   onSignedOut?: () => void;
+  /** This page's person is out: the browser is now someone else's. */
+  onOtherAccount?: (session: Session) => void;
 } = {};
 
 export const configureHttp = (next: typeof hooks) => {
   hooks = next;
 };
 
-export const setAccessToken = (token: string | null) => {
-  accessToken = token;
+export const setAccessToken = (token: string | null, userId?: string) => {
+  held = token === null ? null : { token, userId };
+  signedOut = false;
 };
 
-export const hasAccessToken = () => accessToken !== null;
+/** Nothing more is sent for the person who was signed in. */
+export const endSession = () => {
+  held = null;
+  signedOut = true;
+};
 
-export const getAccessToken = () => accessToken;
+export const getAccessToken = () => held?.token ?? null;
 
 const url = (path: string, query?: Record<string, unknown>) => {
   const params = new URLSearchParams();
@@ -111,23 +133,85 @@ const acrossTabs = <T>(run: () => Promise<T>): Promise<T> => {
   return locks ? locks.request("thai-dmp:auth-refresh", run) : run();
 };
 
+let lastTurn: Promise<unknown> = Promise.resolve();
+/** The turns not over yet, each to be given up on. */
+const turns = new Set<AbortController>();
+
+/** How long a sign-in waits for the calls before it. */
+export const TURN_PATIENCE_MS = 5000;
+
+/**
+ * For the calls whose answer sets or clears the refresh cookie: one at a
+ * time, in the order they were made, so a late answer to one person's never
+ * replaces the cookie of whoever signed in after. Between tabs that takes
+ * Web Locks (a secure origin); without them the order holds within the tab.
+ * `run` must pass its signal on, so that a turn given up on can't still set
+ * the cookie.
+ */
+export const inTurn = <T>(
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+  const own = new AbortController();
+  turns.add(own);
+  const turn = lastTurn
+    .then(() => acrossTabs(() => run(own.signal)))
+    .finally(() => turns.delete(own));
+  lastTurn = turn.catch(() => {});
+  return turn;
+};
+
+/**
+ * In turn too, but a server or tab that doesn't answer can't keep anyone from
+ * signing in: after `TURN_PATIENCE_MS` the calls before it are cancelled and
+ * it goes ahead.
+ */
+export const soonInTurn = <T>(run: () => Promise<T>): Promise<T> => {
+  const before = [...turns];
+  let going: Promise<T> | undefined;
+  const go = () => (going ??= run());
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      before.forEach((turn) => turn.abort());
+      go().then(resolve, reject);
+    }, TURN_PATIENCE_MS);
+    inTurn(() => {
+      clearTimeout(timer);
+      return go();
+    }).then(resolve, reject);
+  });
+};
+
 /** Wait before asking again after `refresh_token_superseded`. */
 export const SUPERSEDED_RETRY_MS = 750;
 
-const postRefresh = () =>
-  fetch(url("/auth/refresh"), { method: "POST", credentials: "include" });
+const postRefresh = (signal: AbortSignal) =>
+  fetch(url("/auth/refresh"), {
+    method: "POST",
+    credentials: "include",
+    signal,
+  });
 
 /**
  * One refresh at a time: every request in this tab that needs it waits on
  * the same one, and tabs take turns. A tab that still sent the token another
  * tab had just rotated is told so, and asks once more with the cookie the
  * browser now holds.
+ *
+ * It's for the person signed in when it starts. Once that changes it's
+ * neither sent nor its answer used, and whoever is in now gets their own.
+ * An answer for someone else means another tab signed them in: a page in use
+ * is signed out rather than turned into theirs. A page just loaded knows its
+ * person only from what the browser remembered, so there the cookie decides.
  */
 export const refreshSession = (): Promise<Session | null> => {
-  refreshing ??= (async () => {
+  const session = currentSession();
+  if (refreshing?.session === session) return refreshing.run;
+  const stale = () => !isCurrentSession(session);
+  const run = (async () => {
     try {
-      return await acrossTabs(async () => {
-        let response = await postRefresh();
+      return await inTurn(async (signal) => {
+        if (stale()) return null;
+        let response = await postRefresh(signal);
         if (
           response.status === 401 &&
           (await toApiError(response.clone())).code ===
@@ -137,21 +221,64 @@ export const refreshSession = (): Promise<Session | null> => {
           // server takes the old token once more as reuse and signs every
           // session out.
           await new Promise((resolve) => setTimeout(resolve, SUPERSEDED_RETRY_MS));
-          response = await postRefresh();
+          if (stale()) return null;
+          response = await postRefresh(signal);
         }
         if (!response.ok) return null;
-        const session = (await response.json()) as Session;
-        accessToken = session.access_token;
-        hooks.onSession?.(session);
-        return session;
+        const renewed = (await response.json()) as Session;
+        if (stale()) return null;
+        const userId = renewed.user.user_id as string;
+        const person = getSessionUserId();
+        if (held && person !== null && userId !== person) {
+          endSession();
+          hooks.onOtherAccount?.(renewed);
+          return null;
+        }
+        setAccessToken(renewed.access_token, userId);
+        hooks.onSession?.(renewed);
+        return renewed;
       });
     } catch {
       return null;
     } finally {
-      refreshing = null;
+      if (refreshing?.session === session) refreshing = null;
     }
   })();
-  return refreshing;
+  refreshing = { session, run };
+  return run;
+};
+
+/**
+ * Whoever is signed in now, as the sender of one request: the only source of
+ * a token for it. `token` is for sending now, `renew` for after a wait; both
+ * throw `not_signed_in` rather than hand over anyone else's, so the request is
+ * sent in this person's name or not at all.
+ */
+export const asSender = () => {
+  const session = currentSession();
+  const person = getSessionUserId();
+  const ended = () =>
+    new ApiError({
+      status: 401,
+      code: "not_signed_in",
+      message: "Your session has ended. Please sign in again.",
+    });
+  return {
+    /** Their token, or null when the page hasn't got one yet. */
+    token: () => {
+      const theirs = held?.userId === undefined || held.userId === person;
+      if (signedOut || !theirs) throw ended();
+      return getAccessToken();
+    },
+    /** A new token of theirs, or null when their session can't be renewed. */
+    renew: async () => {
+      if (!isCurrentSession(session)) throw ended();
+      const renewed = await refreshSession();
+      if (!isCurrentSession(session)) throw ended();
+      return renewed?.access_token ?? null;
+    },
+    ended,
+  };
 };
 
 const NEEDS_REFRESH = new Set(["token_expired", "not_signed_in"]);
@@ -182,7 +309,7 @@ export const request = async <T>(
     as = "json",
   } = options;
 
-  const send = () => {
+  const send = (token: string | null) => {
     const isForm = body instanceof FormData;
     return fetch(url(path, query), {
       method,
@@ -193,9 +320,7 @@ export const request = async <T>(
         ...(body !== undefined && !isForm
           ? { "Content-Type": "application/json" }
           : {}),
-        ...(auth && accessToken
-          ? { Authorization: `Bearer ${accessToken}` }
-          : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
       body:
@@ -209,26 +334,26 @@ export const request = async <T>(
 
   let response: Response;
   try {
+    const sender = auth ? asSender() : null;
     // No token yet (e.g. after a reload): get one before asking. No session
     // to refresh means the person has to sign in again.
-    if (auth && !accessToken && !(await refreshSession())) {
+    const token = sender && (sender.token() ?? (await sender.renew()));
+    if (sender && !token) {
+      endSession();
       hooks.onSignedOut?.();
-      throw new ApiError({
-        status: 401,
-        code: "not_signed_in",
-        message: "Your session has ended. Please sign in again.",
-      });
+      throw sender.ended();
     }
-    response = await send();
-    if (auth && response.status === 401) {
+    response = await send(token);
+    if (sender && response.status === 401) {
       const error = await toApiError(response.clone());
       if (NEEDS_REFRESH.has(error.code)) {
-        const session = await refreshSession();
-        if (!session) {
+        const renewed = await sender.renew();
+        if (!renewed) {
+          endSession();
           hooks.onSignedOut?.();
           throw error;
         }
-        response = await send();
+        response = await send(renewed);
       }
     }
   } catch (err) {

@@ -10,11 +10,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FilePurpose } from "@/schemas/shared";
 import { fileApi } from "@/api/fileApi";
 import { useProjectStore } from "@/store/projectStore";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
 import { errorText } from "@/api/errorText";
 import { ApiError } from "@/api/http";
-import { currentSession, isCurrentSession } from "@/config/current-user";
 import { archiveFileOnServer } from "@/store/serverSync";
 import type { FileRecord } from "@/types/file";
 
@@ -46,7 +45,6 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
   const { files, projects, uploadFile, removeFile, uploadingFor } =
     useProjectStore();
   const confirm = useConfirm();
-  const toast = useToastStore((s) => s.toast);
   const dates = useDates();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [purpose, setPurpose] =
@@ -81,6 +79,7 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
   const handleFiles = async (fileList: FileList | null) => {
     const picked = fileList?.[0];
     if (!picked) return;
+    const toast = toastForSession();
     try {
       await uploadFile({ file: picked, projectId, purpose: effectivePurpose });
       toast({ title: { key: "file.uploaded", vars: { name: picked.name } } });
@@ -92,6 +91,7 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
   };
 
   const handleDownload = async (record: FileRecord) => {
+    const toast = toastForSession();
     let url: string | null;
     try {
       url = await fileApi.download(record.file_id as string);
@@ -118,14 +118,13 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
   };
 
   const archive = async (record: FileRecord) => {
-    const session = currentSession();
+    // Asked for by someone who has signed out since: not theirs to see.
+    const toast = toastForSession();
     const vars = { name: record.filename };
     try {
       await archiveFileOnServer(record.file_id as string);
       toast({ title: { key: "file.archived", vars } });
     } catch (err) {
-      // Asked for by someone who has signed out since: not theirs to see.
-      if (!isCurrentSession(session)) return;
       toast({
         title: { key: "file.archiveFailed", vars },
         description: errorText(err).message,
@@ -240,6 +239,7 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
                       name: record.filename,
                     })}
                     onClick={async () => {
+                      const toast = toastForSession();
                       if (
                         !(await confirm({
                           title: say("file.removeConfirm", {

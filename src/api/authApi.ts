@@ -1,4 +1,11 @@
-import { http, setAccessToken, type Session } from "@/api/http";
+import {
+  endSession,
+  http,
+  inTurn,
+  setAccessToken,
+  soonInTurn,
+  type Session,
+} from "@/api/http";
 import type { Registration } from "@/schemas/user";
 import type { User } from "@/types/user";
 
@@ -9,7 +16,7 @@ import type { User } from "@/types/user";
  */
 
 const startSession = (session: Session) => {
-  setAccessToken(session.access_token);
+  setAccessToken(session.access_token, session.user.user_id as string);
   return session.user as unknown as User;
 };
 
@@ -17,10 +24,12 @@ export const authApi = {
   /** `POST /auth/sessions` */
   signIn: async (username: string, password: string) =>
     startSession(
-      await http.post<Session>(
-        "/auth/sessions",
-        { username, password },
-        { auth: false },
+      await soonInTurn(() =>
+        http.post<Session>(
+          "/auth/sessions",
+          { username, password },
+          { auth: false },
+        ),
       ),
     ),
 
@@ -28,15 +37,22 @@ export const authApi = {
   // The whole form, confirmation included: the server validates it with the
   // same `registrationSchema`, which checks the two passwords match.
   register: async (form: Registration) =>
-    startSession(await http.post<Session>("/users", form, { auth: false })),
+    startSession(
+      await soonInTurn(() =>
+        http.post<Session>("/users", form, { auth: false }),
+      ),
+    ),
 
-  /** `DELETE /auth/sessions/current`: revokes the refresh token. */
+  /**
+   * `DELETE /auth/sessions/current`: revokes the refresh token. The access
+   * token is let go at once, not when the answer comes: by then the one held
+   * may be the next person's.
+   */
   signOut: async () => {
-    try {
-      await http.delete("/auth/sessions/current", { auth: false });
-    } finally {
-      setAccessToken(null);
-    }
+    endSession();
+    await inTurn((signal) =>
+      http.delete("/auth/sessions/current", { auth: false, signal }),
+    );
   },
 
   /** `GET /users/username-available` */

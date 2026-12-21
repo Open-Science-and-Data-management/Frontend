@@ -175,6 +175,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
         if (isCurrentSession(session)) put(created);
         return created;
       } catch (err) {
+        if (!isCurrentSession(session)) return undefined;
         fail("taskAction.createFailed", err);
         return undefined;
       }
@@ -296,6 +297,7 @@ export const useTaskStore = create<TaskState>()((set, get) => {
         if (isCurrentSession(session)) put(done);
         return true;
       } catch (err) {
+        if (!isCurrentSession(session)) return false;
         // Missing evidence is explained by the caller, with what's needed.
         if (!(err instanceof ApiError && err.code === "evidence_required"))
           fail("taskAction.closeFailed", err);
@@ -310,11 +312,15 @@ export const useTaskStore = create<TaskState>()((set, get) => {
       change(taskId, "taskAction.cancelFailed", () => tasksApi.cancel(taskId)),
 
     deleteTask: async (id) => {
+      const session = currentSession();
       try {
         await tasksApi.remove(id);
+        // Done for its owner; the list on screen is someone else's now.
+        if (!isCurrentSession(session)) return false;
         set((s) => ({ tasks: s.tasks.filter((t) => t.task_id !== id) }));
         return true;
       } catch (err) {
+        if (!isCurrentSession(session)) return false;
         fail(
           err instanceof ApiError && err.code === "task_has_recorded_work"
             ? "taskAction.hasRecordedWork"
@@ -339,32 +345,41 @@ export const useTaskStore = create<TaskState>()((set, get) => {
           ],
         }));
       } catch (err) {
+        if (!isCurrentSession(session)) return;
         fail("taskAction.offersLoadFailed", err);
       }
     },
 
     reopenFromOffer: async (offerId, taskIds) => {
       const offer = get().reopenOffers.find((o) => o.offer_id === offerId);
+      const session = currentSession();
       try {
         const result = await tasksApi.acceptOffer(offerId, taskIds);
+        // As for generated tasks: no reload in the next person's name.
+        if (!isCurrentSession(session)) return 0;
         set((s) => ({
           reopenOffers: s.reopenOffers.filter((o) => o.offer_id !== offerId),
         }));
         if (offer) await reloadPlan(offer.dmp_id);
+        if (!isCurrentSession(session)) return 0;
         return result.reopened ?? taskIds.length;
       } catch (err) {
+        if (!isCurrentSession(session)) return 0;
         fail("taskAction.offerReopenFailed", err);
         return 0;
       }
     },
 
     dismissReopenOffer: async (offerId) => {
+      const session = currentSession();
       try {
         await tasksApi.dismissOffer(offerId);
+        if (!isCurrentSession(session)) return;
         set((s) => ({
           reopenOffers: s.reopenOffers.filter((o) => o.offer_id !== offerId),
         }));
       } catch (err) {
+        if (!isCurrentSession(session)) return;
         fail("taskAction.offerDismissFailed", err);
       }
     },

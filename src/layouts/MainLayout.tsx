@@ -8,7 +8,8 @@ import { QuotaBar } from "@/components/ui/quota-indicator";
 import { useCurrentUser } from "@/store/authStore";
 import { useQuotaStore } from "@/store/quotaStore";
 import { useAssistantStore } from "@/store/assistantStore";
-import { isResearcher } from "@/config/roles";
+import { currentSession, isCurrentSession } from "@/config/current-user";
+import { hasNotifications, isResearcher } from "@/config/roles";
 import { loadAccountData } from "@/store/serverSync";
 import { startPolling } from "@/store/notificationStore";
 import { useToastStore } from "@/store/toastStore";
@@ -37,18 +38,25 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   }, [user?.user_id]);
   // Everything on screen comes from the server: loaded for whoever signs
   // in, so one account never sees the last one's, and kept fresh by polling
-  // notifications while they're here.
+  // notifications while they're here (admin has none to ask for).
   const toast = useToastStore((s) => s.toast);
   const [loadError, setLoadError] = React.useState<Message | null>(null);
   const load = React.useCallback(() => {
     setLoadError(null);
-    loadAccountData().catch((err) => setLoadError(errorText(err).message));
+    const session = currentSession();
+    loadAccountData().catch((err) => {
+      // Asked for someone who has signed out since: not theirs to see.
+      if (isCurrentSession(session)) setLoadError(errorText(err).message);
+    });
   }, []);
   React.useEffect(() => {
     if (!user?.user_id) return;
     load();
-    return startPolling();
   }, [user?.user_id, load]);
+  const notified = hasNotifications(user?.role);
+  React.useEffect(() => {
+    if (user?.user_id && notified) return startPolling();
+  }, [user?.user_id, notified]);
   React.useEffect(() => {
     if (loadError)
       toast({

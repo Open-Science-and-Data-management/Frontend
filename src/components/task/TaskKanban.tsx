@@ -1,7 +1,7 @@
 import React from "react";
 import { type MessageKey, useT } from "@/i18n";
 import { useTaskStore } from "@/store/taskStore";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession } from "@/store/toastStore";
 import { usePlanModeFor } from "@/hooks/usePlanMode";
 import { TaskCard } from "@/components/task/TaskCard";
 import { requirementHintMessage } from "@/components/task/requirementMessages";
@@ -45,7 +45,6 @@ export const TaskKanban: React.FC<TaskKanbanProps> = ({
 }) => {
   const say = useT();
   const { completeTask, reopenTask, cancelTask } = useTaskStore();
-  const toast = useToastStore((s) => s.toast);
   const planModeFor = usePlanModeFor();
   const [dragging, setDragging] = React.useState<string | null>(null);
   const [over, setOver] = React.useState<string | null>(null);
@@ -71,6 +70,7 @@ export const TaskKanban: React.FC<TaskKanbanProps> = ({
     const id = task.task_id as string;
 
     if (status === "done") {
+      const toast = toastForSession();
       if (!(await completeTask(id))) {
         toast({
           title: { key: "task.evidenceNeeded" },

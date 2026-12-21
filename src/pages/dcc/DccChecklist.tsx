@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { DccItemCard, useConfirmWrite } from "@/components/dcc/DccItemCard";
 import { DccSectionTabs } from "@/components/dcc/DccSectionTabs";
+import { currentSession, isCurrentSession } from "@/config/current-user";
 import { DCC_CHECKLIST, DCC_SECTIONS } from "@/config/dcc";
 import { t } from "@/config/dcc/types";
 import { translate as tr } from "@/i18n";
@@ -176,6 +177,7 @@ export const DccChecklist: React.FC = () => {
 
   const redraft = async () => {
     if (!planProjectId || !fileId) return;
+    const session = currentSession();
     setBusy("redraft");
     setNote(null);
     try {
@@ -185,6 +187,9 @@ export const DccChecklist: React.FC = () => {
         direction,
         replace: dmpId,
       });
+      // Redrafted for someone who has signed out since: their answers don't
+      // go on the draft open now, nor is the next person told about them.
+      if (!isCurrentSession(session)) return;
       // The plan is redrafted by now: a failure re-applying the answers
       // isn't answered by redrafting again. The same error goes on, marked.
       if (
@@ -194,13 +199,16 @@ export const DccChecklist: React.FC = () => {
           .reapplyAll(confirmWrite)
           .catch((err: unknown) => {
             throw markRetryUnsafe(err);
-          }))
+          })) &&
+        isCurrentSession(session)
       ) {
         setNote(tr("dcc.ai.notReapplied"));
       }
     } catch (err) {
       // The save before the redraft has said why it failed: once is enough.
       if (err instanceof AnalyzeProposalError && err.code === "not_saved") return;
+      // Asked for by someone who has signed out since: not theirs to see.
+      if (!isCurrentSession(session)) return;
       reportAiError(err, { title: "dcc.ai.redraftFailed", retry: () => void redraft() });
     } finally {
       if (mounted.current) setBusy(null);
@@ -208,6 +216,7 @@ export const DccChecklist: React.FC = () => {
   };
 
   const askSuggestions = async () => {
+    const session = currentSession();
     setBusy("suggest");
     setNote(null);
     const controller = new AbortController();
@@ -215,10 +224,11 @@ export const DccChecklist: React.FC = () => {
     try {
       const list = await dccApi.suggest(dmpId, controller.signal);
       if (controller.signal.aborted || useDccStore.getState().dmpId !== dmpId) return;
+      if (!isCurrentSession(session)) return;
       useDccStore.getState().setSuggestions(list);
       if (list.length === 0) setNote(tr("dcc.ai.noSuggestions"));
     } catch (err) {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && isCurrentSession(session)) {
         reportAiError(err, {
           title: "dcc.ai.suggestFailed",
           retry: () => void askSuggestions(),

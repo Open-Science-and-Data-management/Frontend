@@ -164,12 +164,53 @@ export const useAuthStore = create<AuthState>()(
   ),
 );
 
+/**
+ * Whose sign-in the browser remembers right now. Read from storage, not from
+ * this page's state: another tab may have signed someone else in since.
+ */
+const rememberedUserId = (): unknown => {
+  try {
+    const kept = localStorage.getItem(storageKey("auth"));
+    return kept && JSON.parse(kept)?.state?.userId;
+  } catch {
+    return undefined;
+  }
+};
+
 // A refreshed session may carry an updated user; a failed refresh means the
 // person has to sign in again.
 configureHttp({
   onSession: (session: Session) =>
     useAuthStore.getState().setUser(session.user as unknown as User),
-  onSignedOut: () => useAuthStore.setState({ userId: null, user: null }),
+  onSignedOut: () => {
+    const signOut = () => useAuthStore.setState({ userId: null, user: null });
+    const person = useAuthStore.getState().userId;
+    // Missing where the browser allows no storage: nothing to look after.
+    const storage = useAuthStore.persist?.getOptions().storage;
+    if (!storage || rememberedUserId() === person) return signOut();
+    // What the browser remembers is shared by its tabs, and by now it's
+    // someone else's, or can't be told: this page signs out without writing
+    // to it, so there's no moment when theirs is gone.
+    useAuthStore.persist.setOptions({
+      storage: { ...storage, setItem: () => {} },
+    });
+    try {
+      signOut();
+    } finally {
+      useAuthStore.persist.setOptions({ storage });
+    }
+  },
+  onOtherAccount: (session: Session) => {
+    useAuthStore.setState({ userId: null, user: null });
+    // Signed out here only: what the browser remembers is shared, and must
+    // not have the tab they are signed in on ask them again when it reloads.
+    const user = session.user as unknown as User;
+    const { name, storage, version } = useAuthStore.persist.getOptions();
+    void storage?.setItem(name!, {
+      state: { userId: user.user_id as string, user: shownUser(user) },
+      version,
+    });
+  },
 });
 
 // Records written anywhere in the app are attributed to whoever is signed in.

@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCurrentUser } from "@/store/authStore";
 import type { Project } from "@/types/project";
 import { createProjectOnServer } from "@/store/serverSync";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession } from "@/store/toastStore";
 
 interface CreateProjectDialogProps {
   open: boolean;
@@ -21,7 +21,6 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
   onCreated,
 }) => {
   const say = useT();
-  const toast = useToastStore((s) => s.toast);
   // A citizen researcher has no committee, so their projects sign their own
   // plans off; everyone else's go to the institution's committee.
   const citizen = useCurrentUser()?.account_type === "citizen";
@@ -51,6 +50,7 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
           description: description.trim() || undefined,
         };
         // The server sets the plan mode from the account type itself.
+        const toast = toastForSession();
         let project;
         try {
           project = await createProjectOnServer(input);

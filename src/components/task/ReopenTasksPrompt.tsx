@@ -3,7 +3,7 @@ import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDmpStore } from "@/store/dmpStore";
 import { useTaskStore } from "@/store/taskStore";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession } from "@/store/toastStore";
 import { useT } from "@/i18n";
 
 /**
@@ -18,7 +18,6 @@ export const ReopenTasksPrompt: React.FC = () => {
   const offers = useTaskStore((s) => s.reopenOffers);
   const reopenFromOffer = useTaskStore((s) => s.reopenFromOffer);
   const dismiss = useTaskStore((s) => s.dismissReopenOffer);
-  const toast = useToastStore((s) => s.toast);
   const offer = offers.find((o) => o.dmp_id === openDmpId);
   const [chosen, setChosen] = React.useState<string[]>([]);
 
@@ -70,6 +69,7 @@ export const ReopenTasksPrompt: React.FC = () => {
           size="sm"
           disabled={chosen.length === 0}
           onClick={async () => {
+            const toast = toastForSession();
             const n = await reopenFromOffer(offer.offer_id, chosen);
             setChosen([]);
             if (n === 0) return;

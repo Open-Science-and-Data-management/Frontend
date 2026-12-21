@@ -12,6 +12,7 @@ import {
   validateProposalFile,
 } from "@/components/ui/file-dropzone";
 import { CreateProjectDialog } from "@/components/project/CreateProjectDialog";
+import { currentSession, isCurrentSession } from "@/config/current-user";
 import { estimateCost } from "@/api/aiApi";
 import { useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
@@ -113,6 +114,7 @@ export const Upload: React.FC = () => {
 
   const runAnalysis = async () => {
     if (!file || !projectId) return;
+    const session = currentSession();
     setStage("analyzing");
     setProgressStep(0);
 
@@ -131,6 +133,12 @@ export const Upload: React.FC = () => {
                 signal: controller.signal,
               })
             ).file_id as string);
+      // Whoever signed in since doesn't have it analyzed in their name, nor
+      // on their budget; the page is theirs to start from.
+      if (!isCurrentSession(session)) {
+        setStage("idle");
+        return;
+      }
       uploadedRef.current = { file, projectId, fileId };
       if (!mounted.current) return;
       setProgressStep(1);
@@ -140,6 +148,11 @@ export const Upload: React.FC = () => {
         signal: controller.signal,
       });
       if (!mounted.current || controller.signal.aborted) return;
+      // Analyzed for someone who has signed out since: nobody is moved.
+      if (!isCurrentSession(session)) {
+        setStage("idle");
+        return;
+      }
       // The server marked the project active; show it.
       updateProject(projectId, { status: "active" });
       setProgressStep(PROGRESS_STEPS.length);
@@ -157,6 +170,8 @@ export const Upload: React.FC = () => {
       if (!mounted.current) return;
       setStage("idle");
       if (controller.signal.aborted) return;
+      // Asked for by someone who has signed out since: not theirs to see.
+      if (!isCurrentSession(session)) return;
       // The server no longer has that file: the next try uploads it again.
       if (err instanceof ApiError && err.code.startsWith("file_"))
         uploadedRef.current = null;
@@ -169,6 +184,7 @@ export const Upload: React.FC = () => {
 
   const handleSkipAi = async () => {
     if (!projectId) return;
+    const session = currentSession();
     if (file && !reusableUpload()) {
       try {
         await uploadFile({ file, projectId, purpose: "proposal" });
@@ -176,6 +192,9 @@ export const Upload: React.FC = () => {
         return; // reported by the store
       }
     }
+    // Uploaded for someone who has signed out since: no plan is started in
+    // the next person's name.
+    if (!isCurrentSession(session)) return;
     const dmpId = await startManual(projectId);
     if (dmpId && mounted.current) navigate(editPath(dmpId));
   };

@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { useNotificationStore } from "@/store/notificationStore";
 import { useCurrentUser } from "@/store/authStore";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession } from "@/store/toastStore";
 import { isReviewer } from "@/config/roles";
 import type { Notification } from "@/types/notification";
 import { cn } from "@/utils/cn";
@@ -38,19 +38,21 @@ export const Notifications: React.FC = () => {
   const markAll = useNotificationStore((s) => s.markAllRead);
   const removeOne = useNotificationStore((s) => s.remove);
   const clearAll = useNotificationStore((s) => s.clearAll);
-  const toast = useToastStore((s) => s.toast);
 
   React.useEffect(() => {
     void load().catch(() => undefined);
   }, [load]);
 
   // Something thrown that isn't an error gives no reason to show.
-  const failed = (title: MessageKey) => (err: unknown) =>
-    toast({
-      title: { key: title },
-      description: err instanceof Error ? errorText(err).message : undefined,
-      variant: "destructive",
-    });
+  const failed = (title: MessageKey) => {
+    const toast = toastForSession();
+    return (err: unknown) =>
+      toast({
+        title: { key: title },
+        description: err instanceof Error ? errorText(err).message : undefined,
+        variant: "destructive",
+      });
+  };
   const markAllRead = () =>
     void markAll().catch(failed("notifications.markFailed"));
   const remove = (id: string) =>

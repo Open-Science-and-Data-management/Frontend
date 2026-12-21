@@ -1013,6 +1013,9 @@ export const useDmpStore = create<DmpDraftState>()(
         if (hasConflict(session)) return false;
         writeEditor(session, { saveState: "saving" });
         const { refused } = session;
+        // Whose save this is: refused, it's sent again only for them, never
+        // in the name of whoever signed in meanwhile.
+        const signedIn = currentSession();
         const attempt = async (draft: DmpDraft, revision: number) => {
           let send = withoutRefused(draft, refused);
           // Each refusal holds back one part; a draft only has so many.
@@ -1023,6 +1026,7 @@ export const useDmpStore = create<DmpDraftState>()(
               writeEditor(session, { revision: saved.draft_revision });
               return;
             } catch (err) {
+              if (!isCurrentSession(signedIn)) throw err;
               const part = tries < 25 ? refusedPart(send, err) : null;
               if (!part) throw err;
               refused.set(part.key, {
@@ -1037,6 +1041,7 @@ export const useDmpStore = create<DmpDraftState>()(
           try {
             await attempt(start.draft, start.revision);
           } catch (err) {
+            if (!isCurrentSession(signedIn)) throw err;
             if (!(err instanceof ApiError) || err.code !== "draft_conflict")
               throw err;
             // Someone saved first: take theirs, put ours on top. Rebase
@@ -1256,6 +1261,7 @@ export const useDmpStore = create<DmpDraftState>()(
         const signedIn = currentSession();
         const stale = () => !isCurrentSession(signedIn);
         if (!(await get().flushDraft(id))) return false;
+        if (stale()) return false;
         // The revision of this plan as its last save left it, wherever its
         // editor state is now (open, or parked if another plan was opened
         // meanwhile). Never the open editor's: that may be another plan's.
@@ -1526,8 +1532,11 @@ export const useDmpStore = create<DmpDraftState>()(
               await get()
                 .refreshDmp(id)
                 .catch(() => {});
+            // Not for the next person's screen to go on with.
+            if (!isCurrentSession(signedIn)) return false;
             return true;
           } catch (err) {
+            if (!isCurrentSession(signedIn)) return false;
             return failWith("planAction.unarchiveFailed", err);
           }
         },
@@ -1589,6 +1598,7 @@ export const useDmpStore = create<DmpDraftState>()(
           ),
 
         approveDmp: async (dmpId, approver, note) => {
+          const signedIn = currentSession();
           try {
             const record = await get().refreshDmp(dmpId);
             const pending = record?.versions.find(
@@ -1601,14 +1611,20 @@ export const useDmpStore = create<DmpDraftState>()(
               approver.position,
               note,
             );
+            // Decided, for who decided it. Once someone else signs in: no
+            // refetch in their name, no success for their screen to show.
+            if (!isCurrentSession(signedIn)) return false;
             await get().refreshDmp(dmpId);
+            if (!isCurrentSession(signedIn)) return false;
             return true;
           } catch (err) {
+            if (!isCurrentSession(signedIn)) return false;
             return failWith("planAction.approveFailed", err);
           }
         },
 
         returnDmp: async (dmpId, approver, note) => {
+          const signedIn = currentSession();
           try {
             const record = await get().refreshDmp(dmpId);
             const pending = record?.versions.find(
@@ -1621,9 +1637,14 @@ export const useDmpStore = create<DmpDraftState>()(
               approver.position,
               note,
             );
+            // Decided, for who decided it. Once someone else signs in: no
+            // refetch in their name, no success for their screen to show.
+            if (!isCurrentSession(signedIn)) return false;
             await get().refreshDmp(dmpId);
+            if (!isCurrentSession(signedIn)) return false;
             return true;
           } catch (err) {
+            if (!isCurrentSession(signedIn)) return false;
             return failWith("planAction.returnFailed", err);
           }
         },
@@ -1896,6 +1917,8 @@ export const useDmpStore = create<DmpDraftState>()(
               .catch((err: unknown) => {
                 throw markRetryUnsafe(err);
               });
+            if (!isCurrentSession(signedIn))
+              return { coverage: "ok" as Coverage, dmpId, opened: false };
             // The server doesn't report coverage; a draft that leaves much of
             // the submission checklist open counts as thin.
             const unmet = record?.readiness?.unmet_items.length ?? 0;
@@ -1923,6 +1946,9 @@ export const useDmpStore = create<DmpDraftState>()(
           const from = get().openDmpId;
           try {
             let plan = await dmpsApi.create(projectId);
+            // Made for someone who has signed out since: not opened here,
+            // and nothing more is saved to it in the next person's name.
+            if (!isCurrentSession(signedIn)) return undefined;
             // Written in Thai unless the researcher changes it. Saved before
             // the plan opens, so every copy loaded afterwards has it; a
             // local edit would race the fetch that opening starts.
@@ -1942,7 +1968,6 @@ export const useDmpStore = create<DmpDraftState>()(
                   draft_revision: saved.draft_revision,
                 };
             }
-            // Made for someone who has signed out since: not opened here.
             if (!isCurrentSession(signedIn)) return undefined;
             if (startedUnder !== openGeneration || get().openDmpId !== from) {
               putRecord(toRecord(plan));
@@ -1952,6 +1977,7 @@ export const useDmpStore = create<DmpDraftState>()(
             load(plan);
             return plan.dmp_id;
           } catch (err) {
+            if (!isCurrentSession(signedIn)) return undefined;
             failWith("planAction.startFailed", err);
             return undefined;
           }
@@ -1983,6 +2009,8 @@ export const useDmpStore = create<DmpDraftState>()(
           }));
           try {
             if (!(await get().flushDraft(id))) return;
+            // Not run in the next person's name, nor on their budget.
+            if (stale()) return;
             await runAiAction(id, "regenerate-field", {
               path: field.path,
               label,
@@ -2113,20 +2141,27 @@ export const useDmpStore = create<DmpDraftState>()(
           const session = sessionOf(id);
           stopTimer(session);
           await session.queue;
+          // Once someone else signs in, nothing is archived or discarded in
+          // their name, and the plan open now is theirs.
+          if (!isCurrentSession(signedIn)) return "kept";
           try {
             if (record && record.versions.length > 0) {
               // Submitted: only the unsubmitted edits go.
               await dmpsApi.discard(id);
+              if (!isCurrentSession(signedIn)) return "kept";
               await get().refreshDmp(id);
+              if (!isCurrentSession(signedIn)) return "kept";
               clear();
               return "discarded";
             }
             // Never submitted: set aside, never deleted.
             const archived = await dmpsApi.archive(id);
-            if (isCurrentSession(signedIn)) putRecord(toRecord(archived));
+            if (!isCurrentSession(signedIn)) return "kept";
+            putRecord(toRecord(archived));
             clear();
             return "archived";
           } catch (err) {
+            if (!isCurrentSession(signedIn)) return "kept";
             failWith("planAction.leaveFailed", err);
             return "kept";
           }

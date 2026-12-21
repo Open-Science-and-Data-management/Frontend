@@ -20,6 +20,13 @@ export const seesPlans = (role: User["role"] | undefined): boolean =>
   isResearcher(role) || isReviewer(role);
 
 /**
+ * Who has notifications. Not admin: the server refuses them every request
+ * for any (403), so the app neither offers them nor asks.
+ */
+export const hasNotifications = (role: User["role"] | undefined): boolean =>
+  role !== undefined && role !== "admin";
+
+/**
  * Where each side starts after signing in. Both start at "/", which shows each
  * side its own dashboard; kept as a function so that can change in one place.
  */

@@ -26,7 +26,7 @@ import type { LucideIcon } from "lucide-react";
 import { LifecycleStage, Priority } from "@/types/task";
 import type { Task } from "@/types/task";
 import { hasRecordedWork, useTaskStore } from "@/store/taskStore";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession, useToastStore } from "@/store/toastStore";
 import { usePlanModeFor } from "@/hooks/usePlanMode";
 import { useDmpStore } from "@/store/dmpStore";
 import { Button } from "@/components/ui/button";
@@ -284,8 +284,9 @@ const TaskRow: React.FC<TaskRowProps> = ({
     }
     // Closing still runs the evidence rule — a table cell is not a shortcut
     // past the gate the tick box and the board both answer to.
+    const tell = toastForSession();
     if (await completeTask(id))
-      toast({ title: { key: "task.closed" }, description: task.title });
+      tell({ title: { key: "task.closed" }, description: task.title });
   };
 
   const commitTitle = () => {

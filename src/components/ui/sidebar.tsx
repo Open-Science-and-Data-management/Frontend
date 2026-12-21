@@ -40,18 +40,12 @@ const BADGE_TEXT: Record<BadgeKind, MessageKey> = {
   reviews: "nav.badge.waiting",
 };
 
-/** Admin has no plan screens; only what every account has. */
+/** Admin has no plan screens and no notifications. */
 const ADMIN_SECTIONS: SidebarSection[] = [
   {
     label: "nav.section.admin",
     items: [
       { label: "nav.dashboard", to: "/", icon: Home },
-      {
-        label: "nav.notifications",
-        to: "/notifications",
-        icon: Bell,
-        badge: "notifications",
-      },
       { label: "nav.settings", to: "/settings", icon: SettingsIcon },
       { label: "nav.help", to: "/help", icon: HelpCircle },
     ],

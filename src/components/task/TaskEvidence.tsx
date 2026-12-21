@@ -1,5 +1,6 @@
 import React from "react";
 import { useDates } from "@/i18n/dates";
+import { currentSession, isCurrentSession } from "@/config/current-user";
 import { useQuotaStore } from "@/store/quotaStore";
 import { reportAiError, syncQuota } from "@/store/aiErrors";
 import {
@@ -22,7 +23,7 @@ import { useProjectStore } from "@/store/projectStore";
 import { useDmpStore } from "@/store/dmpStore";
 import { useCurrentUser } from "@/store/authStore";
 import { userFullName } from "@/schemas/user";
-import { useToastStore } from "@/store/toastStore";
+import { toastForSession, useToastStore } from "@/store/toastStore";
 import { draftChecklist } from "@/api/aiResults";
 import { totalTokens } from "@/api/aiContract";
 import {
@@ -131,6 +132,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
       });
       return;
     }
+    const session = currentSession();
     setUploading(true);
     try {
       const record = await uploadFile({
@@ -138,6 +140,9 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
         projectId,
         purpose: "task_deliverable",
       });
+      // Uploaded for someone who has signed out since: nothing more is
+      // recorded in the next person's name, nor told to them.
+      if (!isCurrentSession(session)) return;
       setEvidence(taskId, {
         type: "file",
         ref: record.file_id as string,
@@ -157,10 +162,11 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
   };
 
   const close = async () => {
+    const tell = toastForSession();
     if (await completeTask(taskId)) {
-      toast({ title: { key: "task.closed" }, description: task.title });
+      tell({ title: { key: "task.closed" }, description: task.title });
     } else {
-      toast({
+      tell({
         title: { key: "task.evidenceNeeded" },
         description: copy.hint,
         variant: "destructive",
@@ -169,6 +175,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
   };
 
   const redraft = async () => {
+    const session = currentSession();
     setRedrafting(true);
     try {
       // The server drafts for this task's own output, found from the task.
@@ -177,6 +184,8 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
         taskId,
         direction,
       );
+      // As for a file: once someone else signs in, it stops quietly.
+      if (!isCurrentSession(session)) return;
       if (steps.length === 0) {
         toast({
           title: { key: "task.noStepsBack" },
@@ -195,6 +204,7 @@ export const TaskEvidence: React.FC<TaskEvidenceProps> = ({ task }) => {
       });
       setDirection("");
     } catch (err) {
+      if (!isCurrentSession(session)) return;
       reportAiError(err, { title: "task.draftStepsFailed", retry: redraft });
     } finally {
       setRedrafting(false);

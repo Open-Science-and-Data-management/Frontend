@@ -1,10 +1,5 @@
 import { API_BASE_URL } from "@/config/api-mode";
-import {
-  ApiError,
-  hasAccessToken,
-  refreshSession,
-  getAccessToken,
-} from "@/api/http";
+import { ApiError, asSender } from "@/api/http";
 import { AiError, type AiUsage } from "@/api/aiContract";
 
 /**
@@ -92,10 +87,13 @@ export const streamAiAction = async (
     idempotencyKey?: string;
   } = {},
 ): Promise<StreamResult> => {
-  if (!hasAccessToken()) await refreshSession();
+  // The run is this person's, and counts against their budget: it's sent
+  // with their token or not at all.
+  const sender = asSender();
+  const token = sender.token() ?? (await sender.renew());
   const key = opts.idempotencyKey ?? newKey();
 
-  const send = () =>
+  const send = (token: string | null) =>
     fetch(`${API_BASE_URL}${path}`, {
       method: "POST",
       credentials: "include",
@@ -104,19 +102,18 @@ export const streamAiAction = async (
         "Content-Type": "application/json",
         Accept: "text/event-stream",
         "Idempotency-Key": key,
-        ...(getAccessToken()
-          ? { Authorization: `Bearer ${getAccessToken()}` }
-          : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(body),
     });
 
   let response: Response;
   try {
-    response = await send();
-    if (response.status === 401 && (await refreshSession()))
-      response = await send();
+    response = await send(token);
+    const renewed = response.status === 401 ? await sender.renew() : null;
+    if (renewed) response = await send(renewed);
   } catch (err) {
+    if (err instanceof ApiError) throw err;
     if ((err as Error)?.name === "AbortError")
       throw new AiError({
         code: "aborted",

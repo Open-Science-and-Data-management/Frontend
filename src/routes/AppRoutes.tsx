@@ -5,6 +5,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { useT } from "@/i18n";
 import { useCurrentUser } from "@/store/authStore";
 import {
+  hasNotifications,
   homePathFor,
   isReviewer,
   isResearcher,
@@ -16,7 +17,7 @@ import {
  * old bookmark, a notification link — goes to your own start page instead.
  */
 const ForSide: React.FC<{
-  side: "researcher" | "reviewer" | "plans";
+  side: "researcher" | "reviewer" | "plans" | "notifications";
   children: React.ReactElement;
 }> = ({ side, children }) => {
   const role = useCurrentUser()?.role;
@@ -25,7 +26,9 @@ const ForSide: React.FC<{
       ? isReviewer(role)
       : side === "researcher"
         ? isResearcher(role)
-        : seesPlans(role);
+        : side === "notifications"
+          ? hasNotifications(role)
+          : seesPlans(role);
   return onSide ? children : <Navigate to={homePathFor(role)} replace />;
 };
 
@@ -38,6 +41,10 @@ const reviewer = (element: React.ReactElement) => (
 /** Screens about plans and their projects: not for admin. */
 const plans = (element: React.ReactElement) => (
   <ForSide side="plans">{element}</ForSide>
+);
+/** Not for admin, who has none. */
+const notified = (element: React.ReactElement) => (
+  <ForSide side="notifications">{element}</ForSide>
 );
 
 /**
@@ -140,7 +147,7 @@ const AppRoutes: React.FC = () => {
 
         {/* Both sides */}
         <Route path="/" element={<DashboardHome />} />
-        <Route path="/notifications" element={<Notifications />} />
+        <Route path="/notifications" element={notified(<Notifications />)} />
         {/* The dashboard has always lived at "/". */}
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="/drafts" element={<Navigate to="/dmps" replace />} />
