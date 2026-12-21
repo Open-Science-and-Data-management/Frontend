@@ -135,12 +135,11 @@ const DATA = [
 const MONTHS = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
 /**
  * Pieces drawn by shared parts outside this batch, named so they can't hide
- * anything else: the confirm dialog's close button, and the status word the
- * shared status box puts before the reason a task can't be closed yet (the
- * reason itself is this batch's, and is checked).
+ * anything else: the status word the shared status box puts before the
+ * reason a task can't be closed yet (the reason itself is this batch's, and
+ * is checked).
  */
 const OUTSIDE: [RegExp, string][] = [
-  [/^aria-label:Close$/, "confirm-dialog.tsx"],
   [
     /^aria-label:(To Do|In Progress|Done|Cancelled): /,
     "TaskMeta.tsx (TaskStatusBox)",

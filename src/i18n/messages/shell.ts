@@ -2,6 +2,9 @@ import type { Text } from "./text";
 
 /** The app shell: navbar, sidebar, account menu, people and account names. */
 export const shellMessages = {
+  // Dialogs: the close button (×) of the confirm dialog
+  "dialog.close": { th: "ปิด", en: "Close" },
+
   // Shell: navbar, sidebar, account menu
   "meta.description": {
     th: "เขียนแผนจัดการข้อมูลวิจัยด้วยความช่วยเหลือจาก AI โดยมีคนตรวจและอนุมัติ",

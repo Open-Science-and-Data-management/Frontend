@@ -150,11 +150,9 @@ const DATA = () => [
 const MONTHS = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
 /**
  * Pieces drawn by shared parts outside this batch, named so they can't hide
- * anything else: the confirm dialog's close button.
+ * anything else: none left (the confirm dialog's close button is localized).
  */
-const OUTSIDE: [RegExp, string][] = [
-  [/^aria-label:Close$/, "confirm-dialog.tsx"],
-];
+const OUTSIDE: [RegExp, string][] = [];
 const englishIn = (entry: string) => {
   let rest = entry;
   for (const [pattern] of OUTSIDE) rest = rest.replace(pattern, "");
