@@ -11,8 +11,6 @@ import { CostList } from "@/components/dmp/CostList";
 import { DatasetCard } from "@/components/dmp/DatasetCard";
 import { DmpReview } from "@/components/dmp/DmpReview";
 import { PlanChanges } from "@/components/dmp/PlanChanges";
-import { FileList } from "@/components/file/FileList";
-import { CreateProjectDialog } from "@/components/project/CreateProjectDialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ConfirmProvider, useConfirm } from "@/components/ui/confirm-provider";
 import { Stepper } from "@/components/ui/stepper";
@@ -29,7 +27,6 @@ import {
 } from "@/schemas/madmp/vocabularies";
 import { useDmpStore } from "@/store/dmpStore";
 import { useNotificationStore } from "@/store/notificationStore";
-import { useProjectStore } from "@/store/projectStore";
 import { useToastStore } from "@/store/toastStore";
 import type { Dataset } from "@/types/dataset";
 import englishBefore from "./editorWordsEnglish.fixture.json";
@@ -449,25 +446,6 @@ describe("what's chosen and saved doesn't change with the language", () => {
 describe("a dialog still wholly in English keeps an English button", () => {
   // These screens aren't localized yet; one Thai button wouldn't help.
   const english: Record<string, [() => Promise<void>, string]> = {
-    "removing a file": [
-      async () => {
-        useProjectStore.setState({
-          projects: [{ project_id: "p1", project_name: "Reef" }],
-          files: [
-            {
-              file_id: "f1",
-              project_id: "p1",
-              filename: "notes.docx",
-              purpose: "evidence",
-              uploaded_at: new Date(2026, 0, 1),
-            },
-          ],
-        } as never);
-        await show(() => <FileList projectId="p1" />);
-        await click(host.querySelector('[aria-label="Remove notes.docx"]'));
-      },
-      "Keep",
-    ],
     "clearing notifications": [
       async () => {
         useNotificationStore.setState({
@@ -492,11 +470,6 @@ describe("a dialog still wholly in English keeps an English button", () => {
         );
       },
       "Keep",
-    ],
-    "creating a project": [
-      () =>
-        show(() => <CreateProjectDialog open onOpenChange={() => undefined} />),
-      "Cancel",
     ],
   };
   for (const [name, [reach, word]] of Object.entries(english))

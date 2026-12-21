@@ -2,6 +2,7 @@ import React from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { FolderKanban } from "lucide-react";
+import { useT } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectCard } from "@/components/project/ProjectCard";
@@ -11,6 +12,7 @@ import { useCurrentUser } from "@/store/authStore";
 import { isReviewer } from "@/config/roles";
 
 export const Projects: React.FC = () => {
+  const say = useT();
   const navigate = useNavigate();
   const allProjects = useProjectStore((s) => s.projects);
   const reviewer = isReviewer(useCurrentUser()?.role);
@@ -25,36 +27,40 @@ export const Projects: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Projects | DMP-Researcher</title>
+        <title>{say("project.pageTitle")}</title>
       </Helmet>
 
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {say("nav.projects")}
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {reviewer
-                ? "Projects whose plans your committee approves, with their plans, files and progress."
-                : "Each project holds one proposal, its DMP, files, and team."}
+              {reviewer ? say("project.introReviewer") : say("project.intro")}
             </p>
           </div>
           {!reviewer && (
-            <Button onClick={() => setCreateOpen(true)}>New project</Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              {say("project.new")}
+            </Button>
           )}
         </div>
 
         {projects.length === 0 ? (
           <EmptyState
             icon={FolderKanban}
-            title="No projects yet"
+            title={say("project.none")}
             description={
               reviewer
-                ? "Projects appear here once researchers create them."
-                : "Create a project, then upload its proposal to generate a DMP."
+                ? say("project.noneHintReviewer")
+                : say("project.noneHint")
             }
             action={
               reviewer ? undefined : (
-                <Button onClick={() => setCreateOpen(true)}>New project</Button>
+                <Button onClick={() => setCreateOpen(true)}>
+                  {say("project.new")}
+                </Button>
               )
             }
           />

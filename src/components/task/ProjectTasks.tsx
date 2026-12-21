@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { ListChecks } from "lucide-react";
+import { useT, valueText } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -27,6 +28,7 @@ export const ProjectTasks: React.FC<{
   projectId: string;
   readOnly?: boolean;
 }> = ({ projectId, readOnly }) => {
+  const say = useT();
   const navigate = useNavigate();
   const tasks = useTaskStore((s) => s.tasks);
   const dmps = useDmpStore((s) => s.dmps);
@@ -76,10 +78,14 @@ export const ProjectTasks: React.FC<{
     <section className="space-y-4 rounded-lg border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-semibold">Progress &amp; tasks</h2>
+          <h2 className="font-semibold">{say("project.tasks")}</h2>
           <p className="text-xs text-muted-foreground">
-            {projectTasks.length} task{projectTasks.length === 1 ? "" : "s"} for
-            this project.
+            {say(
+              projectTasks.length === 1
+                ? "project.tasksCount.one"
+                : "project.tasksCount.other",
+              { count: projectTasks.length },
+            )}
           </p>
         </div>
         {!readOnly && (
@@ -88,7 +94,7 @@ export const ProjectTasks: React.FC<{
             size="sm"
             onClick={() => navigate("/tasks")}
           >
-            Open My Tasks
+            {say("project.openTasks")}
           </Button>
         )}
       </div>
@@ -96,27 +102,36 @@ export const ProjectTasks: React.FC<{
       {projectTasks.length === 0 ? (
         <EmptyState
           icon={ListChecks}
-          title="No tasks yet"
-          description="Tasks are generated once this project's DMP is approved."
+          title={say("project.noTasks")}
+          description={say("project.noTasksHint")}
         />
       ) : (
         <>
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Lifecycle progress</span>
+              <span>{say("project.lifecycle")}</span>
               <span className="tabular-nums">{overall}%</span>
             </div>
-            <ProgressBar value={overall} label="Project lifecycle progress" />
+            <ProgressBar
+              value={overall}
+              label={say("project.lifecycleLabel")}
+            />
             <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground">
               {tracked.map((s) => (
                 <span key={s.stage} className="capitalize">
-                  {s.stage} {s.done}/{s.total}
+                  {say(`task.stage.${s.stage}`)} {s.done}/{s.total}
                 </span>
               ))}
               {datasets && datasets.length > 0 && (
                 <span>
-                  Outputs:{" "}
-                  {datasets.map((d) => d.status).join(", ") || "planned"}
+                  {say("project.outputs", {
+                    statuses:
+                      datasets
+                        .map((d) =>
+                          valueText("enum.datasetStatus", d.status, say),
+                        )
+                        .join(", ") || say("enum.datasetStatus.planned"),
+                  })}
                 </span>
               )}
             </div>
@@ -140,7 +155,7 @@ export const ProjectTasks: React.FC<{
 
               {filters.visible.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  No tasks match these filters.
+                  {say("task.page.noMatch")}
                 </p>
               ) : view === "table" ? (
                 <TaskTable

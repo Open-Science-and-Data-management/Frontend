@@ -1,4 +1,5 @@
 import React from "react";
+import { useT, valueText } from "@/i18n";
 import { useDates } from "@/i18n/dates";
 import { Helmet } from "react-helmet-async";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -19,6 +20,7 @@ import { planHome } from "@/routes/planRoutes";
 
 export const ProjectDetail: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
+  const say = useT();
   const navigate = useNavigate();
   const dates = useDates();
   const { projects, files, members, getUser, getResearcherFor } =
@@ -34,9 +36,9 @@ export const ProjectDetail: React.FC = () => {
   if (!project) {
     return (
       <div className="flex h-[60vh] flex-col items-center justify-center gap-3 text-center">
-        <p className="text-lg font-medium">Project not found</p>
+        <p className="text-lg font-medium">{say("project.notFound")}</p>
         <Button variant="outline" asChild>
-          <Link to="/projects">Back to projects</Link>
+          <Link to="/projects">{say("project.back")}</Link>
         </Button>
       </div>
     );
@@ -74,7 +76,7 @@ export const ProjectDetail: React.FC = () => {
             onClick={() => navigate("/projects")}
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Projects
+            {say("nav.projects")}
           </Button>
 
           <div className="flex items-start justify-between gap-4">
@@ -83,21 +85,26 @@ export const ProjectDetail: React.FC = () => {
                 {project.project_name}
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                {project.description || "No description yet."}
+                {project.description || say("dmpCard.noDescription")}
               </p>
               {reviewer && researcher && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Researcher: {userFullName(researcher)} · {researcher.email}
+                  {say("project.researcher", {
+                    name: userFullName(researcher),
+                    email: researcher.email,
+                  })}
                 </p>
               )}
             </div>
-            <StatusBadge status={project.status} />
+            <StatusBadge status={project.status}>
+              {valueText("project.status", project.status, say)}
+            </StatusBadge>
           </div>
         </div>
         <ProjectTasks projectId={id} readOnly={reviewer} />
         <div className="grid gap-4 *:min-w-0 md:grid-cols-2">
           <section className="rounded-lg border bg-card p-5">
-            <h2 className="font-semibold">Proposal</h2>
+            <h2 className="font-semibold">{say("project.proposal")}</h2>
             {proposal ? (
               <>
                 <div className="mt-3 flex items-center gap-3">
@@ -107,21 +114,22 @@ export const ProjectDetail: React.FC = () => {
                       {proposal.filename}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {formatBytes(proposal.metadata?.byte_size)} ·{" "}
+                      {formatBytes(proposal.metadata?.byte_size, say)} ·{" "}
                       {dates.date(proposal.uploaded_at, "date")}
                     </p>
                   </div>
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">
                   {supersededProposals.length > 0
-                    ? `${supersededProposals.length} earlier ${
+                    ? say(
                         supersededProposals.length === 1
-                          ? "version"
-                          : "versions"
-                      } kept below for provenance.`
+                          ? "project.earlierProposals.one"
+                          : "project.earlierProposals.other",
+                        { count: supersededProposals.length },
+                      )
                     : reviewer
-                      ? "The proposal this project's plan was drafted from."
-                      : "A project has one active proposal. Uploading another keeps this one as a previous version."}
+                      ? say("project.draftedFrom")
+                      : say("project.oneProposal")}
                 </p>
                 {!reviewer && (
                   <Button
@@ -130,15 +138,18 @@ export const ProjectDetail: React.FC = () => {
                     variant="outline"
                     onClick={() => navigate(`/upload?project=${id}`)}
                   >
-                    Replace proposal
+                    {say("project.replaceProposal")}
                   </Button>
                 )}
               </>
             ) : (
               <>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  No proposal uploaded yet.
-                  {!reviewer && " The DMP is generated from it."}
+                  {say(
+                    reviewer
+                      ? "project.noProposalYet"
+                      : "project.noProposalYetOwn",
+                  )}
                 </p>
                 {!reviewer && (
                   <Button
@@ -146,7 +157,7 @@ export const ProjectDetail: React.FC = () => {
                     size="sm"
                     onClick={() => navigate(`/upload?project=${id}`)}
                   >
-                    Upload proposal
+                    {say("dash.uploadProposal")}
                   </Button>
                 )}
               </>
@@ -155,7 +166,9 @@ export const ProjectDetail: React.FC = () => {
 
           <section className="rounded-lg border bg-card p-5">
             <h2 className="font-semibold">
-              Data Management Plan{plans.length > 1 ? "s" : ""}
+              {say(
+                plans.length > 1 ? "project.plans.other" : "project.plans.one",
+              )}
             </h2>
             {plans.length > 0 ? (
               <ul className="mt-3 space-y-3">
@@ -181,17 +194,23 @@ export const ProjectDetail: React.FC = () => {
                           </StatusBadge>
                           {plan.active_version !== undefined && (
                             <Chip variant="neutral">
-                              v{plan.active_version} in force
+                              {say("project.planInForce", {
+                                number: plan.active_version,
+                              })}
                             </Chip>
                           )}
                           {pending && plan.active_version !== undefined && (
                             <Chip variant="warn">
-                              v{pending.number} awaiting decision
+                              {say("project.planWaiting", {
+                                number: pending.number,
+                              })}
                             </Chip>
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Updated {dates.ago(plan.updated_at)}
+                          {say("dmpCard.updated", {
+                            when: dates.ago(plan.updated_at),
+                          })}
                         </p>
                       </div>
                       {reviewer ? (
@@ -201,7 +220,11 @@ export const ProjectDetail: React.FC = () => {
                           asChild
                         >
                           <Link to={`/review/${plan.dmp_id}`}>
-                            {pending ? "Review" : "View"}
+                            {say(
+                              pending
+                                ? "reviewQueue.review"
+                                : "reviewQueue.view",
+                            )}
                           </Link>
                         </Button>
                       ) : (
@@ -210,7 +233,7 @@ export const ProjectDetail: React.FC = () => {
                           variant="outline"
                           onClick={() => openPlan(plan)}
                         >
-                          Open
+                          {say("task.open")}
                         </Button>
                       )}
                     </li>
@@ -219,13 +242,12 @@ export const ProjectDetail: React.FC = () => {
               </ul>
             ) : reviewer ? (
               <p className="mt-2 text-sm text-muted-foreground">
-                The researcher hasn't started a plan for this project yet.
+                {say("project.noPlanReviewer")}
               </p>
             ) : (
               <>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  No DMP yet. Generate one from the proposal, or fill it in by
-                  hand.
+                  {say("project.noPlan")}
                 </p>
                 <Button
                   className="mt-3"
@@ -234,7 +256,7 @@ export const ProjectDetail: React.FC = () => {
                   onClick={() => navigate(`/upload?project=${id}`)}
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                  Generate DMP
+                  {say("project.generate")}
                 </Button>
               </>
             )}
@@ -244,7 +266,7 @@ export const ProjectDetail: React.FC = () => {
         <FileList projectId={id} readOnly={reviewer} />
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Team</h2>
+          <h2 className="text-lg font-semibold">{say("project.team")}</h2>
           <ul className="space-y-2">
             {projectMembers.map((member) => {
               const user = getUser(member.user_id);
@@ -258,7 +280,7 @@ export const ProjectDetail: React.FC = () => {
                       {user ? userFullName(user) : member.user_id}
                       {member.user_id === userId && (
                         <span className="ml-1.5 text-xs text-muted-foreground">
-                          (you)
+                          {say("project.you")}
                         </span>
                       )}
                     </p>
@@ -268,7 +290,9 @@ export const ProjectDetail: React.FC = () => {
                       </p>
                     )}
                   </div>
-                  <Chip variant="neutral">{member.project_role}</Chip>
+                  <Chip variant="neutral">
+                    {valueText("project.role", member.project_role, say)}
+                  </Chip>
                 </li>
               );
             })}

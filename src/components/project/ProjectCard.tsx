@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ClipboardCheck, FileText, Users } from "lucide-react";
+import { useT, valueText } from "@/i18n";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useProjectStore } from "@/store/projectStore";
 import { useDmpLibrary } from "@/hooks/useDmpLibrary";
@@ -11,6 +12,7 @@ interface ProjectCardProps {
 }
 
 export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
+  const say = useT();
   const { files, members } = useProjectStore();
   const id = project.project_id as string;
   const fileCount = files.filter((f) => f.project_id === id).length;
@@ -30,28 +32,35 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
         <div className="min-w-0">
           <p className="font-semibold">{project.project_name}</p>
           <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-            {project.description || "No description yet."}
+            {project.description || say("dmpCard.noDescription")}
           </p>
         </div>
-        <StatusBadge status={project.status} />
+        <StatusBadge status={project.status}>
+          {valueText("project.status", project.status, say)}
+        </StatusBadge>
       </div>
 
       <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <FileText className="h-3.5 w-3.5" />
-          {fileCount} {fileCount === 1 ? "file" : "files"}
+          {say(fileCount === 1 ? "project.files.one" : "project.files.other", {
+            count: fileCount,
+          })}
         </span>
         <span className="flex items-center gap-1.5">
           <Users className="h-3.5 w-3.5" />
-          {memberCount} {memberCount === 1 ? "member" : "members"}
+          {say(
+            memberCount === 1 ? "project.members.one" : "project.members.other",
+            { count: memberCount },
+          )}
         </span>
         {!hasProposal && (
-          <span className="text-warn">No proposal uploaded</span>
+          <span className="text-warn">{say("project.noProposal")}</span>
         )}
         {awaitingReview && (
           <span className="flex items-center gap-1.5 text-warn">
             <ClipboardCheck className="h-3.5 w-3.5" />
-            Waiting on the committee
+            {say("project.waiting")}
           </span>
         )}
       </div>

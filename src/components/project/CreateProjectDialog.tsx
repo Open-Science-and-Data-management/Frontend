@@ -1,4 +1,6 @@
 import React from "react";
+import { errorText } from "@/api/errorText";
+import { useT } from "@/i18n";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +20,7 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
   onOpenChange,
   onCreated,
 }) => {
+  const say = useT();
   const toast = useToastStore((s) => s.toast);
   // A citizen researcher has no committee, so their projects sign their own
   // plans off; everyone else's go to the institution's committee.
@@ -37,10 +40,10 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
         if (!next) reset();
         onOpenChange(next);
       }}
-      title="New project"
-      description="A project holds your proposal, its DMP, files, and team."
-      confirmLabel="Create project"
-      cancelLabel="Cancel"
+      title={say("project.new")}
+      description={say("project.create.intro")}
+      confirmLabel={say("project.create.submit")}
+      cancelLabel={say("dialog.cancel")}
       onConfirm={async () => {
         if (!name.trim()) return;
         const input = {
@@ -53,8 +56,8 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
           project = await createProjectOnServer(input);
         } catch (err) {
           toast({
-            title: "Project not created",
-            description: err instanceof Error ? err.message : undefined,
+            title: { key: "project.create.failed" },
+            description: errorText(err).message,
             variant: "destructive",
           });
           return;
@@ -70,13 +73,13 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
             htmlFor="project-name"
             className="mb-1 block text-sm font-medium"
           >
-            Project name
+            {say("project.create.name")}
           </label>
           <Input
             id="project-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Urban Pollinator Genomics"
+            placeholder={say("project.create.namePlaceholder")}
           />
         </div>
         <div>
@@ -84,20 +87,20 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
             htmlFor="project-description"
             className="mb-1 block text-sm font-medium"
           >
-            Description (optional)
+            {say("project.create.description")}
           </label>
           <Textarea
             id="project-description"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="What is this project about?"
+            placeholder={say("project.create.descriptionPlaceholder")}
           />
         </div>
         <p className="rounded-md bg-muted/60 p-2 text-xs text-muted-foreground">
           {citizen
-            ? "As a citizen researcher you finalize this project's plans yourself. There's no committee review."
-            : "This project's plans go to your institution's committee for approval."}
+            ? say("project.create.citizen")
+            : say("project.create.institutional")}
         </p>
       </div>
     </ConfirmDialog>

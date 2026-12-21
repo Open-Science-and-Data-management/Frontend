@@ -94,6 +94,22 @@ export const messageText = (
       ? t(message.key, message.vars)
       : message.key;
 
+/**
+ * A stored value ("active", "committee") in words, by the message named
+ * `prefix.value`. One the app has no words for, or none at all, shows as it
+ * is rather than breaking whatever shows it.
+ */
+export const valueText = (
+  prefix: string,
+  value: string | undefined,
+  t: (key: MessageKey) => string,
+): string => {
+  const key = `${prefix}.${value}`;
+  return Object.prototype.hasOwnProperty.call(messages, key)
+    ? t(key as MessageKey)
+    : (value ?? "");
+};
+
 /** The chosen language, re-rendering the component when it changes. */
 export const useLocale = (): Locale => useLocaleStore((s) => s.locale);
 

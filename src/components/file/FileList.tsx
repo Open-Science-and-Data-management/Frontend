@@ -1,4 +1,5 @@
 import React from "react";
+import { useT, valueText } from "@/i18n";
 import { useDates } from "@/i18n/dates";
 import { FileText, Download, Trash2, Upload as UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,15 +12,10 @@ import { fileApi } from "@/api/fileApi";
 import { useProjectStore } from "@/store/projectStore";
 import { useToastStore } from "@/store/toastStore";
 import { cn } from "@/utils/cn";
+import { errorText } from "@/api/errorText";
 import { ApiError } from "@/api/http";
 import { archiveFileOnServer } from "@/store/serverSync";
 import type { FileRecord } from "@/types/file";
-
-const PURPOSE_LABELS: Record<FileRecord["purpose"], string> = {
-  proposal: "Proposal",
-  task_deliverable: "Deliverable",
-  evidence: "Evidence",
-};
 
 const PURPOSE_VARIANTS: Record<FileRecord["purpose"], "ai" | "ok" | "neutral"> =
   {
@@ -28,8 +24,11 @@ const PURPOSE_VARIANTS: Record<FileRecord["purpose"], "ai" | "ok" | "neutral"> =
     evidence: "neutral",
   };
 
-export const formatBytes = (bytes: number | undefined) => {
-  if (bytes === undefined) return "Size unknown";
+export const formatBytes = (
+  bytes: number | undefined,
+  say: ReturnType<typeof useT>,
+) => {
+  if (bytes === undefined) return say("file.sizeUnknown");
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -42,6 +41,7 @@ interface FileListProps {
 }
 
 export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
+  const say = useT();
   const { files, projects, uploadFile, removeFile, uploadingFor } =
     useProjectStore();
   const confirm = useConfirm();
@@ -82,7 +82,7 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
     if (!picked) return;
     try {
       await uploadFile({ file: picked, projectId, purpose: effectivePurpose });
-      toast({ title: `${picked.name} uploaded` });
+      toast({ title: { key: "file.uploaded", vars: { name: picked.name } } });
     } catch {
       // The store has already said why ("Upload failed").
     } finally {
@@ -96,17 +96,16 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
       url = await fileApi.download(record.file_id as string);
     } catch (err) {
       toast({
-        title: `Couldn't download ${record.filename}`,
-        description: err instanceof Error ? err.message : undefined,
+        title: { key: "file.downloadFailed", vars: { name: record.filename } },
+        description: errorText(err).message,
         variant: "destructive",
       });
       return;
     }
     if (!url) {
       toast({
-        title: "No local copy available",
-        description:
-          "File contents aren't kept between sessions. Upload it again to download it.",
+        title: { key: "file.noCopy" },
+        description: { key: "file.noCopyHint" },
       });
       return;
     }
@@ -121,15 +120,13 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Files</h2>
-          <p className="text-xs text-muted-foreground">
-            Proposals, task deliverables, and supporting evidence.
-          </p>
+          <h2 className="text-lg font-semibold">{say("file.title")}</h2>
+          <p className="text-xs text-muted-foreground">{say("file.intro")}</p>
         </div>
         {!readOnly && (
           <div className="flex items-center gap-2">
             <Select
-              aria-label="File purpose"
+              aria-label={say("file.purpose")}
               className="w-36"
               value={effectivePurpose}
               onChange={(e) =>
@@ -138,7 +135,7 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
             >
               {purposeOptions.map((option) => (
                 <option key={option} value={option}>
-                  {PURPOSE_LABELS[option]}
+                  {valueText("file.purpose", option, say)}
                 </option>
               ))}
             </Select>
@@ -150,13 +147,13 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
               onClick={() => inputRef.current?.click()}
             >
               <UploadIcon className="mr-1.5 h-3.5 w-3.5" />
-              Upload file
+              {say("file.upload")}
             </Button>
             <input
               ref={inputRef}
               type="file"
               className="sr-only"
-              aria-label="Upload a file to this project"
+              aria-label={say("file.uploadLabel")}
               onChange={(e) => handleFiles(e.target.files)}
             />
           </div>
@@ -166,11 +163,9 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
       {projectFiles.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title="No files yet"
+          title={say("file.none")}
           description={
-            readOnly
-              ? "Nothing has been uploaded to this project."
-              : "Upload a proposal, a task deliverable, or supporting evidence."
+            readOnly ? say("file.noneHintReadOnly") : say("file.noneHint")
           }
         />
       ) : (
@@ -190,19 +185,19 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
                     {record.filename}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {formatBytes(record.metadata?.byte_size)} ·{" "}
+                    {formatBytes(record.metadata?.byte_size, say)} ·{" "}
                     {dates.date(record.uploaded_at, "date")}
                     {record.superseded_at &&
-                      ` · replaced ${dates.date(record.superseded_at, "date")}`}
+                      ` · ${say("file.replaced", { date: dates.date(record.superseded_at, "date") })}`}
                   </p>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {record.superseded_at ? (
-                  <Chip variant="neutral">Superseded</Chip>
+                  <Chip variant="neutral">{say("file.superseded")}</Chip>
                 ) : (
                   <Chip variant={PURPOSE_VARIANTS[record.purpose]}>
-                    {PURPOSE_LABELS[record.purpose]}
+                    {valueText("file.purpose", record.purpose, say)}
                   </Chip>
                 )}
                 <Button
@@ -210,7 +205,9 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8"
-                  aria-label={`Download ${record.filename}`}
+                  aria-label={say("file.downloadNamed", {
+                    name: record.filename,
+                  })}
                   onClick={() => handleDownload(record)}
                 >
                   <Download className="h-4 w-4" />
@@ -221,46 +218,56 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                    aria-label={`Remove ${record.filename}`}
+                    aria-label={say("file.removeNamed", {
+                      name: record.filename,
+                    })}
                     onClick={async () => {
                       if (
                         !(await confirm({
-                          title: `Remove ${record.filename}?`,
-                          description:
-                            "The file and anything referencing it lose this attachment.",
-                          confirmLabel: "Remove file",
-                          cancelLabel: "Keep",
+                          title: say("file.removeConfirm", {
+                            name: record.filename,
+                          }),
+                          description: say("file.removeConfirmHint"),
+                          confirmLabel: say("file.remove"),
+                          cancelLabel: say("dialog.keep"),
                         }))
                       )
                         return;
                       try {
                         await removeFile(record.file_id as string);
-                        toast({ title: `${record.filename} removed` });
+                        toast({
+                          title: {
+                            key: "file.removed",
+                            vars: { name: record.filename },
+                          },
+                        });
                       } catch (err) {
                         // Evidence is the record of work done: it can be
                         // archived (kept, out of the list), never deleted.
                         const inUse =
                           err instanceof ApiError && err.code === "file_in_use";
                         toast({
-                          title: inUse
-                            ? `${record.filename} is a task's evidence`
-                            : `${record.filename} wasn't removed`,
+                          title: {
+                            key: inUse ? "file.inUse" : "file.removeFailed",
+                            vars: { name: record.filename },
+                          },
                           description: inUse
-                            ? "It can't be deleted. Archive it to take it out of this list and keep it with the task."
-                            : err instanceof Error
-                              ? err.message
-                              : undefined,
+                            ? { key: "file.inUseHint" }
+                            : errorText(err).message,
                           variant: "destructive",
                           ...(inUse
                             ? {
                                 action: {
-                                  label: "Archive",
+                                  label: { key: "file.archive" },
                                   onClick: () =>
                                     void archiveFileOnServer(
                                       record.file_id as string,
                                     ).then(() =>
                                       toast({
-                                        title: `${record.filename} archived`,
+                                        title: {
+                                          key: "file.archived",
+                                          vars: { name: record.filename },
+                                        },
                                       }),
                                     ),
                                 },
