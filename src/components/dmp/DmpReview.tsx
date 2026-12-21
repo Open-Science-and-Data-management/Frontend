@@ -47,6 +47,17 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({
   </div>
 );
 
+/**
+ * A protection level or security classification in words. Under the
+ * institution's own scheme ("other") that's the scheme and level typed, put
+ * together as the export does; any other value is shown as it's stored.
+ */
+const levelText = (value?: string, scheme?: string, level?: string) =>
+  value?.trim().toLowerCase() === "other"
+    ? [scheme?.trim(), level?.trim()].filter(Boolean).join(": ") ||
+      tr("enum.level.other")
+    : value;
+
 interface DmpReviewProps {
   /** Without it the plan is read-only — how a reviewer sees it. */
   onEditSection?: (section: string) => void;
@@ -155,14 +166,18 @@ export const DmpReview: React.FC<DmpReviewProps> = ({
                 <Field label={tr("field.personal_data")}>{tr(`enum.yesNoUnknown.${d.personal_data}`)}</Field>
                 <Field label={tr("field.sensitive_data")}>{tr(`enum.yesNoUnknown.${d.sensitive_data}`)}</Field>
                 <Field label={tr("summary.protection")}>
-                  {d.protection_level === "Other"
-                    ? d.protection_level_other
-                    : d.protection_level}
+                  {levelText(
+                    d.protection_level,
+                    d.protection_level_other_nomenclature,
+                    d.protection_level_other,
+                  )}
                 </Field>
                 <Field label={tr("summary.security")}>
-                  {d.security_classification_level === "Other"
-                    ? d.security_classification_level_other
-                    : d.security_classification_level}
+                  {levelText(
+                    d.security_classification_level,
+                    d.security_classification_level_other_nomenclature,
+                    d.security_classification_level_other,
+                  )}
                 </Field>
                 <Field label={tr("summary.distributions")}>{d.distribution.length}</Field>
                 {d.type === "raw" && (

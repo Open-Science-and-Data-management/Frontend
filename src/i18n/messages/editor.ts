@@ -365,6 +365,7 @@ export const editorMessages = {
   "enum.access.open": { th: "เปิด", en: "open" },
   "enum.access.shared": { th: "แบ่งปันแบบมีเงื่อนไข", en: "shared" },
   "enum.access.closed": { th: "ปิด", en: "closed" },
+  "enum.level.other": { th: "อื่น ๆ", en: "other" },
   "enum.yesNoUnknown.yes": { th: "มี", en: "yes" },
   "enum.yesNoUnknown.no": { th: "ไม่มี", en: "no" },
   "enum.yesNoUnknown.unknown": { th: "ไม่ทราบ", en: "unknown" },
