@@ -1,4 +1,6 @@
 import React from "react";
+import { errorText } from "@/api/errorText";
+import { useT, type MessageKey } from "@/i18n";
 import { useDates } from "@/i18n/dates";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
@@ -22,6 +24,7 @@ const ICONS = NOTIFICATION_ICONS;
 const TONES = NOTIFICATION_TONES;
 
 export const Notifications: React.FC = () => {
+  const say = useT();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const dates = useDates();
@@ -41,16 +44,17 @@ export const Notifications: React.FC = () => {
     void load().catch(() => undefined);
   }, [load]);
 
-  const failed = (title: string) => (err: unknown) =>
+  // Something thrown that isn't an error gives no reason to show.
+  const failed = (title: MessageKey) => (err: unknown) =>
     toast({
-      title,
-      description: err instanceof Error ? err.message : undefined,
+      title: { key: title },
+      description: err instanceof Error ? errorText(err).message : undefined,
       variant: "destructive",
     });
   const markAllRead = () =>
-    void markAll().catch(failed("Couldn't mark them read"));
+    void markAll().catch(failed("notifications.markFailed"));
   const remove = (id: string) =>
-    void removeOne(id).catch(failed("Couldn't delete it"));
+    void removeOne(id).catch(failed("notifications.removeFailed"));
 
   // Newest first, whatever order the store happens to hold them in.
   const ordered = React.useMemo(
@@ -77,28 +81,38 @@ export const Notifications: React.FC = () => {
 
   const handleClearAll = async () => {
     const ok = await confirm({
-      title: "Clear all notifications?",
-      description: "They're deleted and can't be restored.",
-      confirmLabel: "Clear all",
-      cancelLabel: "Keep",
+      title: say("notifications.clear.title"),
+      description: say("notifications.clear.body"),
+      confirmLabel: say("notifications.clearAll"),
+      cancelLabel: say("notifications.clear.keep"),
     });
-    if (ok) void clearAll().catch(failed("Couldn't clear them"));
+    if (ok) void clearAll().catch(failed("notifications.clearFailed"));
   };
 
   return (
     <>
       <Helmet>
-        <title>Notifications | DMP-Researcher</title>
+        <title>{say("notifications.pageTitle")}</title>
       </Helmet>
 
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {say("notifications.title")}
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {unread > 0
-                ? `${unread} unread of ${notifications.length}`
-                : `${notifications.length} notification${notifications.length === 1 ? "" : "s"}, all read`}
+                ? say("notifications.unreadOf", {
+                    unread,
+                    total: notifications.length,
+                  })
+                : say(
+                    notifications.length === 1
+                      ? "notifications.allReadOne"
+                      : "notifications.allReadOther",
+                    { total: notifications.length },
+                  )}
             </p>
           </div>
           {notifications.length > 0 && (
@@ -109,10 +123,10 @@ export const Notifications: React.FC = () => {
                 onClick={markAllRead}
                 disabled={unread === 0}
               >
-                Mark all read
+                {say("notifications.markAllRead")}
               </Button>
               <Button variant="ghost" size="sm" onClick={handleClearAll}>
-                Clear all
+                {say("notifications.clearAll")}
               </Button>
             </div>
           )}
@@ -120,24 +134,24 @@ export const Notifications: React.FC = () => {
 
         {status === "loading" ? (
           <p className="py-10 text-center text-sm text-muted-foreground" role="status">
-            Loading notifications…
+            {say("notifications.loading")}
           </p>
         ) : status === "error" && notifications.length === 0 ? (
           <EmptyState
             icon={Bell}
-            title="Couldn't load notifications"
-            description="Check your connection, then try again."
+            title={say("notifications.loadFailed")}
+            description={say("notifications.loadFailedBody")}
             action={
               <Button variant="outline" size="sm" onClick={() => void load().catch(() => undefined)}>
-                Try again
+                {say("notifications.tryAgain")}
               </Button>
             }
           />
         ) : notifications.length === 0 ? (
           <EmptyState
             icon={Bell}
-            title="No notifications yet"
-            description="You'll see updates here when your committee reviews a plan, or when AI finishes drafting one."
+            title={say("notifications.empty")}
+            description={say("notifications.emptyBody")}
           />
         ) : (
           <ul className="space-y-3">
@@ -179,7 +193,7 @@ export const Notifications: React.FC = () => {
                         {isUnread && (
                           <span
                             className="h-2 w-2 shrink-0 rounded-full bg-primary"
-                            aria-label="Unread"
+                            aria-label={say("notifications.unread")}
                           />
                         )}
                       </div>
@@ -198,7 +212,9 @@ export const Notifications: React.FC = () => {
                       onClick={() =>
                         remove(notification.notification_id as string)
                       }
-                      aria-label={`Dismiss ${notification.title}`}
+                      aria-label={say("notifications.dismiss", {
+                        title: notification.title,
+                      })}
                       className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X className="h-4 w-4" />

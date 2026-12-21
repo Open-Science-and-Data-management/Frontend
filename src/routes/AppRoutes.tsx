@@ -2,6 +2,7 @@ import React from "react";
 import { BackLink } from "@/components/ui/back-link";
 import { LegacyPlanRedirect, PlanRoute } from "@/routes/planRoutes";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { useT } from "@/i18n";
 import { useCurrentUser } from "@/store/authStore";
 import {
   homePathFor,
@@ -83,23 +84,25 @@ const DashboardHome: React.FC = () => {
  * Admin has no screens yet. It lands here rather than on either side: it has
  * no access to plans, so neither the editor nor the review queue is its own.
  */
-const AdminHome: React.FC = () => (
-  <div className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center">
-    <p className="text-lg font-medium">Admin</p>
-    <p className="max-w-md text-sm text-muted-foreground">
-      Managing users, project members and AI quotas is coming in a later phase.
-      Admin accounts don&rsquo;t open plans: those are for their researchers and
-      the committee.
-    </p>
-  </div>
-);
+const AdminHome: React.FC = () => {
+  const say = useT();
+  return (
+    <div className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center">
+      <p className="text-lg font-medium">{say("role.admin")}</p>
+      <p className="max-w-md text-sm text-muted-foreground">
+        {say("frame.adminBody")}
+      </p>
+    </div>
+  );
+};
 
 const AppRoutes: React.FC = () => {
+  const say = useT();
   return (
     <React.Suspense
       fallback={
         <div className="flex h-screen items-center justify-center">
-          Loading...
+          {say("frame.loading")}
         </div>
       }
     >
@@ -151,9 +154,9 @@ const AppRoutes: React.FC = () => {
           path="*"
           element={
             <div className="flex h-screen flex-col items-center justify-center gap-3">
-              <p>Page not found</p>
+              <p>{say("frame.notFound")}</p>
               <BackLink to="/" className="ml-0 self-center">
-                Dashboard
+                {say("nav.dashboard")}
               </BackLink>
             </div>
           }

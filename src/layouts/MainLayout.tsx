@@ -12,6 +12,8 @@ import { isResearcher } from "@/config/roles";
 import { loadAccountData } from "@/store/serverSync";
 import { startPolling } from "@/store/notificationStore";
 import { useToastStore } from "@/store/toastStore";
+import { errorText } from "@/api/errorText";
+import type { Message } from "@/i18n";
 
 const SIDEBAR_KEY = "sidebar-collapsed";
 
@@ -37,12 +39,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   // in, so one account never sees the last one's, and kept fresh by polling
   // notifications while they're here.
   const toast = useToastStore((s) => s.toast);
-  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [loadError, setLoadError] = React.useState<Message | null>(null);
   const load = React.useCallback(() => {
     setLoadError(null);
-    loadAccountData().catch((err) =>
-      setLoadError(err instanceof Error ? err.message : "Please try again."),
-    );
+    loadAccountData().catch((err) => setLoadError(errorText(err).message));
   }, []);
   React.useEffect(() => {
     if (!user?.user_id) return;
@@ -52,10 +52,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   React.useEffect(() => {
     if (loadError)
       toast({
-        title: "Couldn't load your data",
+        title: { key: "frame.loadFailed" },
         description: loadError,
         variant: "destructive",
-        action: { label: "Try again", onClick: load },
+        action: { label: { key: "frame.tryAgain" }, onClick: load },
       });
   }, [loadError, load, toast]);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(

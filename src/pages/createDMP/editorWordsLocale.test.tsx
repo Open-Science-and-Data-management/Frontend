@@ -16,7 +16,6 @@ import { ConfirmProvider, useConfirm } from "@/components/ui/confirm-provider";
 import { Stepper } from "@/components/ui/stepper";
 import { Toaster } from "@/components/ui/toast";
 import { useLocale, useLocaleStore } from "@/i18n";
-import { Notifications } from "@/pages/notifications/Notifications";
 import { ReviewSubmit } from "@/pages/createDMP/ReviewSubmit";
 import { domainProfiles } from "@/schemas/dataset/domain-profiles";
 import { CURRENCY_CODES } from "@/schemas/shared";
@@ -26,7 +25,6 @@ import {
   SECURITY_CLASSIFICATION_LEVELS,
 } from "@/schemas/madmp/vocabularies";
 import { useDmpStore } from "@/store/dmpStore";
-import { useNotificationStore } from "@/store/notificationStore";
 import { useToastStore } from "@/store/toastStore";
 import type { Dataset } from "@/types/dataset";
 import englishBefore from "./editorWordsEnglish.fixture.json";
@@ -433,45 +431,4 @@ describe("what's chosen and saved doesn't change with the language", () => {
     expect(removeCost).toHaveBeenCalledWith("dmp-1", "c2");
     useDmpStore.setState({ removeCost: real } as never);
   });
-});
-
-describe("a dialog still wholly in English keeps an English button", () => {
-  // These screens aren't localized yet; one Thai button wouldn't help.
-  const english: Record<string, [() => Promise<void>, string]> = {
-    "clearing notifications": [
-      async () => {
-        useNotificationStore.setState({
-          notifications: [
-            {
-              notification_id: "n1",
-              user_id: "u1",
-              type: "dmp_approved",
-              title: "Plan approved",
-              created_at: new Date(2026, 0, 1),
-            },
-          ],
-          status: "ready",
-          unread: 1,
-          load: vi.fn(async () => undefined),
-        } as never);
-        await show(() => <Notifications />);
-        await click(
-          [...host.querySelectorAll("button")].find(
-            (b) => b.textContent?.trim() === "Clear all",
-          ),
-        );
-      },
-      "Keep",
-    ],
-  };
-  for (const [name, [reach, word]] of Object.entries(english))
-    it(name, async () => {
-      useLocaleStore.setState({ locale: "th" });
-      await reach();
-      expect(
-        [...dialog()!.querySelectorAll("button")].map((b) =>
-          b.textContent?.trim(),
-        ),
-      ).toContain(word);
-    });
 });

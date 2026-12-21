@@ -19,6 +19,7 @@ import { reviewPageMessages } from "./messages/reviewPages";
 import { settingsMessages } from "./messages/settings";
 import { shellMessages } from "./messages/shell";
 import { taskMessages } from "./messages/task";
+import { notificationMessages } from "./messages/notifications";
 import { projectMessages } from "./messages/project";
 import { quotaMessages } from "./messages/quota";
 
@@ -38,6 +39,7 @@ export const messageGroups = {
   quota: quotaMessages,
   project: projectMessages,
   chat: chatMessages,
+  notifications: notificationMessages,
 } as const;
 
 export const messages = {
@@ -56,6 +58,7 @@ export const messages = {
   ...quotaMessages,
   ...projectMessages,
   ...chatMessages,
+  ...notificationMessages,
 };
 
 export type MessageKey = keyof typeof messages;
