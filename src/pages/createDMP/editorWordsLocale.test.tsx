@@ -21,7 +21,6 @@ import { domainProfiles } from "@/schemas/dataset/domain-profiles";
 import { CURRENCY_CODES } from "@/schemas/shared";
 import {
   PROTECTION_LEVELS,
-  PROTECTION_LEVEL_HINTS,
   SECURITY_CLASSIFICATION_LEVELS,
 } from "@/schemas/madmp/vocabularies";
 import { useDmpStore } from "@/store/dmpStore";
@@ -82,7 +81,6 @@ const profileWords = Object.values(domainProfiles).flatMap((p) => [
 const DATA = [
   ...profileWords,
   ...PROTECTION_LEVELS,
-  ...Object.values(PROTECTION_LEVEL_HINTS),
   ...SECURITY_CLASSIFICATION_LEVELS,
   ...CURRENCY_CODES,
   "Reef samples",
@@ -260,6 +258,16 @@ const states: Record<string, () => Promise<void>> = {
     show(() => <DatasetCard dataset={dataset()} />),
   "output card, software": () =>
     show(() => <DatasetCard dataset={software()} />),
+  // Under the level, what it means: ours to say, though the level's name isn't.
+  ...Object.fromEntries(
+    PROTECTION_LEVELS.map((level) => [
+      `output card, protection level ${level}`,
+      () =>
+        show(() => (
+          <DatasetCard dataset={dataset({ protection_level: level })} />
+        )),
+    ]),
+  ),
   "output card, a research domain's fields": () =>
     show(() => <DatasetCard dataset={inDomain()} />),
   "cost list": async () => {

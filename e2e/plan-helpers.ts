@@ -28,6 +28,7 @@ export const serverDraft = async (api: Api, id: string) =>
   (await api.get(`/dmps/${id}?include=draft`)).draft as {
     title?: string;
     description?: string;
+    language?: string;
     begin_date?: string;
     end_date?: string;
   };

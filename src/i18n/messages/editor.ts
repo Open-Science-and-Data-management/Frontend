@@ -283,6 +283,27 @@ export const editorMessages = {
     en: "Personal data handling plan",
   },
   "outputs.security": { th: "ระดับชั้นความลับ", en: "Security classification" },
+  "outputs.protection.unknown": { th: "ยังไม่ได้ประเมิน", en: "Not yet assessed." },
+  "outputs.protection.notProtected": {
+    th: "หากเปิดเผย จะไม่ก่อให้เกิดความเสียหาย",
+    en: "Release would cause no injury.",
+  },
+  "outputs.protection.a": {
+    th: "หากเปิดเผย อาจก่อให้เกิดความเสียหายต่อบุคคลหรือองค์กร",
+    en: "Release could cause injury to a person or organisation.",
+  },
+  "outputs.protection.b": {
+    th: "หากเปิดเผย อาจก่อให้เกิดความเสียหายร้ายแรง",
+    en: "Release could cause serious injury.",
+  },
+  "outputs.protection.c": {
+    th: "หากเปิดเผย อาจก่อให้เกิดความเสียหายร้ายแรงอย่างยิ่ง",
+    en: "Release could cause extremely grave injury.",
+  },
+  "outputs.protection.other": {
+    th: "สถาบันของคุณใช้ระบบการจัดชั้นของตนเอง ระบุชื่อระบบและระดับ",
+    en: "Your institution uses its own scheme. Name it and give the level.",
+  },
   "outputs.earlierScale": { th: "{value} (ระดับแบบเดิม)", en: "{value} (earlier scale)" },
   "outputs.schemeName": {
     th: "ชื่อระบบการจัดชั้นของคุณ",

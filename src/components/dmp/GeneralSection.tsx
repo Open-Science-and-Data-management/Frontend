@@ -1,5 +1,5 @@
 import React from "react";
-import { translate as tr } from "@/i18n";
+import { translate as tr, useLocale, type Locale } from "@/i18n";
 import { dayString, fromDayString } from "@/utils/calendarDate";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,25 +13,38 @@ import type { RegenerateDirection } from "@/api/aiApi";
 import { useRoutePlanId } from "@/routes/planRoutes";
 
 const toDateInputValue = (d: Date | undefined) => dayString(d);
-const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
-const displayName = (code: string) => {
-  try {
-    const name = languageNames.of(code);
-    return name && name !== code ? name : undefined;
-  } catch {
-    return undefined;
-  }
+/** The browser's own names for languages. It may not have every one. */
+const languageNamer = (locale: Locale) => {
+  const names = new Intl.DisplayNames([locale], { type: "language" });
+  return (code: string) => {
+    try {
+      const name = names.of(code);
+      return name && name !== code ? name : undefined;
+    } catch {
+      return undefined;
+    }
+  };
 };
 
-const LANGUAGE_CHOICES = LANGUAGE_CODES.flatMap((code) => {
-  const label = displayName(code);
-  return label ? [{ code, label }] : [];
-}).sort((a, b) => a.label.localeCompare(b.label));
+/**
+ * The languages to choose from, named and sorted in the chosen language. The
+ * same ones whichever it is: one with no name in it keeps its English name.
+ */
+const languageChoices = (locale: Locale) => {
+  const english = languageNamer("en");
+  const own = languageNamer(locale);
+  return LANGUAGE_CODES.flatMap((code) => {
+    const label = english(code) && (own(code) ?? english(code));
+    return label ? [{ code, label }] : [];
+  }).sort((a, b) => a.label.localeCompare(b.label, locale));
+};
 
 export const GeneralSection: React.FC = () => {
   const { draft, regenerating, setField, regenerateField } =
     useDmpStore();
   const dmpId = useRoutePlanId();
+  const locale = useLocale();
+  const choices = React.useMemo(() => languageChoices(locale), [locale]);
   // Only what the analysis reported. Absent, the fields make no claim about
   // where their values came from.
   const provenance = useDmpStore((s) => s.provenance);
@@ -109,10 +122,10 @@ export const GeneralSection: React.FC = () => {
           </option>
           {/* Keep an existing value selectable even if it has no display name */}
           {draft.language &&
-            !LANGUAGE_CHOICES.some((o) => o.code === draft.language) && (
+            !choices.some((o) => o.code === draft.language) && (
               <option value={draft.language}>{draft.language}</option>
             )}
-          {LANGUAGE_CHOICES.map((option) => (
+          {choices.map((option) => (
             <option key={option.code} value={option.code}>
               {option.label} ({option.code})
             </option>

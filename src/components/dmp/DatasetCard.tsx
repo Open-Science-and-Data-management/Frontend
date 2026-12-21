@@ -1,5 +1,5 @@
 import React from "react";
-import { translate as tr } from "@/i18n";
+import { translate as tr, type MessageKey } from "@/i18n";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { InlineSuggestion } from "@/components/dmp/InlineSuggestion";
@@ -17,8 +17,8 @@ import { DomainFields } from "@/components/dmp/DomainFields";
 import { datasetFieldPolicy } from "@/config/field-policy";
 import {
   PROTECTION_LEVELS,
-  PROTECTION_LEVEL_HINTS,
   SECURITY_CLASSIFICATION_LEVELS,
+  type ProtectionLevel,
 } from "@/schemas/madmp/vocabularies";
 import {
   DomainKeyEnum,
@@ -71,6 +71,21 @@ const OtherScheme: React.FC<{
     />
   </div>
 );
+
+/** What each level means. Its name is the standard's, the same in Thai. */
+const PROTECTION_LEVEL_HINTS: Record<ProtectionLevel, MessageKey> = {
+  unknown: "outputs.protection.unknown",
+  "not protected": "outputs.protection.notProtected",
+  "Protected A": "outputs.protection.a",
+  "Protected B": "outputs.protection.b",
+  "Protected C": "outputs.protection.c",
+  other: "outputs.protection.other",
+};
+/** Nothing for a level that isn't one of these, as from an earlier scale. */
+const protectionHint = (level: string | undefined) => {
+  const known = PROTECTION_LEVELS.find((l) => l === level);
+  return known && tr(PROTECTION_LEVEL_HINTS[known]);
+};
 
 interface DatasetCardProps {
   dataset: Dataset;
@@ -454,11 +469,7 @@ export const DatasetCard: React.FC<DatasetCardProps> = ({ dataset }) => {
               label={tr("field.protection_level")}
               policy={datasetFieldPolicy.protection_level}
               required
-              hint={
-                PROTECTION_LEVEL_HINTS[
-                  dataset.protection_level as keyof typeof PROTECTION_LEVEL_HINTS
-                ]
-              }
+              hint={protectionHint(dataset.protection_level)}
             >
               <div className="space-y-2">
                 <Select
