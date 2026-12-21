@@ -32,21 +32,24 @@ import { useRoutePlanId } from "@/routes/planRoutes";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { cn } from "@/utils/cn";
 import { Markdown } from "@/components/ui/markdown";
+import { turnWords } from "@/components/dmp/chatWords";
+import { useLocale, useT, valueText, type MessageKey } from "@/i18n";
 
 // Kept in step with what the assistant can actually answer, so a suggestion
-// never leads to the "I can only answer from this plan" fallback.
-const SUGGESTIONS = [
-  "Summarise this plan",
-  "What's still needed before I submit?",
-  "Explain protection level",
-  "Change retention to 15 years for every output",
+// never leads to the "I can only answer from this plan" fallback. Asked in
+// the words shown, so the question in the thread reads as the one chosen.
+const SUGGESTIONS: MessageKey[] = [
+  "chat.ask.summarise",
+  "chat.ask.needed",
+  "chat.ask.protection",
+  "chat.ask.retention",
 ];
 
 type Mode = "chat" | "improve";
 
-const MODES: { id: Mode; label: string; icon: typeof MessageSquare }[] = [
-  { id: "chat", label: "Chat", icon: MessageSquare },
-  { id: "improve", label: "Improve", icon: Wand2 },
+const MODES: { id: Mode; label: MessageKey; icon: typeof MessageSquare }[] = [
+  { id: "chat", label: "chat.mode.chat", icon: MessageSquare },
+  { id: "improve", label: "chat.mode.improve", icon: Wand2 },
 ];
 
 interface AiChatPanelProps {
@@ -55,6 +58,8 @@ interface AiChatPanelProps {
 }
 
 export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
+  const say = useT();
+  const locale = useLocale();
   const {
     isThinking,
     pendingTicket,
@@ -121,6 +126,10 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
 
   if (!open) return null;
 
+  const left = say("quota.tokensLeft", {
+    left: formatTokensLeft(tokensLeft, locale),
+  });
+
   // Only the chat goes. What the AI did to the plan, and every change that
   // was accepted, stays with it (see `keptOnClear`).
   const confirmClear = async () => {
@@ -135,14 +144,19 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
       0,
     );
     const ok = await confirm({
-      title: "Clear this conversation?",
+      title: say("chat.clear.title"),
       description: `${
         waiting
-          ? `${waiting} suggestion${waiting === 1 ? " is" : "s are"} still waiting for your decision and will be lost. `
+          ? `${say(
+              waiting === 1
+                ? "chat.clear.waitingOne"
+                : "chat.clear.waitingOther",
+              { count: waiting },
+            )} `
           : ""
-      }The messages go. The record of what the AI did and the changes you accepted stay with the plan, and so does the plan itself.`,
-      confirmLabel: "Clear",
-      cancelLabel: "Keep",
+      }${say("chat.clear.body")}`,
+      confirmLabel: say("chat.clear.confirm"),
+      cancelLabel: say("chat.clear.keep"),
     });
     if (ok) clear(dmpId);
   };
@@ -154,7 +168,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
 
   return (
     <aside
-      aria-label="AI assistant"
+      aria-label={say("chat.panel")}
       // Full height on the right: from xl the shell reserves a column for it,
       // so it reads as part of the layout rather than a sheet thrown over it.
       // Below that it is a sheet, so it goes over the app header too, or the
@@ -166,10 +180,13 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles className="h-4 w-4 shrink-0 text-ai" />
           <div className="min-w-0">
-            <h2 className="font-semibold leading-none">Ask AI</h2>
+            <h2 className="font-semibold leading-none">{say("chat.title")}</h2>
             <p className="mt-1 truncate text-xs text-muted-foreground">
-              {planTitle || "Untitled plan"}
-              {section ? ` · ${section}` : ""}
+              {planTitle || say("chat.untitledPlan")}
+              {/* In English, the section's id, as it has always read. */}
+              {section
+                ? ` · ${locale === "en" ? section : valueText("section", section, say)}`
+                : ""}
             </p>
           </div>
         </div>
@@ -179,7 +196,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
               variant="ghost"
               size="icon"
               className="h-8 w-8"
-              aria-label="Clear conversation"
+              aria-label={say("chat.clear")}
               onClick={confirmClear}
             >
               <Eraser className="h-4 w-4" />
@@ -189,7 +206,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            aria-label="Close AI assistant"
+            aria-label={say("chat.close")}
             onClick={onClose}
           >
             <X className="h-4 w-4" />
@@ -201,7 +218,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
           and both answer into the same thread. */}
       <div
         role="tablist"
-        aria-label="Assistant mode"
+        aria-label={say("chat.mode")}
         className="flex shrink-0 gap-1 border-b px-3 py-2"
       >
         {MODES.map((m) => (
@@ -219,7 +236,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
             )}
           >
             <m.icon className="h-3.5 w-3.5" />
-            {m.label}
+            {say(m.label)}
           </button>
         ))}
       </div>
@@ -240,7 +257,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                 isLoading={paging.loading}
                 onClick={() => dmpId && void loadEarlier(dmpId)}
               >
-                Show earlier
+                {say("chat.earlier")}
               </Button>
             )}
             {/* The panel only exists in the editor, so there's always a plan,
@@ -248,21 +265,18 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
             {entries.length === 0 && !paging?.loading && (
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  {hasDraft
-                    ? "I can answer questions about the plan you’re editing."
-                    : "This plan is still blank. I can explain any field while you fill it in."}{" "}
-                  I make suggestions. I never change or approve anything on my
-                  own. To rework several fields at once, use Improve.
+                  {say(hasDraft ? "chat.intro.plan" : "chat.intro.blank")}{" "}
+                  {say("chat.intro.rule")}
                 </p>
                 <div className="flex flex-col gap-1.5">
                   {SUGGESTIONS.map((s) => (
                     <button
                       key={s}
                       type="button"
-                      onClick={() => submit(s)}
+                      onClick={() => submit(say(s))}
                       className="rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {s}
+                      {say(s)}
                     </button>
                   ))}
                 </div>
@@ -277,7 +291,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
               const pending = (m.proposals ?? []).filter(
                 (p) => p.status === "pending",
               );
-              const outcome = describeOutcome(m.proposals);
+              const outcome = describeOutcome(m.proposals, locale);
 
               return (
                 <div key={m.id} className="space-y-2">
@@ -305,9 +319,9 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                       )}
                     >
                       {m.kind === "assistant" && !m.failed ? (
-                        <Markdown>{m.text}</Markdown>
+                        <Markdown>{turnWords(m, locale)}</Markdown>
                       ) : (
-                        m.text
+                        turnWords(m, locale)
                       )}
                       {m.failed?.retryable && (
                         <Button
@@ -318,13 +332,15 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                           onClick={() => send(dmpId, m.failed!.request, { section })}
                         >
                           <RotateCcw className="mr-1.5 h-3 w-3" />
-                          Try again
+                          {say("chat.tryAgain")}
                         </Button>
                       )}
                       {m.kind === "assistant" &&
                         m.token_count !== undefined && (
                           <span className="mt-1 block text-[11px] text-muted-foreground">
-                            {m.token_count.toLocaleString()} tokens
+                            {say("chat.tokens", {
+                              count: m.token_count.toLocaleString(),
+                            })}
                           </span>
                         )}
                     </div>
@@ -351,7 +367,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
 
                   {outcome && (
                     <p className="text-xs text-muted-foreground">
-                      Decided: {outcome}
+                      {say("chat.decided", { outcome })}
                     </p>
                   )}
 
@@ -362,7 +378,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                       className="w-full"
                       onClick={() => acceptAll(dmpId, m.id)}
                     >
-                      Accept all {pending.length}
+                      {say("chat.acceptAll", { count: pending.length })}
                     </Button>
                   )}
                 </div>
@@ -372,9 +388,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
             {isThinking && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {thinkingHere
-                  ? "Thinking…"
-                  : "Finishing a reply for another plan. It'll be saved there."}
+                {say(thinkingHere ? "chat.thinking" : "chat.thinkingElsewhere")}
               </div>
             )}
             <div ref={endRef} />
@@ -391,10 +405,10 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
               <Input
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                placeholder={
-                  hasDraft ? "Ask about this plan…" : "Ask about any field…"
-                }
-                aria-label="Message the AI assistant"
+                placeholder={say(
+                  hasDraft ? "chat.placeholder.plan" : "chat.placeholder.blank",
+                )}
+                aria-label={say("chat.message")}
                 disabled={isThinking}
               />
               {isThinking ? (
@@ -402,8 +416,8 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                   type="button"
                   variant="outline"
                   size="icon"
-                  aria-label="Stop. Tokens already used still count."
-                  title="Stop. Tokens already used still count."
+                  aria-label={say("chat.stop")}
+                  title={say("chat.stop")}
                   onClick={stop}
                 >
                   <Square className="h-3.5 w-3.5" />
@@ -413,7 +427,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
                   type="submit"
                   variant="ai"
                   size="icon"
-                  aria-label="Send message"
+                  aria-label={say("chat.send")}
                   disabled={!value.trim()}
                 >
                   <Send className="h-4 w-4" />
@@ -422,9 +436,11 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({ open, onClose }) => {
             </div>
             <p className="text-[11px] text-muted-foreground">
               {value.trim()
-                ? `This turn costs about ${estimateTurn(value).toLocaleString()} tokens · `
-                : ""}
-              {formatTokensLeft(tokensLeft, "en")} tokens left
+                ? say("chat.cost", {
+                    cost: estimateTurn(value).toLocaleString(),
+                    left,
+                  })
+                : left}
             </p>
           </form>
         </>

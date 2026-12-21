@@ -7,6 +7,7 @@
  * Thai drafts await review by a native speaker before release.
  */
 import { authMessages } from "./messages/auth";
+import { chatMessages } from "./messages/chat";
 import { dccMessages } from "./messages/dcc";
 import { dmpMessages } from "./messages/dmp";
 import { editorMessages } from "./messages/editor";
@@ -36,6 +37,7 @@ export const messageGroups = {
   changes: changeMessages,
   quota: quotaMessages,
   project: projectMessages,
+  chat: chatMessages,
 } as const;
 
 export const messages = {
@@ -53,6 +55,7 @@ export const messages = {
   ...changeMessages,
   ...quotaMessages,
   ...projectMessages,
+  ...chatMessages,
 };
 
 export type MessageKey = keyof typeof messages;

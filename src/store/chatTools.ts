@@ -8,6 +8,19 @@ import { ENABLED_TOOLS, toolCallSchema, type ToolCall } from "@/api/aiTools";
 import type { DmpDraft } from "@/types/dmp";
 import type { Task } from "@/types/task";
 import { sameValue } from "@/utils/sameValue";
+import { translateIn, type Locale, type MessageKey } from "@/i18n";
+
+/**
+ * What a refusal's English reason was made from, so it can be shown in
+ * another language (components/dmp/chatWords.ts). Never sent or stored.
+ */
+export interface StaleWords {
+  key: MessageKey;
+  /** The field's path, for a reason that names it. */
+  field?: string;
+  /** What the field holds now: the value, and its English. */
+  now?: { raw: unknown; shown: string };
+}
 
 export interface ChatProposal {
   id: string;
@@ -24,6 +37,8 @@ export interface ChatProposal {
   datasetId?: string;
   datasetField?: string;
   preservationField?: string;
+  /** The output the field is in: its title, if any, and its place then. */
+  output?: { title?: string; number: number };
   task?: {
     title: string;
     details?: string;
@@ -36,8 +51,12 @@ export interface ChatProposal {
    */
   needsHumanConfirm: boolean;
   status: "pending" | "accepted" | "rejected" | "stale";
-  /** Why accepting was refused, when the plan moved on underneath it. */
+  /**
+   * Why accepting was refused, when the plan moved on underneath it. In
+   * English whatever the language: it goes to the server as it is.
+   */
   staleReason?: string;
+  stale?: StaleWords;
 }
 
 export interface ChatRejection {
@@ -68,6 +87,14 @@ const show = (value: unknown): string => {
   if (Array.isArray(value)) return value.length ? value.join(", ") : "Not set";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return String(value);
+};
+
+/** The output a field is in, by its title and place, to name it by. */
+const outputOf = (target: FieldTarget, draft: DmpDraft) => {
+  const place = /^dataset\[(\d+)\]\./.exec(target.path);
+  if (!place) return undefined;
+  const index = Number(place[1]);
+  return { title: draft.dataset?.[index]?.title, number: index + 1 };
 };
 
 const fieldHelp = (target: FieldTarget) =>
@@ -297,6 +324,7 @@ export const runToolCall = (call: unknown, ctx: ToolContext): ToolRun => {
             datasetId: target.datasetId,
             datasetField: target.datasetField,
             preservationField: target.preservationField,
+            output: outputOf(target, ctx.draft),
             needsHumanConfirm: target.policy.permission === "human",
             status: "pending",
           },
@@ -361,7 +389,9 @@ export const runToolCall = (call: unknown, ctx: ToolContext): ToolRun => {
 
 export interface GuardResult {
   ok: boolean;
+  /** In English, whatever the language: it goes to the server. */
   reason?: string;
+  stale?: StaleWords;
 }
 
 /**
@@ -390,68 +420,79 @@ const currentPath = (proposal: ChatProposal, draft: DmpDraft) => {
  * you accept it") describe the moment they were written, and this is what
  * happened after. The record itself is never rewritten.
  */
-export const describeOutcome = (proposals: ChatProposal[] = []) => {
+export const describeOutcome = (
+  proposals: ChatProposal[] = [],
+  locale: Locale = "en",
+) => {
   if (proposals.length === 0 || proposals.some((p) => p.status === "pending"))
     return null;
   const count = (status: ChatProposal["status"]) =>
     proposals.filter((p) => p.status === status).length;
-  return (
-    [
-      [count("accepted"), "accepted"],
-      [count("rejected"), "dismissed"],
-      [count("stale"), "out of date"],
-    ] as const
-  )
-    .filter(([n]) => n > 0)
-    .map(([n, label]) => `${n} ${label}`)
+  return (["accepted", "rejected", "stale"] as const)
+    .filter((status) => count(status) > 0)
+    .map((status) =>
+      translateIn(locale, `chat.outcome.${status}`, { count: count(status) }),
+    )
     .join(" · ");
 };
+
+/** Refused: the English reason, and what it was made from. */
+const refused = (stale: StaleWords): GuardResult => ({
+  ok: false,
+  reason: translateIn("en", stale.key, {
+    ...(stale.field === undefined ? {} : { field: stale.field }),
+    ...(stale.now ? { value: stale.now.shown } : {}),
+  }),
+  stale,
+});
+
+/** Refused because the plan isn't the one open in the editor. */
+export const notOpen = (): GuardResult =>
+  refused({ key: "proposal.stale.notOpen" });
 
 export const guardBeforeApply = (
   proposal: ChatProposal,
   ctx: ToolContext,
 ): GuardResult => {
-  if (proposal.kind === "task") {
+  if (proposal.kind === "task")
     return ctx.planActive
       ? { ok: true }
-      : {
-          ok: false,
-          reason:
-            "The plan is no longer approved, so a task can't be added from here.",
-        };
-  }
+      : refused({ key: "proposal.stale.notApproved" });
 
-  if (!proposal.path) return { ok: false, reason: "Nothing to apply." };
+  if (!proposal.path) return refused({ key: "proposal.stale.nothing" });
 
   const path = currentPath(proposal, ctx.draft);
-  if (!path)
-    return {
-      ok: false,
-      reason: "That research output is no longer in the plan.",
-    };
+  if (!path) return refused({ key: "proposal.stale.outputGone" });
 
   const target = resolveFieldPath(ctx.draft, path);
-  if ("error" in target) return { ok: false, reason: target.error };
-
-  if (target.policy.permission === "locked") {
+  // The output is there (above), so it's the field that isn't one.
+  if ("error" in target)
     return {
-      ok: false,
-      reason: "This field is locked now, so I can't apply it.",
+      ...refused(
+        proposal.datasetId && proposal.datasetField
+          ? {
+              key: "proposal.stale.notInOutput",
+              field: proposal.datasetField,
+            }
+          : { key: "proposal.stale.notInPlan", field: path.trim() },
+      ),
+      reason: target.error,
     };
-  }
+
+  if (target.policy.permission === "locked")
+    return refused({ key: "proposal.stale.locked" });
 
   const current = target.read(ctx.draft);
-  if (!sameValue(current, proposal.beforeValue)) {
-    return {
-      ok: false,
-      reason: `This changed after I suggested it and now reads "${show(current)}". Ask again if you still want the change.`,
-    };
-  }
+  if (!sameValue(current, proposal.beforeValue))
+    return refused({
+      key: "proposal.stale.changed",
+      now: { raw: current, shown: show(current) },
+    });
 
   const check = target.validator.safeParse(proposal.value);
   return check.success
     ? { ok: true }
-    : { ok: false, reason: "That value no longer fits this field." };
+    : refused({ key: "proposal.stale.invalid" });
 };
 
 /**

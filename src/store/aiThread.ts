@@ -58,6 +58,12 @@ export interface ThreadTurn {
   failed?: { retryable: boolean; request: string };
   /** The person stopped waiting for this reply. */
   stopped?: boolean;
+  /**
+   * What `text` was made from, when the app made it, so it can be shown in
+   * another language (components/dmp/chatWords.ts). `text` stays as it is.
+   */
+  notice?: { key: MessageKey; resetsAt?: Date };
+  asked?: { action: AiAction; direction?: string };
   /** Shown while waiting; replaced by the server's copy on reload. */
   local?: boolean;
 }
@@ -139,12 +145,17 @@ const proposalsFor = (
   );
 };
 
-const userText = (content: Record<string, unknown>) => {
-  if (typeof content.text === "string") return content.text;
+const userText = (
+  content: Record<string, unknown>,
+): Pick<ThreadTurn, "text" | "asked"> => {
+  if (typeof content.text === "string") return { text: content.text };
   const action = ACTIONS[String(content.action)] ?? "chat";
   const direction =
-    typeof content.direction === "string" ? ` (${content.direction})` : "";
-  return `${SUMMARIES[action]}${direction}`;
+    typeof content.direction === "string" ? content.direction : undefined;
+  return {
+    text: `${SUMMARIES[action]}${direction === undefined ? "" : ` (${direction})`}`,
+    asked: { action, direction },
+  };
 };
 
 /**
@@ -184,7 +195,7 @@ const toEntry = (
     };
   }
   if (entry.kind === "user")
-    return { id: entry.entry_id, kind: "user", text: userText(content), at };
+    return { id: entry.entry_id, kind: "user", ...userText(content), at };
   const proposals = proposalsFor(entry, draft, decided);
   return {
     id: entry.entry_id,

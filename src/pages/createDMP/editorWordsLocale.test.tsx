@@ -117,15 +117,7 @@ const DATA = [
 ]
   .filter(Boolean)
   .sort((x, y) => y.length - x.length);
-/** Named so it can't hide anything else: the AI button on a field. */
-const OUTSIDE: [RegExp, string][] = [
-  [
-    /^aria-label:(Regenerate|Polish the wording of) .* with AI$/,
-    "regenerate-popover.tsx",
-  ],
-];
 const englishIn = (entry: string) => {
-  if (OUTSIDE.some(([pattern]) => pattern.test(entry))) return false;
   let rest = entry.slice(entry.indexOf(":") + 1);
   for (const d of DATA) rest = rest.split(d).join(" ");
   return /[A-Za-z]{2,}/.test(rest.replace(/\b[A-Z]{2,}\b/g, " "));

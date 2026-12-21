@@ -9,7 +9,8 @@ import { AnalyzeProposalError, isRetryUnsafe } from "@/store/aiFailures";
 
 /**
  * What to say when the budget is spent — a reset date only if the server gave
- * one. In English: the chat's words (its panel isn't translated yet).
+ * one. In English: the words the chat's thread keeps; the panel shows them in
+ * the chosen language (components/dmp/chatWords.ts).
  */
 export const quotaSpentMessage = (resetsAt: Date | null) =>
   resetsAt

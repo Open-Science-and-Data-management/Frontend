@@ -10,6 +10,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import {
+  proposalLabel,
+  proposalValues,
+  staleWords,
+} from "@/components/dmp/chatWords";
+import { useLocale, useT } from "@/i18n";
 import type { ChatProposal } from "@/store/chatTools";
 import { cn } from "@/utils/cn";
 import { usePlanPath } from "@/routes/planRoutes";
@@ -30,9 +36,14 @@ export const ChatProposalCard: React.FC<ChatProposalCardProps> = ({
   onAccept,
   onReject,
 }) => {
+  const say = useT();
+  const locale = useLocale();
   const navigate = useNavigate();
   const plan = usePlanPath();
   const settled = proposal.status !== "pending";
+  // Words only: what's applied is the proposal's own value.
+  const { before, after } = proposalValues(proposal, locale);
+  const staleReason = staleWords(proposal, locale);
 
   return (
     <div
@@ -44,55 +55,56 @@ export const ChatProposalCard: React.FC<ChatProposalCardProps> = ({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 font-medium">{proposal.label}</p>
+        <p className="min-w-0 font-medium">{proposalLabel(proposal, locale)}</p>
         {proposal.needsHumanConfirm && !settled && (
           <Chip variant="warn">
             <UserCheck className="h-3 w-3" />
-            You decide
+            {say("proposal.youDecide")}
           </Chip>
         )}
-        {proposal.status === "accepted" && <Chip variant="ok">Applied</Chip>}
+        {proposal.status === "accepted" && (
+          <Chip variant="ok">{say("proposal.applied")}</Chip>
+        )}
         {proposal.status === "rejected" && (
-          <Chip variant="neutral">Dismissed</Chip>
+          <Chip variant="neutral">{say("proposal.dismissed")}</Chip>
         )}
         {proposal.status === "stale" && (
           <Chip variant="warn">
             <AlertTriangle className="h-3 w-3" />
-            Not applied
+            {say("proposal.notApplied")}
           </Chip>
         )}
       </div>
 
       <div className="mt-2 flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-muted-foreground line-through">
-          {proposal.before}
+          {before}
         </span>
         <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate rounded bg-ai-subtle px-2 py-1 text-ai">
-          {proposal.after}
+          {after}
         </span>
       </div>
 
       {proposal.needsHumanConfirm && !settled && (
         <p className="mt-2 text-muted-foreground">
-          This field is your call. Accepting here counts as your confirmation,
-          and you can check it in the form afterwards.
+          {say("proposal.yourCall")}
         </p>
       )}
 
-      {proposal.status === "stale" && proposal.staleReason && (
-        <p className="mt-2 text-warn">{proposal.staleReason}</p>
+      {proposal.status === "stale" && staleReason && (
+        <p className="mt-2 text-warn">{staleReason}</p>
       )}
 
       {!settled && (
         <div className="mt-2 flex items-center gap-2">
           <Button size="sm" onClick={onAccept}>
             <Check className="mr-1 h-3.5 w-3.5" />
-            Accept
+            {say("proposal.accept")}
           </Button>
           <Button size="sm" variant="outline" onClick={onReject}>
             <X className="mr-1 h-3.5 w-3.5" />
-            Reject
+            {say("proposal.reject")}
           </Button>
           {proposal.section && (
             <Button
@@ -103,7 +115,7 @@ export const ChatProposalCard: React.FC<ChatProposalCardProps> = ({
               }
             >
               <ExternalLink className="mr-1 h-3.5 w-3.5" />
-              Open in form
+              {say("proposal.openInForm")}
             </Button>
           )}
         </div>

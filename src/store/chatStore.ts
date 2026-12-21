@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { estimateCost } from "@/api/aiApi";
-import { asAiError, totalTokens } from "@/api/aiContract";
+import { asAiError, totalTokens, type AiError } from "@/api/aiContract";
 import { runAiAction } from "@/api/aiStream";
 import { describeAiError, reportAiError, syncQuota } from "@/store/aiErrors";
 import { computeReadiness } from "@/hooks/useDmpReadiness";
@@ -20,7 +20,9 @@ import {
 } from "@/store/aiThread";
 import {
   guardBeforeApply,
+  notOpen,
   type ChatProposal,
+  type GuardResult,
   type ToolContext,
 } from "@/store/chatTools";
 
@@ -64,16 +66,41 @@ interface ChatState {
   clear: (dmpId: string | null) => void;
 }
 
+/**
+ * What a failure's text was made from, to show it in another language; none
+ * for the service's own reason, which stays in the service's words.
+ */
+const noticeOf = (e: AiError): ThreadTurn["notice"] => {
+  switch (e.code) {
+    case "aborted":
+      return { key: "chat.stopped" };
+    case "network":
+      return { key: "error.aiNetwork" };
+    case "quota_exceeded":
+      return e.resets_at
+        ? { key: "error.quotaSpentUntil", resetsAt: e.resets_at }
+        : { key: "error.quotaSpent" };
+    default:
+      return undefined;
+  }
+};
+
 const withStatus = (
   entry: ThreadTurn,
   match: (p: ChatProposal) => boolean,
   status: ChatProposal["status"],
-  staleReason?: string,
+  refusal?: GuardResult,
 ): ThreadTurn => ({
   ...entry,
   proposals: (entry.proposals ?? []).map((p) =>
     match(p) && p.status === "pending"
-      ? { ...p, status, ...(staleReason ? { staleReason } : {}) }
+      ? {
+          ...p,
+          status,
+          ...(refusal
+            ? { staleReason: refusal.reason, stale: refusal.stale }
+            : {}),
+        }
       : p,
   ),
 });
@@ -231,6 +258,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           e.code === "aborted"
             ? "Stopped. Tokens already used still count."
             : describeAiError(e),
+        notice: noticeOf(e),
         token_count: totalTokens(e.usage) || undefined,
         at: new Date(),
         ...(e.code === "aborted"
@@ -324,12 +352,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const guard = guardBeforeApply(proposal, ctx);
     if (!guard.ok) {
       thread().updateEntry(scope, messageId, (e) =>
-        withStatus(
-          e as ThreadTurn,
-          (p) => p.id === proposalId,
-          "stale",
-          guard.reason,
-        ),
+        withStatus(e as ThreadTurn, (p) => p.id === proposalId, "stale", guard),
       );
       return;
     }
@@ -356,40 +379,35 @@ export const useChatStore = create<ChatState>((set, get) => ({
       (p) => p.status === "pending",
     );
 
-    const outcomes = new Map<string, string | undefined>();
+    const outcomes = new Map<string, GuardResult>();
     pending.forEach((proposal) => {
       // Re-read for each: the one before may have changed the draft.
       const ctx = contextFor(scope);
-      const guard = ctx
-        ? guardBeforeApply(proposal, ctx)
-        : { ok: false, reason: "The plan isn't open in the editor." };
-      if (guard.ok) {
-        applyProposal(scope, proposal);
-        outcomes.set(proposal.id, undefined);
-      } else {
-        outcomes.set(proposal.id, guard.reason ?? "Couldn't apply this one.");
-      }
+      const guard = ctx ? guardBeforeApply(proposal, ctx) : notOpen();
+      if (guard.ok) applyProposal(scope, proposal);
+      outcomes.set(proposal.id, guard);
     });
 
     thread().updateEntry(scope, messageId, (e) => {
       const turn = e as ThreadTurn;
       return {
         ...turn,
-        proposals: (turn.proposals ?? []).map((p) =>
-          outcomes.has(p.id)
-            ? outcomes.get(p.id)
-              ? {
-                  ...p,
-                  status: "stale" as const,
-                  staleReason: outcomes.get(p.id),
-                }
-              : { ...p, status: "accepted" as const }
-            : p,
-        ),
+        proposals: (turn.proposals ?? []).map((p) => {
+          const outcome = outcomes.get(p.id);
+          if (!outcome) return p;
+          return outcome.ok
+            ? { ...p, status: "accepted" as const }
+            : {
+                ...p,
+                status: "stale" as const,
+                staleReason: outcome.reason,
+                stale: outcome.stale,
+              };
+        }),
       };
     });
 
-    const skipped = [...outcomes.values()].filter(Boolean).length;
+    const skipped = [...outcomes.values()].filter((o) => !o.ok).length;
     if (skipped > 0) {
       useToastStore.getState().toast({
         title: {

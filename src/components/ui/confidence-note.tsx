@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Diamond, AlertTriangle } from "lucide-react";
 import type { Provenance } from "@/api/aiContract";
+import { useT } from "@/i18n";
 import { cn } from "@/utils/cn";
 
 export type Confidence = "grounded" | "guessed";
@@ -9,13 +10,12 @@ export type Confidence = "grounded" | "guessed";
 export const confidenceOf = (provenance: Provenance): Confidence =>
   provenance.source === "proposal" ? "grounded" : "guessed";
 
-const sourceText = (provenance: Provenance) => {
-  if (provenance.source === "none")
-    return "The proposal doesn't cover this, so AI guessed. Please check it.";
+const sourceText = (provenance: Provenance, say: ReturnType<typeof useT>) => {
+  if (provenance.source === "none") return say("confidence.none");
   const where = provenance.section ? ` (${provenance.section})` : "";
   return provenance.quote
-    ? `From the proposal${where}: “${provenance.quote}”`
-    : `From the proposal${where}.`;
+    ? say("confidence.fromQuote", { where, quote: provenance.quote })
+    : say("confidence.from", { where });
 };
 
 interface ConfidenceNoteProps {
@@ -31,6 +31,7 @@ export const ConfidenceNote: React.FC<ConfidenceNoteProps> = ({
   provenance,
   className,
 }) => {
+  const say = useT();
   const grounded = confidenceOf(provenance) === "grounded";
   return (
     <span
@@ -39,14 +40,14 @@ export const ConfidenceNote: React.FC<ConfidenceNoteProps> = ({
         grounded ? "text-ai" : "text-warn",
         className,
       )}
-      title={sourceText(provenance)}
+      title={sourceText(provenance, say)}
     >
       {grounded ? (
         <Diamond className="h-3 w-3 fill-current" />
       ) : (
         <AlertTriangle className="h-3 w-3" />
       )}
-      {grounded ? "From proposal" : "AI guess, please check"}
+      {say(grounded ? "confidence.grounded" : "confidence.guessed")}
     </span>
   );
 };

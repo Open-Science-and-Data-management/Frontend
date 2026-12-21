@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QuotaBar, QuotaIndicator } from "@/components/ui/quota-indicator";
-import { AiChatPanel } from "@/components/dmp/AiChatPanel";
 import { ConfirmProvider } from "@/components/ui/confirm-provider";
 import { AiImproveForm } from "@/components/dmp/AiImproveForm";
 import { useLocaleStore } from "@/i18n";
@@ -233,24 +232,5 @@ describe("a change of language while it shows", () => {
     await states["bar, no limit"]();
     act(() => useLocaleStore.getState().setLocale("th"));
     expect(notThai(seen())).toEqual([]);
-  });
-});
-
-describe("a sentence still wholly in English keeps its English count", () => {
-  it("the assistant's token line, in Thai, no limit", async () => {
-    useLocaleStore.setState({ locale: "th" });
-    quota(100, 0);
-    // jsdom draws no layout, so it has nothing to scroll.
-    const proto = Element.prototype as { scrollIntoView?: () => void };
-    const had = proto.scrollIntoView;
-    proto.scrollIntoView = () => undefined;
-    try {
-      await show(<AiChatPanel open onClose={() => undefined} />);
-    } finally {
-      proto.scrollIntoView = had;
-    }
-    const text = document.body.textContent?.replace(/\s+/g, " ") ?? "";
-    expect(text).toContain("Unlimited tokens left");
-    expect(text).not.toContain("ไม่จำกัด");
   });
 });
