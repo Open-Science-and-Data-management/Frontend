@@ -1,8 +1,10 @@
 import {
   endSession,
   http,
+  inTime,
   inTurn,
   setAccessToken,
+  SIGN_OUT_TIMEOUT_MS,
   setTabUserId,
   soonInTurn,
   type Session,
@@ -52,9 +54,15 @@ export const authApi = {
   signOut: async () => {
     endSession();
     setTabUserId(null);
+    // Given up on after `SIGN_OUT_TIMEOUT_MS`, and not sent again: by then
+    // the cookie may be the next person's.
     await inTurn(
-      (signal) =>
-        http.delete("/auth/sessions/current", { auth: false, signal }),
+      (turn) =>
+        inTime(turn, SIGN_OUT_TIMEOUT_MS, (signal, within) =>
+          within(
+            http.delete("/auth/sessions/current", { auth: false, signal }),
+          ),
+        ),
       { owed: true },
     );
   },

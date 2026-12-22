@@ -273,6 +273,9 @@ export const SUPERSEDED_RETRY_MS = 750;
  */
 export const REFRESH_TIMEOUT_MS = 4000;
 
+/** How long a sign-out may hold its turn, answer and all: as a refresh. */
+export const SIGN_OUT_TIMEOUT_MS = 4000;
+
 /** Given up on for want of an answer: a network failure, not a sign-out. */
 const tookTooLong = () =>
   new ApiError({
@@ -280,6 +283,53 @@ const tookTooLong = () =>
     code: "network",
     message: "The server took too long to answer. Please try again.",
   });
+
+/** The failures `inTime` gave up on, to tell them from any other. */
+const timeouts = new WeakSet<ApiError>();
+
+/**
+ * Runs one turn's request within `ms`: the turn's own signal or the time
+ * limit, whichever comes first, aborts it, and `within` holds reading the
+ * answer to the limit too. Given up on, it fails with a network error once
+ * the request has seen the abort, so the turn (and the lock) is let go only
+ * after that, and an answer that comes later can't set or clear the cookie.
+ */
+export const inTime = async <T>(
+  turn: AbortSignal,
+  ms: number,
+  run: (
+    signal: AbortSignal,
+    within: <R>(reading: Promise<R>) => Promise<R>,
+  ) => Promise<T>,
+): Promise<T> => {
+  const limit = new AbortController();
+  const cut = () => limit.abort();
+  turn.addEventListener("abort", cut);
+  if (turn.aborted) cut();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    cut();
+  }, ms);
+  const { signal } = limit;
+  const within = <R>(reading: Promise<R>) =>
+    new Promise<R>((resolve, reject) => {
+      if (signal.aborted) return reject(signal.reason);
+      signal.addEventListener("abort", () => reject(signal.reason));
+      reading.then(resolve, reject);
+    });
+  try {
+    return await run(signal, within);
+  } catch (err) {
+    if (!timedOut) throw err;
+    const error = tookTooLong();
+    timeouts.add(error);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    turn.removeEventListener("abort", cut);
+  }
+};
 
 const postRefresh = (signal: AbortSignal) =>
   fetch(url("/auth/refresh"), {
@@ -305,29 +355,11 @@ export const refreshSession = (): Promise<Session | null> => {
   const session = currentSession();
   if (refreshing?.session === session) return refreshing.run;
   const stale = () => !isCurrentSession(session);
-  let timedOut = false;
   const run = (async () => {
     try {
       return await inTurn(async (turn) => {
         if (stale()) return null;
-        // The turn's own signal, and the time limit, whichever comes first.
-        const limit = new AbortController();
-        const cut = () => limit.abort();
-        turn.addEventListener("abort", cut);
-        if (turn.aborted) cut();
-        const timer = setTimeout(() => {
-          timedOut = true;
-          cut();
-        }, REFRESH_TIMEOUT_MS);
-        const { signal } = limit;
-        /** Reading the answer is within the limit too. */
-        const within = <T>(reading: Promise<T>) =>
-          new Promise<T>((resolve, reject) => {
-            if (signal.aborted) return reject(signal.reason);
-            signal.addEventListener("abort", () => reject(signal.reason));
-            reading.then(resolve, reject);
-          });
-        try {
+        return inTime(turn, REFRESH_TIMEOUT_MS, async (signal, within) => {
           // Nobody signed in on this page, and no telling whose tab it is: the
           // cookie may be anyone's, so it isn't taken (or used up) from here.
           if (!held && tabUserId() === undefined) return null;
@@ -357,13 +389,10 @@ export const refreshSession = (): Promise<Session | null> => {
           setAccessToken(renewed.access_token, userId);
           hooks.onSession?.(renewed);
           return renewed;
-        } finally {
-          clearTimeout(timer);
-          turn.removeEventListener("abort", cut);
-        }
+        });
       });
-    } catch {
-      if (timedOut) throw tookTooLong();
+    } catch (err) {
+      if (err instanceof ApiError && timeouts.has(err)) throw err;
       return null;
     } finally {
       if (refreshing?.session === session) refreshing = null;
