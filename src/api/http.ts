@@ -75,14 +75,31 @@ const tabStorage = (() => {
   }
 })();
 /**
- * Whose tab this is: the last to be signed in on it, who stays so until they
- * sign out here. Null for a new tab, or where the browser won't store it.
+ * Whether this tab's storage keeps what's written to it, tried on loading.
+ * Where it doesn't, whose tab this is can't be told after a reload.
  */
-const tabUserId = () => {
+const tabKeeps = (() => {
+  const probe = "dmp-researcher/tab-probe";
   try {
-    return tabStorage?.getItem(TAB_USER) ?? null;
+    tabStorage!.setItem(probe, "1");
+    const kept = tabStorage!.getItem(probe) === "1";
+    tabStorage!.removeItem(probe);
+    return kept;
   } catch {
-    return null;
+    return false;
+  }
+})();
+/**
+ * Whose tab this is: the last to be signed in on it, who stays so until they
+ * sign out here. Null for a new tab; undefined where the browser won't keep
+ * it, so it can't be told.
+ */
+export const tabUserId = (): string | null | undefined => {
+  if (!tabKeeps) return undefined;
+  try {
+    return tabStorage!.getItem(TAB_USER);
+  } catch {
+    return undefined;
   }
 };
 export const setTabUserId = (userId: string | null) => {
@@ -90,7 +107,7 @@ export const setTabUserId = (userId: string | null) => {
     if (userId === null) tabStorage?.removeItem(TAB_USER);
     else tabStorage?.setItem(TAB_USER, userId);
   } catch {
-    /* Not kept: after a reload the cookie decides. */
+    /* Not kept: where writes are refused, a reload finds out and asks. */
   }
 };
 
@@ -275,6 +292,9 @@ export const refreshSession = (): Promise<Session | null> => {
     try {
       return await inTurn(async (signal) => {
         if (stale()) return null;
+        // Nobody signed in on this page, and no telling whose tab it is: the
+        // cookie may be anyone's, so it isn't taken (or used up) from here.
+        if (!held && tabUserId() === undefined) return null;
         let response = await postRefresh(signal);
         if (
           response.status === 401 &&

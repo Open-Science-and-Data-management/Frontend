@@ -169,7 +169,7 @@ describe("a browser that won't store it", () => {
   const denied = () => {
     throw new DOMException("Denied", "SecurityError");
   };
-  it("refusing each use: signing in and out still work, the cookie deciding", async () => {
+  it("refusing each use: signing in and out still work; a reload asks to sign in again", async () => {
     const storage = {
       kept: new Map<string, string>(),
       getItem: denied,
@@ -179,7 +179,10 @@ describe("a browser that won't store it", () => {
     const tab = await browser.openTab(storage);
     expect(await tab.signIn("A")).toEqual({ ok: true });
     await goesOnAs(tab, "A");
+    // Whose tab it was can't be told: the cookie isn't taken on trust.
     const again = await browser.reload(tab);
+    await asksToSignIn(again);
+    expect(await again.signIn("A")).toEqual({ ok: true });
     await goesOnAs(again, "A");
     again.signOut();
     expect(again.who()).toBeNull();

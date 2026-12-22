@@ -10,7 +10,13 @@ import {
 import type { Registration } from "@/schemas/user";
 import type { User } from "@/types/user";
 import { authApi } from "@/api/authApi";
-import { ApiError, configureHttp, type Session } from "@/api/http";
+import {
+  ApiError,
+  configureHttp,
+  refreshSession,
+  tabUserId,
+  type Session,
+} from "@/api/http";
 import { errorText } from "@/api/errorText";
 import type { Message } from "@/i18n";
 
@@ -64,6 +70,11 @@ interface AuthState {
   userId: string | null;
   /** The signed-in user's own record, as the server last returned it. */
   user: User | null;
+  /**
+   * A tab opened anew, until the server confirms who is signed in on it: the
+   * person remembered may be someone else by now, so nothing of theirs shows.
+   */
+  checking: boolean;
   signIn: (username: string, password: string) => Promise<AuthResult>;
   /** Creates a researcher account and signs it in. */
   register: (form: Registration) => Promise<AuthResult>;
@@ -92,15 +103,29 @@ const shownUser = (user: User | null): User | null =>
       } as User)
     : null;
 
+/**
+ * Set while the page opens as nobody over someone else's remembered sign-in:
+ * opening writes nothing back (an older record would otherwise be rewritten
+ * as nobody's), so what the browser remembers stays theirs.
+ */
+let opening = false;
+const shared = jsonStorage;
+const authStorage = shared && {
+  ...shared,
+  setItem: (...args: Parameters<NonNullable<typeof jsonStorage>["setItem"]>) =>
+    opening ? undefined : shared.setItem(...args),
+};
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
       userId: null,
       user: null,
+      checking: false,
 
       setUser: (user) => {
         // Session first: changing who's signed in empties the caches.
-        set({ userId: user.user_id as string, user });
+        set({ userId: user.user_id as string, user, checking: false });
         useProjectStore.getState().addUser(user);
         useProjectStore.getState().updateUser(user.user_id as string, user);
       },
@@ -141,12 +166,12 @@ export const useAuthStore = create<AuthState>()(
       logout: () => {
         // Revokes the refresh token; signing out here doesn't wait for it.
         void authApi.signOut().catch(() => {});
-        set({ userId: null, user: null });
+        set({ userId: null, user: null, checking: false });
       },
     }),
     {
       name: storageKey("auth"),
-      storage: jsonStorage,
+      storage: authStorage,
       version: 4,
       // Before v3 accounts lived in the browser: nobody stays signed in
       // across the move to the server. v3 kept the whole profile.
@@ -160,6 +185,23 @@ export const useAuthStore = create<AuthState>()(
         userId: state.userId,
         user: shownUser(state.user),
       }),
+      // The browser remembers one sign-in for all its tabs. A tab opens as
+      // that person only if it's theirs, or new: not as someone else, even
+      // until the session is checked, nor where whose tab it is can't be told.
+      merge: (persisted, current) => {
+        const kept = persisted as Partial<AuthState> | undefined;
+        const tab = tabUserId();
+        // A new tab's remembered person waits on the server (`checking`).
+        if (tab === null)
+          return { ...current, ...kept, checking: !!kept?.userId };
+        if (tab !== undefined && tab === kept?.userId)
+          return { ...current, ...kept };
+        opening = true;
+        return current;
+      },
+      onRehydrateStorage: () => () => {
+        opening = false;
+      },
     },
   ),
 );
@@ -177,29 +219,32 @@ const rememberedUserId = (): unknown => {
   }
 };
 
-// A refreshed session may carry an updated user; a failed refresh means the
-// person has to sign in again.
+/** A failed refresh: the person has to sign in again. */
+const signedOut = () => {
+  const signOut = () =>
+    useAuthStore.setState({ userId: null, user: null, checking: false });
+  const person = useAuthStore.getState().userId;
+  // Missing where the browser allows no storage: nothing to look after.
+  const storage = useAuthStore.persist?.getOptions().storage;
+  if (!storage || rememberedUserId() === person) return signOut();
+  // What the browser remembers is shared by its tabs, and by now it's
+  // someone else's, or can't be told: this page signs out without writing
+  // to it, so there's no moment when theirs is gone.
+  useAuthStore.persist.setOptions({
+    storage: { ...storage, setItem: () => {} },
+  });
+  try {
+    signOut();
+  } finally {
+    useAuthStore.persist.setOptions({ storage });
+  }
+};
+
+// A refreshed session may carry an updated user.
 configureHttp({
   onSession: (session: Session) =>
     useAuthStore.getState().setUser(session.user as unknown as User),
-  onSignedOut: () => {
-    const signOut = () => useAuthStore.setState({ userId: null, user: null });
-    const person = useAuthStore.getState().userId;
-    // Missing where the browser allows no storage: nothing to look after.
-    const storage = useAuthStore.persist?.getOptions().storage;
-    if (!storage || rememberedUserId() === person) return signOut();
-    // What the browser remembers is shared by its tabs, and by now it's
-    // someone else's, or can't be told: this page signs out without writing
-    // to it, so there's no moment when theirs is gone.
-    useAuthStore.persist.setOptions({
-      storage: { ...storage, setItem: () => {} },
-    });
-    try {
-      signOut();
-    } finally {
-      useAuthStore.persist.setOptions({ storage });
-    }
-  },
+  onSignedOut: signedOut,
   onOtherAccount: (session: Session) => {
     useAuthStore.setState({ userId: null, user: null });
     // Signed out here only: what the browser remembers is shared, and must
@@ -217,12 +262,23 @@ configureHttp({
 setSessionUserId(useAuthStore.getState().userId);
 useAuthStore.subscribe((state) => setSessionUserId(state.userId));
 
+// A tab opened anew asks the server who it is before showing anyone: a
+// session gets them shown (`onSession`); none, and they sign in again.
+if (useAuthStore.getState().checking)
+  void refreshSession().then((session) => {
+    if (session || !useAuthStore.getState().checking) return;
+    signedOut();
+  });
+
 /** The signed-in user, or undefined when nobody is. */
 export const useCurrentUser = (): User | undefined => {
+  const checking = useAuthStore((s) => s.checking);
   const user = useAuthStore((s) => s.user);
   const cached = useProjectStore((s) =>
     user ? s.users.find((u) => u.user_id === user.user_id) : undefined,
   );
+  // Until the server says who this tab is, nobody's shown.
+  if (checking) return undefined;
   return cached ?? user ?? undefined;
 };
 

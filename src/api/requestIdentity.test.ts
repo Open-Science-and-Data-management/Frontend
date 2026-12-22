@@ -358,9 +358,17 @@ for (const [what, send, path] of senders) {
           version: 4,
         }),
       );
+      // A new tab: the tabs here share one sessionStorage, B's by now.
+      sessionStorage.clear();
+      // Asked for while the new tab still checks who it is: the answer, B's
+      // session, comes only after.
+      const checked = hold("POST /auth/refresh");
       const one = await openTab();
+      await checked.arrived;
       expect(one.who()).toBe("A");
-      expect((await one[send]("A")).code).toBe("not_signed_in");
+      const asked = one[send]("A");
+      checked.letGo();
+      expect((await asked).code).toBe("not_signed_in");
       expect(sentTo(path)).toEqual([]);
       await staysWith(one, "B");
       await staysWith(two, "B");

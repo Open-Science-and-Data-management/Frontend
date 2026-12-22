@@ -18,6 +18,10 @@ export const authMessages = {
     th: "เข้าสู่ระบบ | DMP-Researcher",
     en: "Sign in | DMP-Researcher",
   },
+  "auth.checkingSession": {
+    th: "กำลังตรวจสอบการเข้าสู่ระบบ…",
+    en: "Checking your sign-in…",
+  },
   "auth.login.heading": { th: "เข้าสู่ระบบ", en: "Sign in" },
   "auth.login.welcome": {
     th: "ยินดีต้อนรับกลับสู่ DMP-Researcher",
