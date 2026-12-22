@@ -3,6 +3,7 @@ import {
   http,
   inTurn,
   setAccessToken,
+  setTabUserId,
   soonInTurn,
   type Session,
 } from "@/api/http";
@@ -24,11 +25,11 @@ export const authApi = {
   /** `POST /auth/sessions` */
   signIn: async (username: string, password: string) =>
     startSession(
-      await soonInTurn(() =>
+      await soonInTurn((signal) =>
         http.post<Session>(
           "/auth/sessions",
           { username, password },
-          { auth: false },
+          { auth: false, signal },
         ),
       ),
     ),
@@ -38,8 +39,8 @@ export const authApi = {
   // same `registrationSchema`, which checks the two passwords match.
   register: async (form: Registration) =>
     startSession(
-      await soonInTurn(() =>
-        http.post<Session>("/users", form, { auth: false }),
+      await soonInTurn((signal) =>
+        http.post<Session>("/users", form, { auth: false, signal }),
       ),
     ),
 
@@ -50,8 +51,11 @@ export const authApi = {
    */
   signOut: async () => {
     endSession();
-    await inTurn((signal) =>
-      http.delete("/auth/sessions/current", { auth: false, signal }),
+    setTabUserId(null);
+    await inTurn(
+      (signal) =>
+        http.delete("/auth/sessions/current", { auth: false, signal }),
+      { owed: true },
     );
   },
 

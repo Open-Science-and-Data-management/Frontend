@@ -64,6 +64,36 @@ let held: { token: string; userId?: string } | null = null;
  * is another tab's sign-in and not this page's to use.
  */
 let signedOut = false;
+
+const TAB_USER = "dmp-researcher/tab-user";
+/** This tab's own storage: it outlives a reload, and other tabs can't write it. */
+const tabStorage = (() => {
+  try {
+    return globalThis.sessionStorage as Storage | undefined;
+  } catch {
+    return undefined;
+  }
+})();
+/**
+ * Whose tab this is: the last to be signed in on it, who stays so until they
+ * sign out here. Null for a new tab, or where the browser won't store it.
+ */
+const tabUserId = () => {
+  try {
+    return tabStorage?.getItem(TAB_USER) ?? null;
+  } catch {
+    return null;
+  }
+};
+export const setTabUserId = (userId: string | null) => {
+  try {
+    if (userId === null) tabStorage?.removeItem(TAB_USER);
+    else tabStorage?.setItem(TAB_USER, userId);
+  } catch {
+    /* Not kept: after a reload the cookie decides. */
+  }
+};
+
 let refreshing: { session: number; run: Promise<Session | null> } | null = null;
 
 let hooks: {
@@ -81,6 +111,7 @@ export const configureHttp = (next: typeof hooks) => {
 
 export const setAccessToken = (token: string | null, userId?: string) => {
   held = token === null ? null : { token, userId };
+  if (userId !== undefined) setTabUserId(userId);
   signedOut = false;
 };
 
@@ -134,11 +165,20 @@ const acrossTabs = <T>(run: () => Promise<T>): Promise<T> => {
 };
 
 let lastTurn: Promise<unknown> = Promise.resolve();
+interface Turn {
+  own: AbortController;
+  /** Runs it, once: now if it hasn't been, or gives the run there is. */
+  go: () => Promise<unknown>;
+  /** To be sent even when gone ahead of: a sign-out. */
+  owed: boolean;
+}
 /** The turns not over yet, each to be given up on. */
-const turns = new Set<AbortController>();
+const turns = new Set<Turn>();
 
 /** How long a sign-in waits for the calls before it. */
 export const TURN_PATIENCE_MS = 5000;
+/** …and then for the sign-outs among them to be answered. */
+const OWED_PATIENCE_MS = 2000;
 
 /**
  * For the calls whose answer sets or clears the refresh cookie: one at a
@@ -150,12 +190,15 @@ export const TURN_PATIENCE_MS = 5000;
  */
 export const inTurn = <T>(
   run: (signal: AbortSignal) => Promise<T>,
+  { own = new AbortController(), owed = false } = {},
 ): Promise<T> => {
-  const own = new AbortController();
-  turns.add(own);
+  let going: Promise<T> | undefined;
+  const go = () => (going ??= run(own.signal));
+  const mine: Turn = { own, go, owed };
+  turns.add(mine);
   const turn = lastTurn
-    .then(() => acrossTabs(() => run(own.signal)))
-    .finally(() => turns.delete(own));
+    .then(() => acrossTabs(go))
+    .finally(() => turns.delete(mine));
   lastTurn = turn.catch(() => {});
   return turn;
 };
@@ -163,21 +206,41 @@ export const inTurn = <T>(
 /**
  * In turn too, but a server or tab that doesn't answer can't keep anyone from
  * signing in: after `TURN_PATIENCE_MS` the calls before it are cancelled and
- * it goes ahead.
+ * it goes ahead. A sign-out among them is sent first even so, while the cookie
+ * it ends is still the browser's, and given a little longer to be answered.
+ *
+ * A sign-in gone ahead of in this way fails, whatever its answer: cancelling
+ * it doesn't promise that none comes, and it must not replace the newer one.
  */
-export const soonInTurn = <T>(run: () => Promise<T>): Promise<T> => {
+export const soonInTurn = <T>(
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
   const before = [...turns];
+  const own = new AbortController();
   let going: Promise<T> | undefined;
-  const go = () => (going ??= run());
+  const go = () =>
+    (going ??= run(own.signal).then((result) => {
+      if (own.signal.aborted) throw new DOMException("Aborted", "AbortError");
+      return result;
+    }));
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
-      before.forEach((turn) => turn.abort());
-      go().then(resolve, reject);
+      const owed = before.filter((turn) => turn.owed);
+      before.forEach((turn) => turn.owed || turn.own.abort());
+      if (owed.length === 0) return go().then(resolve, reject);
+      const last = setTimeout(
+        () => owed.forEach((turn) => turn.own.abort()),
+        OWED_PATIENCE_MS,
+      );
+      void Promise.allSettled(owed.map((turn) => turn.go())).then(() => {
+        clearTimeout(last);
+        go().then(resolve, reject);
+      });
     }, TURN_PATIENCE_MS);
     inTurn(() => {
       clearTimeout(timer);
       return go();
-    }).then(resolve, reject);
+    }, { own }).then(resolve, reject);
   });
 };
 
@@ -200,8 +263,9 @@ const postRefresh = (signal: AbortSignal) =>
  * It's for the person signed in when it starts. Once that changes it's
  * neither sent nor its answer used, and whoever is in now gets their own.
  * An answer for someone else means another tab signed them in: a page in use
- * is signed out rather than turned into theirs. A page just loaded knows its
- * person only from what the browser remembered, so there the cookie decides.
+ * is signed out rather than turned into theirs, and so is one just loaded in
+ * a tab that was someone's. In a tab of nobody's the page knows its person
+ * only from what the browser remembered, so there the cookie decides.
  */
 export const refreshSession = (): Promise<Session | null> => {
   const session = currentSession();
@@ -228,8 +292,8 @@ export const refreshSession = (): Promise<Session | null> => {
         const renewed = (await response.json()) as Session;
         if (stale()) return null;
         const userId = renewed.user.user_id as string;
-        const person = getSessionUserId();
-        if (held && person !== null && userId !== person) {
+        const person = held ? getSessionUserId() : tabUserId();
+        if (person !== null && userId !== person) {
           endSession();
           hooks.onOtherAccount?.(renewed);
           return null;
