@@ -1,11 +1,18 @@
 import React from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { MainLayout } from "./layouts/MainLayout";
 import AppRoutes from "./routes/AppRoutes";
 import { Login, Register } from "./pages/login";
 import { Landing } from "./pages/landing";
 import { useAuthStore, useCurrentUser } from "./store/authStore";
 import { useLocale, useT } from "./i18n";
+import { Button } from "./components/ui/button";
 
 /**
  * A tab opened anew, while the server confirms who's signed in on it: the
@@ -13,6 +20,36 @@ import { useLocale, useT } from "./i18n";
  */
 const CheckingSession: React.FC = () => {
   const say = useT();
+  const failed = useAuthStore((s) => s.checkFailed);
+  const navigate = useNavigate();
+  if (failed)
+    return (
+      <div
+        role="alert"
+        data-session-check="failed"
+        className="flex min-h-screen flex-col items-center justify-center gap-4 text-sm"
+      >
+        <p>{say("auth.checkFailed")}</p>
+        <div className="flex gap-2">
+          <Button
+            data-session-check-action="retry"
+            onClick={() => useAuthStore.getState().checkAgain()}
+          >
+            {say("auth.checkAgain")}
+          </Button>
+          <Button
+            variant="outline"
+            data-session-check-action="signIn"
+            onClick={() => {
+              useAuthStore.getState().signInInstead();
+              navigate("/login", { replace: true });
+            }}
+          >
+            {say("auth.checkSignIn")}
+          </Button>
+        </div>
+      </div>
+    );
   return (
     <div
       role="status"

@@ -75,6 +75,12 @@ interface AuthState {
    * person remembered may be someone else by now, so nothing of theirs shows.
    */
   checking: boolean;
+  /** The check got no answer in time: the tab offers to try again. */
+  checkFailed: boolean;
+  /** Asks the server again who this tab is. */
+  checkAgain: () => void;
+  /** Gives up on the check and goes to sign in: nothing remembered changes. */
+  signInInstead: () => void;
   signIn: (username: string, password: string) => Promise<AuthResult>;
   /** Creates a researcher account and signs it in. */
   register: (form: Registration) => Promise<AuthResult>;
@@ -122,10 +128,18 @@ export const useAuthStore = create<AuthState>()(
       userId: null,
       user: null,
       checking: false,
+      checkFailed: false,
+      checkAgain: () => check(),
+      signInInstead: () => forgetHere(),
 
       setUser: (user) => {
         // Session first: changing who's signed in empties the caches.
-        set({ userId: user.user_id as string, user, checking: false });
+        set({
+          userId: user.user_id as string,
+          user,
+          checking: false,
+          checkFailed: false,
+        });
         useProjectStore.getState().addUser(user);
         useProjectStore.getState().updateUser(user.user_id as string, user);
       },
@@ -219,10 +233,35 @@ const rememberedUserId = (): unknown => {
   }
 };
 
+const signOut = () =>
+  useAuthStore.setState({
+    userId: null,
+    user: null,
+    checking: false,
+    checkFailed: false,
+  });
+
+/**
+ * Changes this page's state without writing to what the browser remembers,
+ * which other tabs share and may have changed since.
+ */
+const quietly = (change: () => void) => {
+  const storage = useAuthStore.persist?.getOptions().storage;
+  if (!storage) return change();
+  useAuthStore.persist.setOptions({
+    storage: { ...storage, setItem: () => {} },
+  });
+  try {
+    change();
+  } finally {
+    useAuthStore.persist.setOptions({ storage });
+  }
+};
+/** Signs this page out without writing to what the browser remembers. */
+const forgetHere = () => quietly(signOut);
+
 /** A failed refresh: the person has to sign in again. */
 const signedOut = () => {
-  const signOut = () =>
-    useAuthStore.setState({ userId: null, user: null, checking: false });
   const person = useAuthStore.getState().userId;
   // Missing where the browser allows no storage: nothing to look after.
   const storage = useAuthStore.persist?.getOptions().storage;
@@ -230,14 +269,7 @@ const signedOut = () => {
   // What the browser remembers is shared by its tabs, and by now it's
   // someone else's, or can't be told: this page signs out without writing
   // to it, so there's no moment when theirs is gone.
-  useAuthStore.persist.setOptions({
-    storage: { ...storage, setItem: () => {} },
-  });
-  try {
-    signOut();
-  } finally {
-    useAuthStore.persist.setOptions({ storage });
-  }
+  forgetHere();
 };
 
 // A refreshed session may carry an updated user.
@@ -263,12 +295,22 @@ setSessionUserId(useAuthStore.getState().userId);
 useAuthStore.subscribe((state) => setSessionUserId(state.userId));
 
 // A tab opened anew asks the server who it is before showing anyone: a
-// session gets them shown (`onSession`); none, and they sign in again.
-if (useAuthStore.getState().checking)
-  void refreshSession().then((session) => {
-    if (session || !useAuthStore.getState().checking) return;
-    signedOut();
-  });
+// session gets them shown (`onSession`); none, and they sign in again; no
+// answer in time, and the tab says so (`checkFailed`), showing nobody still.
+function check() {
+  quietly(() => useAuthStore.setState({ checkFailed: false }));
+  refreshSession().then(
+    (session) => {
+      if (session || !useAuthStore.getState().checking) return;
+      signedOut();
+    },
+    () => {
+      if (useAuthStore.getState().checking)
+        quietly(() => useAuthStore.setState({ checkFailed: true }));
+    },
+  );
+}
+if (useAuthStore.getState().checking) check();
 
 /** The signed-in user, or undefined when nobody is. */
 export const useCurrentUser = (): User | undefined => {

@@ -22,6 +22,12 @@ export const authMessages = {
     th: "กำลังตรวจสอบการเข้าสู่ระบบ…",
     en: "Checking your sign-in…",
   },
+  "auth.checkFailed": {
+    th: "ตรวจสอบการเข้าสู่ระบบไม่สำเร็จ เซิร์ฟเวอร์ไม่ตอบกลับ",
+    en: "Couldn't check your sign-in: the server didn't answer.",
+  },
+  "auth.checkAgain": { th: "ลองอีกครั้ง", en: "Try again" },
+  "auth.checkSignIn": { th: "เข้าสู่ระบบ", en: "Sign in" },
   "auth.login.heading": { th: "เข้าสู่ระบบ", en: "Sign in" },
   "auth.login.welcome": {
     th: "ยินดีต้อนรับกลับสู่ DMP-Researcher",

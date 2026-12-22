@@ -264,6 +264,23 @@ export const soonInTurn = <T>(
 /** Wait before asking again after `refresh_token_superseded`. */
 export const SUPERSEDED_RETRY_MS = 750;
 
+/**
+ * How long a refresh may hold its turn, answer and all. Less than a sign-in
+ * waits for it (`TURN_PATIENCE_MS`): the lock is let go first, so the answer
+ * of one given up on (its headers not yet in) can't land after the sign-in's
+ * and replace its cookie. The server may have rotated the token by then; if
+ * so, this browser's session ends there, and that person signs in again.
+ */
+export const REFRESH_TIMEOUT_MS = 4000;
+
+/** Given up on for want of an answer: a network failure, not a sign-out. */
+const tookTooLong = () =>
+  new ApiError({
+    status: 0,
+    code: "network",
+    message: "The server took too long to answer. Please try again.",
+  });
+
 const postRefresh = (signal: AbortSignal) =>
   fetch(url("/auth/refresh"), {
     method: "POST",
@@ -288,41 +305,65 @@ export const refreshSession = (): Promise<Session | null> => {
   const session = currentSession();
   if (refreshing?.session === session) return refreshing.run;
   const stale = () => !isCurrentSession(session);
+  let timedOut = false;
   const run = (async () => {
     try {
-      return await inTurn(async (signal) => {
+      return await inTurn(async (turn) => {
         if (stale()) return null;
-        // Nobody signed in on this page, and no telling whose tab it is: the
-        // cookie may be anyone's, so it isn't taken (or used up) from here.
-        if (!held && tabUserId() === undefined) return null;
-        let response = await postRefresh(signal);
-        if (
-          response.status === 401 &&
-          (await toApiError(response.clone())).code ===
-            "refresh_token_superseded"
-        ) {
-          // Give the other tab's Set-Cookie a moment to land first: the
-          // server takes the old token once more as reuse and signs every
-          // session out.
-          await new Promise((resolve) => setTimeout(resolve, SUPERSEDED_RETRY_MS));
+        // The turn's own signal, and the time limit, whichever comes first.
+        const limit = new AbortController();
+        const cut = () => limit.abort();
+        turn.addEventListener("abort", cut);
+        if (turn.aborted) cut();
+        const timer = setTimeout(() => {
+          timedOut = true;
+          cut();
+        }, REFRESH_TIMEOUT_MS);
+        const { signal } = limit;
+        /** Reading the answer is within the limit too. */
+        const within = <T>(reading: Promise<T>) =>
+          new Promise<T>((resolve, reject) => {
+            if (signal.aborted) return reject(signal.reason);
+            signal.addEventListener("abort", () => reject(signal.reason));
+            reading.then(resolve, reject);
+          });
+        try {
+          // Nobody signed in on this page, and no telling whose tab it is: the
+          // cookie may be anyone's, so it isn't taken (or used up) from here.
+          if (!held && tabUserId() === undefined) return null;
+          let response = await postRefresh(signal);
+          if (
+            response.status === 401 &&
+            (await within(toApiError(response.clone()))).code ===
+              "refresh_token_superseded"
+          ) {
+            // Give the other tab's Set-Cookie a moment to land first: the
+            // server takes the old token once more as reuse and signs every
+            // session out.
+            await new Promise((resolve) => setTimeout(resolve, SUPERSEDED_RETRY_MS));
+            if (stale()) return null;
+            response = await postRefresh(signal);
+          }
+          if (!response.ok) return null;
+          const renewed = (await within(response.json())) as Session;
           if (stale()) return null;
-          response = await postRefresh(signal);
+          const userId = renewed.user.user_id as string;
+          const person = held ? getSessionUserId() : tabUserId();
+          if (person !== null && userId !== person) {
+            endSession();
+            hooks.onOtherAccount?.(renewed);
+            return null;
+          }
+          setAccessToken(renewed.access_token, userId);
+          hooks.onSession?.(renewed);
+          return renewed;
+        } finally {
+          clearTimeout(timer);
+          turn.removeEventListener("abort", cut);
         }
-        if (!response.ok) return null;
-        const renewed = (await response.json()) as Session;
-        if (stale()) return null;
-        const userId = renewed.user.user_id as string;
-        const person = held ? getSessionUserId() : tabUserId();
-        if (person !== null && userId !== person) {
-          endSession();
-          hooks.onOtherAccount?.(renewed);
-          return null;
-        }
-        setAccessToken(renewed.access_token, userId);
-        hooks.onSession?.(renewed);
-        return renewed;
       });
     } catch {
+      if (timedOut) throw tookTooLong();
       return null;
     } finally {
       if (refreshing?.session === session) refreshing = null;
