@@ -51,6 +51,10 @@ export const notificationMessages = {
     en: "You'll see updates here when your committee reviews a plan, or when AI finishes drafting one.",
   },
   "notifications.unread": { th: "ยังไม่อ่าน", en: "Unread" },
+  "notifications.rdmSyncFailed": {
+    th: "ส่งแผนไป GakuNin RDM ไม่สำเร็จ",
+    en: "Couldn't send a plan to GakuNin RDM",
+  },
   "notifications.dismiss": { th: "ลบ {title}", en: "Dismiss {title}" },
   "notifications.clear.title": {
     th: "ล้างการแจ้งเตือนทั้งหมด?",

@@ -49,6 +49,7 @@ export const NotificationType = z.enum([
   "review_requested",
   // Sent to the researcher when the committee hands a version back.
   "dmp_returned",
+  "rdm_sync_failed",
 ]);
 
 export const UserRole = z.enum(["admin", "chief", "committee", "researcher"]);

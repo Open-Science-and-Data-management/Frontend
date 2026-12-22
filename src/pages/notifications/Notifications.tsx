@@ -15,13 +15,10 @@ import { isReviewer } from "@/config/roles";
 import type { Notification } from "@/types/notification";
 import { cn } from "@/utils/cn";
 import {
-  NOTIFICATION_ICONS,
-  NOTIFICATION_TONES,
+  notificationIcon,
+  notificationTone,
 } from "@/config/notification-style";
 import { planPath } from "@/routes/planRoutes";
-
-const ICONS = NOTIFICATION_ICONS;
-const TONES = NOTIFICATION_TONES;
 
 export const Notifications: React.FC = () => {
   const say = useT();
@@ -158,7 +155,11 @@ export const Notifications: React.FC = () => {
         ) : (
           <ul className="space-y-3">
             {ordered.map((notification) => {
-              const Icon = ICONS[notification.type];
+              const Icon = notificationIcon(notification.type);
+              const title =
+                notification.type === "rdm_sync_failed"
+                  ? say("notifications.rdmSyncFailed")
+                  : notification.title;
               const isUnread = !notification.read_at;
 
               return (
@@ -172,7 +173,7 @@ export const Notifications: React.FC = () => {
                     <span
                       className={cn(
                         "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
-                        TONES[notification.type],
+                        notificationTone(notification.type),
                       )}
                     >
                       <Icon className="h-4 w-4" />
@@ -190,7 +191,7 @@ export const Notifications: React.FC = () => {
                             isUnread ? "font-semibold" : "font-medium",
                           )}
                         >
-                          {notification.title}
+                          {title}
                         </p>
                         {isUnread && (
                           <span
@@ -215,7 +216,7 @@ export const Notifications: React.FC = () => {
                         remove(notification.notification_id as string)
                       }
                       aria-label={say("notifications.dismiss", {
-                        title: notification.title,
+                        title,
                       })}
                       className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
