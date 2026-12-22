@@ -321,9 +321,9 @@ export const inTime = async <T>(
   const { signal } = limit;
   const within = <R>(reading: Promise<R>) =>
     new Promise<R>((resolve, reject) => {
+      reading.then(resolve, reject);
       if (signal.aborted) return reject(signal.reason);
       signal.addEventListener("abort", () => reject(signal.reason));
-      reading.then(resolve, reject);
     });
   try {
     return await run(signal, within);
