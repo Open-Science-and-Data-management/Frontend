@@ -4,6 +4,7 @@ import {
   inTime,
   inTurn,
   setAccessToken,
+  SIGN_IN_TIMEOUT_MS,
   SIGN_OUT_TIMEOUT_MS,
   setTabUserId,
   soonInTurn,
@@ -27,11 +28,15 @@ export const authApi = {
   /** `POST /auth/sessions` */
   signIn: async (username: string, password: string) =>
     startSession(
-      await soonInTurn((signal) =>
-        http.post<Session>(
-          "/auth/sessions",
-          { username, password },
-          { auth: false, signal },
+      await soonInTurn((turn) =>
+        inTime(turn, SIGN_IN_TIMEOUT_MS, (signal, within) =>
+          within(
+            http.post<Session>(
+              "/auth/sessions",
+              { username, password },
+              { auth: false, signal },
+            ),
+          ),
         ),
       ),
     ),
@@ -41,8 +46,10 @@ export const authApi = {
   // same `registrationSchema`, which checks the two passwords match.
   register: async (form: Registration) =>
     startSession(
-      await soonInTurn((signal) =>
-        http.post<Session>("/users", form, { auth: false, signal }),
+      await soonInTurn((turn) =>
+        inTime(turn, SIGN_IN_TIMEOUT_MS, (signal, within) =>
+          within(http.post<Session>("/users", form, { auth: false, signal })),
+        ),
       ),
     ),
 

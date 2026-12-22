@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TURN_PATIENCE_MS } from "@/api/http";
+import { SIGN_IN_TIMEOUT_MS, TURN_PATIENCE_MS } from "@/api/http";
 import { storageKey } from "@/store/persist";
 
 /**
@@ -213,10 +213,10 @@ for (const older of forms)
         expect(page.token()).toBeNull();
       });
 
-      it("control: A's answer in time, both go in the order sent and B is in", async () => {
+      it("control: A's answer within its time limit, both go in the order sent and B is in", async () => {
         const { page, late, first } = await overlap();
         const second = page.enter(newer, "B");
-        await wait(TURN_PATIENCE_MS - 1);
+        await wait(SIGN_IN_TIMEOUT_MS - 1);
         expect(sent).toEqual([`${CALL[older]} A`]);
         late.letGo();
         expect(await first).toEqual({ ok: true });
@@ -282,12 +282,13 @@ it("three in a row, the first two unanswered: the last one is in", async () => {
   isIn(page, "C");
 });
 
-it("control: one sign-in, however slow, isn't cancelled", async () => {
+// Slower than `SIGN_IN_TIMEOUT_MS`, it's given up on: see stuckSignIn.test.ts.
+it("control: one sign-in, slow but within its time limit, isn't cancelled", async () => {
   const page = await openPage();
   const slow = hold("A");
   const first = page.enter("signIn", "A");
   await slow.arrived;
-  await wait(TURN_PATIENCE_MS * 10);
+  await wait(SIGN_IN_TIMEOUT_MS - 1);
   slow.letGo();
   expect(await first).toEqual({ ok: true });
   isIn(page, "A");

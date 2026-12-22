@@ -276,6 +276,13 @@ export const REFRESH_TIMEOUT_MS = 4000;
 /** How long a sign-out may hold its turn, answer and all: as a refresh. */
 export const SIGN_OUT_TIMEOUT_MS = 4000;
 
+/**
+ * How long a sign-in or sign-up may hold its turn, answer and all: as a
+ * refresh. Given up on, the person tries again; the session the server may
+ * have opened meanwhile is left to expire, no cookie of it kept.
+ */
+export const SIGN_IN_TIMEOUT_MS = 4000;
+
 /** Given up on for want of an answer: a network failure, not a sign-out. */
 const tookTooLong = () =>
   new ApiError({
