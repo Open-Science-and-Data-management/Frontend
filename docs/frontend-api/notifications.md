@@ -4,8 +4,8 @@ The signed-in user's notifications. Committee members mostly receive
 `review_requested`, sent to every reviewer when a plan or revision is
 submitted. Researchers receive what happens to their plans and tasks
 (`dmp_submitted`, `dmp_approved`, `dmp_returned`, `dmp_finalized`,
-`tasks_cancelled`, and the rest of `NotificationType`). Each user only ever
-sees their own.
+`tasks_cancelled`, `rdm_sync_failed`, and the rest of `NotificationType`).
+Each user only ever sees their own.
 
 ## Delivery
 
@@ -62,6 +62,13 @@ there is nothing to push from. The interval is a tunable default.
   - `proposal_superseded`
   - `review_requested`: to every `committee` and `chief` user when a plan or revision is submitted.
   - `dmp_returned`: to the researcher when a version is sent back.
+  - `rdm_sync_failed`: to the plan's author when the backend gives up
+    sending the plan in force to GakuNin RDM. See
+    [GakuNin RDM sync failures](#gakunin-rdm-sync-failures).
+
+  A type the frontend doesn't know yet is still listed, with a plain bell
+  icon, the backend's `title` and `message`, and the usual open and delete
+  actions, so a new type on the backend never breaks the page.
 - `title` (string, required)
   The notification's heading.
 - `message` (string, nullable)
@@ -76,6 +83,48 @@ there is nothing to push from. The interval is a tunable default.
   When it was read; `null` while unread.
 - `created_at` (date-time, required)
   When it was sent.
+
+### GakuNin RDM sync failures
+
+`rdm_sync_failed` is raised once the backend stops trying to send a plan to
+GakuNin RDM: after `max_attempts` tries, or an error that trying again won't
+fix, such as a wrong token. See [GakuNin RDM sync](./rdm.md).
+
+```json
+{
+  "object": "notification",
+  "notification_id": "ntf-rdm-soil",
+  "user_id": "user-1",
+  "type": "rdm_sync_failed",
+  "title": "ส่งแผน \"Soil Microbiome Survey DMP\" ไป GakuNin RDM ไม่สำเร็จ",
+  "message": "GRDM 503: Service Unavailable",
+  "link": "/dmps/dmp-soil",
+  "dmp_id": "dmp-soil",
+  "project_id": null,
+  "read_at": null,
+  "created_at": "2026-12-15T08:30:00Z"
+}
+```
+
+How the frontend shows it, and what it can't do yet:
+
+- **The title is the app's own, in both languages.** The backend writes the
+  title in Thai only, so the page ignores it and shows "Couldn't send a plan
+  to GakuNin RDM" / "ส่งแผนไป GakuNin RDM ไม่สำเร็จ", in the title and in
+  the delete button's label. It can't name the plan: the backend gives the
+  plan's name only inside its Thai title, not as a field of its own. Other
+  types still show the backend's title as it comes.
+- **The message is the raw error.** `message` is the backend's
+  `last_error`, e.g. `GRDM 503: Service Unavailable`, with no code the app
+  could put into words. It is shown word for word under the title.
+- **Only the author is told.** `committee` and `chief` can send an
+  institutional plan again, but don't get this notification. They see the
+  failure on the plan's Review page.
+- **Opening it goes to the plan's Status page** (`/dmp/:dmp_id/status`),
+  where the GakuNin RDM panel shows the error and **Send again**. As for
+  every type, the page goes by `dmp_id`, or the id in a `/dmps/:dmp_id`
+  link when `dmp_id` is empty; it doesn't open `link` as it is, because
+  `/dmps/:dmp_id` isn't a frontend route.
 
 ### List notifications
 
