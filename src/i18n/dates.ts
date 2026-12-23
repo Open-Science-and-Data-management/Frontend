@@ -19,6 +19,7 @@ export type DateStyle =
   | "date"
   /** "10 Mar 2026" · "10 มี.ค. 2569" */
   | "dayMonthYear"
+  | "dayMonthYearTime"
   /** "Mar 10" · "10 มี.ค." */
   | "monthDay"
   /** "10 Mar" · "10 มี.ค." */
@@ -33,6 +34,7 @@ export type DateStyle =
 const ENGLISH: Record<Exclude<DateStyle, "system">, string> = {
   date: "PP",
   dayMonthYear: "d MMM yyyy",
+  dayMonthYearTime: "d MMM yyyy, HH:mm",
   monthDay: "MMM d",
   dayMonth: "d MMM",
   weekdayLong: "EEEE, MMMM d",
@@ -49,6 +51,12 @@ const dayMonth: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
 const THAI_OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   date: dayMonthYear,
   dayMonthYear,
+  dayMonthYearTime: {
+    ...dayMonthYear,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  },
   monthDay: dayMonth,
   dayMonth,
   weekdayLong: { weekday: "long", day: "numeric", month: "long" },

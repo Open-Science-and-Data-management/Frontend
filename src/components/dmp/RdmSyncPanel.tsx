@@ -10,6 +10,7 @@ import { messageText, useT, type Message } from "@/i18n";
 import { useDates } from "@/i18n/dates";
 import type { RdmSync } from "@/schemas/rdm";
 import { useCurrentUser } from "@/store/authStore";
+import { toastForSession, type ToastInput } from "@/store/toastStore";
 
 export const RDM_POLL_MS = 12_000;
 
@@ -27,6 +28,17 @@ type Ask =
 
 const isOnItsWay = (sync: RdmSync) =>
   sync.status === "queued" || sync.status === "sending";
+
+const arrivalToast = (
+  before: RdmSync | undefined,
+  now: RdmSync,
+): ToastInput | undefined => {
+  if (!before || !isOnItsWay(before)) return undefined;
+  if (now.status === "synced") return { title: { key: "rdm.toast.sent" } };
+  if (now.status === "failed")
+    return { title: { key: "rdm.toast.failed" }, variant: "destructive" };
+  return undefined;
+};
 
 const isNotTheCommitteesPlan = (err: unknown) =>
   err instanceof ApiError &&
@@ -48,6 +60,7 @@ const PlanRdmSync: React.FC<{ dmpId: string }> = ({ dmpId }) => {
     from?: RdmSync;
   }>({ round: 0 });
   const onScreen = React.useRef(true);
+  const lastSeen = React.useRef<RdmSync | undefined>(undefined);
 
   React.useEffect(() => {
     onScreen.current = true;
@@ -58,10 +71,14 @@ const PlanRdmSync: React.FC<{ dmpId: string }> = ({ dmpId }) => {
 
   React.useEffect(() => {
     const session = currentSession();
+    const toast = toastForSession();
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stillWanted = () => live && isCurrentSession(session);
     const show = (sync: RdmSync) => {
+      const arrived = arrivalToast(lastSeen.current, sync);
+      lastSeen.current = sync;
+      if (arrived) toast(arrived);
       setView({ kind: "sync", sync });
       if (isOnItsWay(sync)) timer = setTimeout(check, RDM_POLL_MS);
     };
@@ -93,6 +110,7 @@ const PlanRdmSync: React.FC<{ dmpId: string }> = ({ dmpId }) => {
   const sendAgain = async () => {
     if (ask.kind === "asking") return;
     const session = currentSession();
+    const toast = toastForSession();
     const stillWanted = () => onScreen.current && isCurrentSession(session);
     setAsk({ kind: "asking" });
     try {
@@ -100,14 +118,22 @@ const PlanRdmSync: React.FC<{ dmpId: string }> = ({ dmpId }) => {
       if (!stillWanted()) return;
       setAsk({ kind: "idle" });
       if (answer === NOTHING_TO_SEND) setView({ kind: "nothingToSend" });
-      else setFollow((f) => ({ round: f.round + 1, from: answer }));
+      else {
+        toast({ title: { key: "rdm.toast.sending" } });
+        setFollow((f) => ({ round: f.round + 1, from: answer }));
+      }
     } catch (err) {
       if (!stillWanted()) return;
-      setAsk(
-        isNotTheCommitteesPlan(err)
-          ? { kind: "notAllowed" }
-          : { kind: "failed", detail: errorText(err).message },
-      );
+      const notAllowed = isNotTheCommitteesPlan(err);
+      const detail: Message = notAllowed
+        ? { key: "rdm.notAllowed" }
+        : errorText(err).message;
+      toast({
+        title: { key: "rdm.toast.sendFailed" },
+        description: detail,
+        variant: "destructive",
+      });
+      setAsk(notAllowed ? { kind: "notAllowed" } : { kind: "failed", detail });
     }
   };
 
@@ -179,15 +205,18 @@ const PlanRdmSync: React.FC<{ dmpId: string }> = ({ dmpId }) => {
       {sync?.status === "synced" && (
         <div className="mt-1 space-y-2 text-xs text-muted-foreground">
           <p>
-            {sync.synced_at === null
-              ? say("rdm.syncedNoDate", {
-                  number: sync.synced_version ?? sync.version_number ?? "",
-                })
-              : say("rdm.synced", {
-                  number: sync.synced_version ?? sync.version_number ?? "",
-                  date: dates.date(new Date(sync.synced_at), "dayMonthYear"),
-                })}
+            {say("rdm.syncedNoDate", {
+              number: sync.synced_version ?? sync.version_number ?? "",
+            })}
           </p>
+          {sync.synced_at !== null && (
+            <p data-rdm-last-sent="">
+              {say("rdm.lastSent", {
+                number: sync.synced_version ?? sync.version_number ?? "",
+                date: dates.date(new Date(sync.synced_at), "dayMonthYearTime"),
+              })}
+            </p>
+          )}
           {sync.version_number !== null &&
             sync.synced_version !== null &&
             sync.version_number > sync.synced_version && (

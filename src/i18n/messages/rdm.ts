@@ -37,13 +37,13 @@ export const rdmMessages = {
     th: "ระบบส่งไป GakuNin RDM ปิดอยู่ แผนอยู่ในคิวและจะถูกส่งเมื่อเปิดระบบ",
     en: "Sending to GakuNin RDM is switched off. The plan is in the queue and will be sent once it's switched back on.",
   },
-  "rdm.synced": {
-    th: "เวอร์ชัน {number} อยู่ใน GakuNin RDM แล้ว ส่งเมื่อ {date}",
-    en: "Version {number} is in GakuNin RDM, sent {date}",
-  },
   "rdm.syncedNoDate": {
     th: "เวอร์ชัน {number} อยู่ใน GakuNin RDM แล้ว",
     en: "Version {number} is in GakuNin RDM",
+  },
+  "rdm.lastSent": {
+    th: "DMP v{number} · ส่งล่าสุด {date}",
+    en: "DMP v{number} · Last sent {date}",
   },
   "rdm.newerWaiting": {
     th: "เวอร์ชัน {number} ใหม่กว่า และรอส่งอยู่",
@@ -64,5 +64,18 @@ export const rdmMessages = {
   "rdm.sendFailed": {
     th: "ขอส่งแผนใหม่ไม่สำเร็จ",
     en: "Couldn't ask for the plan to be sent again.",
+  },
+  "rdm.toast.sending": {
+    th: "กำลังส่งแผนไป GakuNin RDM",
+    en: "Sending to GakuNin RDM",
+  },
+  "rdm.toast.sendFailed": { th: "ส่งไม่สำเร็จ", en: "Couldn't send" },
+  "rdm.toast.sent": {
+    th: "ส่งแผนไป GakuNin RDM แล้ว",
+    en: "Sent to GakuNin RDM",
+  },
+  "rdm.toast.failed": {
+    th: "ส่งไม่สำเร็จ ดูรายละเอียดที่แผง GakuNin RDM",
+    en: "Couldn't send, see details",
   },
 } satisfies Record<string, Text>;
