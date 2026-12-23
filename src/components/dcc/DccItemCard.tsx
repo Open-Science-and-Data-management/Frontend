@@ -1,4 +1,5 @@
 import React from "react";
+import { Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -7,10 +8,11 @@ import { useConfirm } from "@/components/ui/confirm-provider";
 import { draftMatch, itemStatus } from "@/config/dcc/progress";
 import { optionsFor } from "@/config/dcc/options";
 import { t, type DccItem } from "@/config/dcc/types";
-import { translate as tr } from "@/i18n";
+import { translate as tr, useT } from "@/i18n";
 import type { WritePlan } from "@/config/dcc/writes";
 import { useDccStore } from "@/store/dccStore";
 import { useDmpStore } from "@/store/dmpStore";
+import { useProjectStore } from "@/store/projectStore";
 import { DccOptionCard, fieldLabel } from "./DccOptionCard";
 import { canChooseOption } from "./canChooseOption";
 import { stillSet } from "./stillSet";
@@ -121,6 +123,20 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
     ? aiSuggestion?.recommended_option_id
     : undefined;
   const selected = answer?.status === "answered" ? answer.option_ids : [];
+  const planProjectId = useDmpStore(
+    (s) => s.dmps.find((d) => d.dmp_id === s.openDmpId)?.project_id,
+  );
+  const project = useProjectStore((s) =>
+    planProjectId ? s.projects.find((p) => p.project_id === planProjectId) : undefined,
+  );
+  const sourceKey =
+    item.kind === "confirm" || answer || aiSuggestion || !project
+      ? undefined
+      : project.proposal_file_id
+        ? "dcc.source.noSuggestion"
+        : "dcc.source.noProposal";
+  const sourceId = `dcc-${item.id}-source`;
+  const say = useT();
 
   const run = async (fn: () => Promise<"saved" | "cancelled" | "error" | void>) => {
     setBusy(true);
@@ -177,6 +193,12 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
         {status === "skipped" && <Chip variant="neutral">{tr("dcc.status.skipped")}</Chip>}
       </div>
       {item.hint && <p className="text-sm text-muted-foreground">{t(item.hint)}</p>}
+      {sourceKey && (
+        <p id={sourceId} className="flex items-start gap-2 text-sm text-muted-foreground">
+          <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{say(sourceKey)}</span>
+        </p>
+      )}
       {aiSuggestion?.quote && (
         <p className="text-sm text-muted-foreground">
           {tr("dcc.quote", { quote: aiSuggestion.quote })}
@@ -280,6 +302,7 @@ export const DccItemCard: React.FC<DccItemCardProps> = ({ item, disabled }) => {
           <div
             role={item.kind === "multi" ? "group" : "radiogroup"}
             aria-labelledby={`dcc-${item.id}`}
+            aria-describedby={sourceKey ? sourceId : undefined}
             className="space-y-2"
           >
             {options.map((option) => (

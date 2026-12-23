@@ -121,6 +121,14 @@ export const dccMessages = {
   "dcc.scope.pickOne": { th: "เลือกอย่างน้อย 1 ชุดข้อมูล", en: "Choose at least one output" },
   "dcc.badge.ai": { th: "AI แนะนำ {label}", en: "AI suggests {label}" },
   "dcc.badge.draft": { th: "แผนร่างตรงกับ {label}", en: "Draft matches {label}" },
+  "dcc.source.noSuggestion": {
+    th: "ยังไม่มีคำแนะนำจากข้อเสนอโครงการสำหรับข้อนี้ · เลือกตัวเลือกที่ตรงกับโครงการ",
+    en: "No suggestion from the proposal for this item yet · Pick the option that fits your project",
+  },
+  "dcc.source.noProposal": {
+    th: "แผนนี้ไม่ได้สร้างจากข้อเสนอโครงการ · เลือกตัวเลือกที่ตรงกับโครงการ",
+    en: "This plan wasn't made from a proposal · Pick the option that fits your project",
+  },
   "dcc.other": { th: "อื่น ๆ (พิมพ์เอง)", en: "Other (write your own)" },
   "dcc.skip": { th: "ยังไม่แน่ใจ ข้ามไปก่อน", en: "Not sure yet, skip for now" },
   "dcc.clear": { th: "ล้างคำตอบ", en: "Clear answer" },
