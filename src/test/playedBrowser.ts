@@ -26,6 +26,13 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 const refuse = (code: string) => json({ error: { code, message: code } }, 401);
 const cancelled = () => new DOMException("Aborted", "AbortError");
+const AI_QUOTA = {
+  object: "ai_quota",
+  limit: 100_000,
+  used: 2_500,
+  remaining: 97_500,
+  resets_at: "2027-01-01T00:00:00.000Z",
+};
 
 /** One tab's `sessionStorage`; a duplicated tab starts with a copy. */
 const tabStorage = (from?: Map<string, string>) => {
@@ -116,6 +123,13 @@ export const playBrowser = () => {
         if (!held?.good) return { response: refuse("refresh_token_invalid") };
         held.good = false;
         return open(held.who);
+      case "GET /ai/quota":
+        return {
+          response:
+            token && !expired.has(token)
+              ? json(AI_QUOTA)
+              : refuse("token_expired"),
+        };
       default:
         return {
           response:

@@ -1,5 +1,5 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import { playBrowser, settled, whose } from "@/test/playedBrowser";
  */
 
 let browser: ReturnType<typeof playBrowser>;
+let mounted: { root: Root; watch: MutationObserver }[] = [];
 beforeEach(() => {
   (
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -40,6 +41,11 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  for (const { root, watch } of mounted) {
+    watch.disconnect();
+    act(() => root.unmount());
+  }
+  mounted = [];
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
 });
@@ -87,15 +93,18 @@ const openAt = async (path: string, names: string[]) => {
   const look = () => {
     for (const n of names) if (root.outerHTML.includes(n)) shown.add(n);
   };
-  new MutationObserver(look).observe(root, {
+  const watch = new MutationObserver(look);
+  watch.observe(root, {
     subtree: true,
     childList: true,
     attributes: true,
     characterData: true,
   });
   const { default: App } = await import("@/App");
+  const app = createRoot(root);
+  mounted.push({ root: app, watch });
   await act(async () =>
-    createRoot(root).render(
+    app.render(
       <HelmetProvider>
         <MemoryRouter initialEntries={[path]}>
           <App />
