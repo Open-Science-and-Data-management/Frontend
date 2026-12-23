@@ -178,6 +178,11 @@ came from.
 
 **Frontend today:** `useDmpStore.analyzeProposal(file, projectId, direction)`
 → `aiApi.analyzeProposal`.
+`done` may also carry `dcc` and `provenance`, the evidence for the DCC
+checklist; `readProposalAnalysis` in
+[`proposalAnalysis.ts`](../../src/api/proposalAnalysis.ts) checks them and
+keeps them for the session. Neither is settled; see
+[DCC open items](./dcc.md#open-items).
 
 **Request**
 
