@@ -92,7 +92,10 @@ const exportCase = (format: ExportFormat, input: CaseInput): unknown => {
     planMode: input.plan_mode,
     projectName: input.project_name,
   });
-  return result.ok ? JSON.parse(result.json) : { refused: result.reason };
+  if (result.ok) return JSON.parse(result.json);
+  return result.vars
+    ? { refused: result.reason, vars: result.vars }
+    : { refused: result.reason };
 };
 
 const writeJson = (file: string, value: unknown) =>
@@ -123,6 +126,7 @@ describe("export contract fixtures", () => {
       "no-contact",
       "no-orcid",
       "orcid-contact",
+      "special-characters",
       "thai-text",
     ]);
   });
@@ -150,7 +154,9 @@ describe("export contract fixtures", () => {
           unknown
         >;
         if ("refused" in expected) {
-          expect(Object.keys(expected)).toEqual(["refused"]);
+          expect(Object.keys(expected).filter((k) => k !== "vars")).toEqual([
+            "refused",
+          ]);
           return;
         }
         const validate = validators[format];

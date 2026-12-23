@@ -291,6 +291,10 @@ export const dmpMessages = {
     th: "ทำรายการความพร้อมให้ครบก่อน ทั้งสองมาตรฐานต้องใช้ข้อมูลเหล่านั้น",
     en: "Finish the items on the readiness list first. Both standards require them.",
   },
+  "export.contributorWithoutId": {
+    th: "ผู้ร่วมงานต่อไปนี้ยังไม่มีรหัสในแผน จึงระบุตัวในไฟล์ไม่ได้: {names} ลบแล้วเพิ่มใหม่ในหน้าผู้ร่วมงาน แล้วบันทึกแผน",
+    en: "These contributors have no id in the plan, so the file can't identify them: {names}. Remove and add them again under People, then save the plan.",
+  },
   "export.notConverted": {
     th: "แปลงแผนเป็นมาตรฐานนี้ไม่ได้ จึงไม่มีไฟล์ถูกดาวน์โหลด",
     en: "The plan couldn't be converted to this standard. Nothing was downloaded.",

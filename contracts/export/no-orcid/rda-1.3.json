@@ -14,26 +14,24 @@
       "name": "Dr. Aran Suwannachot",
       "mbox": "aran@example.edu",
       "contact_id": {
-        "identifier": "aran@example.edu",
+        "identifier": "urn:thai-dmp:dmp:0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40:contributor:6f1c2a4e-8b3d-4c1a-9e2f-1a2b3c4d5e6f",
         "type": "other"
       }
     },
     "contributor": [
       {
         "name": "Dr. Aran Suwannachot",
-        "mbox": "aran@example.edu",
         "role": ["Principal Investigator"],
         "contributor_id": {
-          "identifier": "aran@example.edu",
+          "identifier": "urn:thai-dmp:dmp:0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40:contributor:6f1c2a4e-8b3d-4c1a-9e2f-1a2b3c4d5e6f",
           "type": "other"
         }
       },
       {
         "name": "Mali Chaiyasit",
-        "mbox": "mali@example.edu",
         "role": ["Data steward"],
         "contributor_id": {
-          "identifier": "mali@example.edu",
+          "identifier": "urn:thai-dmp:dmp:0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40:contributor:0b9d7c6e-5f4a-4b3c-8d2e-7f6a5b4c3d2e",
           "type": "other"
         }
       },
@@ -41,7 +39,7 @@
         "name": "Somchai",
         "role": ["Research assistant"],
         "contributor_id": {
-          "identifier": "contributor:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+          "identifier": "urn:thai-dmp:dmp:0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40:contributor:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
           "type": "other"
         }
       }

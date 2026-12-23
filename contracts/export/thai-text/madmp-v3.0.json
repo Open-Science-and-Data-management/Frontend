@@ -30,7 +30,6 @@
       {
         "name": "Dr. อรัญ สุวรรณโชติ",
         "role": ["Principal Investigator"],
-        "mbox": "aran@example.edu",
         "contributor_id": {
           "identifier": "0000-0002-1825-0097",
           "type": "orcid"
@@ -39,9 +38,8 @@
       {
         "name": "Mali Chaiyasit",
         "role": ["Data steward"],
-        "mbox": "mali@example.edu",
         "contributor_id": {
-          "identifier": "mali@example.edu",
+          "identifier": "urn:thai-dmp:dmp:0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40:contributor:0b9d7c6e-5f4a-4b3c-8d2e-7f6a5b4c3d2e",
           "type": "other",
           "registry_name": "DMP-Researcher"
         }
@@ -51,7 +49,6 @@
       "status": "approved",
       "by_name": "Prof. Kittipong Wong",
       "by_position": "Committee chair",
-      "by_mbox": "kittipong@example.edu",
       "date": "2026-01-08"
     },
     "project": [

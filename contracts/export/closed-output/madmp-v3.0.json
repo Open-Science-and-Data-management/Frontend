@@ -30,7 +30,6 @@
       {
         "name": "Dr. Aran Suwannachot",
         "role": ["Principal Investigator"],
-        "mbox": "aran@example.edu",
         "contributor_id": {
           "identifier": "0000-0002-1825-0097",
           "type": "orcid"
@@ -41,7 +40,6 @@
       "status": "approved",
       "by_name": "Prof. Kittipong Wong",
       "by_position": "Committee chair",
-      "by_mbox": "kittipong@example.edu",
       "date": "2026-01-08"
     },
     "project": [

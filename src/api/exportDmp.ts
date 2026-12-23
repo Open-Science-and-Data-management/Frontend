@@ -6,7 +6,8 @@ import { contributorFullName } from "@/schemas/contributor/contributor.schema";
 import type { DmpDraft } from "@/types/dmp";
 import type { PlanMode } from "@/types/project";
 import type { DmpRecord } from "@/store/dmpStore";
-import type { MessageKey } from "@/i18n";
+import type { MessageKey, Vars } from "@/i18n";
+import { contributorsWithoutId } from "@/schemas/shared/contributor-urn";
 
 export type ExportFormat = "madmp" | "rda";
 
@@ -39,7 +40,7 @@ export interface ExportInput {
 /** Refused: why, as a message to put into the chosen language. */
 export type ExportResult =
   | { ok: true; json: string; filename: string }
-  | { ok: false; reason: MessageKey };
+  | { ok: false; reason: MessageKey; vars?: Vars };
 
 const slug = (title: string) =>
   title
@@ -83,6 +84,13 @@ export const buildExport = (
     };
 
   const form = parsed.data;
+  const unnamed = contributorsWithoutId(form.contributor);
+  if (unnamed.length > 0)
+    return {
+      ok: false,
+      reason: "export.contributorWithoutId",
+      vars: { names: unnamed.map(contributorFullName).join(", ") },
+    };
   const record = input.record;
   const project = input.projectName ? { title: input.projectName } : undefined;
   const base = {

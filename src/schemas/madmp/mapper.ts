@@ -1,5 +1,6 @@
 import type { DmpForm } from "../dmp/dmp.schema";
 import { dayString } from "@/utils/calendarDate";
+import { contributorIdOf, contributorUrn } from "../shared/contributor-urn";
 import type { Dataset } from "../dataset/dataset.schema";
 import {
   contributorFullName,
@@ -26,7 +27,6 @@ export interface MadmpApproval {
   description?: string;
   by_name?: string;
   by_position?: string;
-  by_mbox?: string;
   date?: Date;
 }
 
@@ -53,11 +53,13 @@ const idFor = <T extends string>(identifier: string, type: T | "other") =>
     ? { identifier, type, registry_name: REGISTRY }
     : { identifier, type };
 
-const personId = (c: Contributor) =>
-  c.orcid
-    ? idFor(c.orcid, "orcid" as const)
-    : // No ORCID: the email is the best handle on the person, failing that our own id.
-      idFor(c.email || `contributor:${c.contributor_id ?? c.name}`, "other");
+const personId = (c: Contributor, dmpId: string) => {
+  if (c.orcid) return idFor(c.orcid, "orcid" as const);
+  const id = contributorIdOf(c);
+  if (id === undefined)
+    throw new Error("A contributor without an id can't be identified");
+  return idFor(contributorUrn(dmpId, id), "other");
+};
 
 const contactRole = (role: string): ContactRole =>
   /principal investigator|\bpi\b/i.test(role)
@@ -100,7 +102,7 @@ export const approvalFromPlan = (plan: {
   submittedAt?: Date;
   contactName: string;
   contactRole: string;
-  approver?: { name: string; position: string; mbox?: string };
+  approver?: { name: string; position: string };
 }): MadmpApproval => {
   if (plan.planMode === "independent")
     return {
@@ -117,7 +119,6 @@ export const approvalFromPlan = (plan: {
       date: plan.decidedAt,
       by_name: plan.approver?.name ?? "Data management committee",
       by_position: plan.approver?.position ?? "Committee",
-      by_mbox: plan.approver?.mbox,
       // Plans approved before approvers were recorded say so, not who.
       description: plan.approver
         ? undefined
@@ -265,14 +266,13 @@ export function mapFormToMadmp(
       contact: {
         name: contributorFullName(contact),
         mbox: contact.email ?? "",
-        contact_id: personId(contact),
+        contact_id: personId(contact, context.dmpId),
         role: contactRole(contact.role),
       },
       contributor: form.contributor.map((c) => ({
         name: contributorFullName(c),
         role: [c.role],
-        mbox: blank(c.email),
-        contributor_id: personId(c),
+        contributor_id: personId(c, context.dmpId),
       })),
       approval: approval
         ? {
@@ -280,7 +280,6 @@ export function mapFormToMadmp(
             description: approval.description,
             by_name: approval.by_name,
             by_position: approval.by_position,
-            by_mbox: approval.by_mbox,
             date: day(approval.date),
           }
         : undefined,

@@ -247,7 +247,7 @@ describe("what goes where in v3.0", () => {
     const mali = out().dmp.contributor?.[1];
     expect(mali?.mbox).toBeUndefined();
     expect(mali?.contributor_id).toEqual({
-      identifier: "contributor:c2",
+      identifier: `urn:thai-dmp:dmp:${encodeURIComponent(context.dmpId)}:contributor:c2`,
       type: "other",
       registry_name: "DMP-Researcher",
     });

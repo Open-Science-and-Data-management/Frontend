@@ -1,0 +1,74 @@
+{
+  "dmp": {
+    "title": "Rice Genomics DMP",
+    "description": "Sequencing of local cultivars.",
+    "language": "eng",
+    "created": "2026-01-05T00:00:00.000Z",
+    "modified": "2026-01-08T00:00:00.000Z",
+    "dmp_id": {
+      "identifier": "10.1234/dmp-0193",
+      "type": "doi"
+    },
+    "ethical_issues_exist": "no",
+    "contact": {
+      "name": "Dr. Aran Suwannachot",
+      "mbox": "aran@example.edu",
+      "contact_id": {
+        "identifier": "urn:thai-dmp:dmp:10.1234%2Fdmp-0193:contributor:lab%2Fa%3A1",
+        "type": "other"
+      }
+    },
+    "contributor": [
+      {
+        "name": "Dr. Aran Suwannachot",
+        "role": ["Principal Investigator"],
+        "contributor_id": {
+          "identifier": "urn:thai-dmp:dmp:10.1234%2Fdmp-0193:contributor:lab%2Fa%3A1",
+          "type": "other"
+        }
+      },
+      {
+        "name": "Mali Chaiyasit",
+        "role": ["Data steward"],
+        "contributor_id": {
+          "identifier": "urn:thai-dmp:dmp:10.1234%2Fdmp-0193:contributor:%E0%B8%9C%E0%B8%B9%E0%B9%89%E0%B8%A3%E0%B9%88%E0%B8%A7%E0%B8%A1-2",
+          "type": "other"
+        }
+      }
+    ],
+    "project": [
+      {
+        "title": "Rice Genomics",
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "dataset": [
+      {
+        "title": "Sequence reads",
+        "dataset_id": {
+          "identifier": "ds-1",
+          "type": "other"
+        },
+        "type": "dataset",
+        "keyword": ["rice"],
+        "personal_data": "no",
+        "sensitive_data": "no",
+        "security_and_privacy": [
+          {
+            "title": "Protection level",
+            "description": "Protected A"
+          },
+          {
+            "title": "Security classification",
+            "description": "restricted"
+          }
+        ],
+        "domain": "life_sciences",
+        "domain_metadata": {
+          "organism": "Oryza sativa"
+        }
+      }
+    ]
+  }
+}

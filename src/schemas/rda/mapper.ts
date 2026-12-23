@@ -1,6 +1,7 @@
 import type { DmpForm } from "../dmp/dmp.schema";
 import { DEFAULT_LANGUAGE } from "../shared/enums";
 import { dayString } from "@/utils/calendarDate";
+import { contributorIdOf, contributorUrn } from "../shared/contributor-urn";
 import type { Dataset } from "../dataset/dataset.schema";
 import {
   contributorFullName,
@@ -263,13 +264,13 @@ const blank = (s?: string) => (s?.trim() ? s.trim() : undefined);
 const looksLikeDoi = (value: string) =>
   /^(https?:\/\/(dx\.)?doi\.org\/)?10\.\d{4,9}\//i.test(value);
 
-const personId = (c: Contributor) =>
-  c.orcid
-    ? { identifier: c.orcid, type: "orcid" }
-    : {
-        identifier: c.email || `contributor:${c.contributor_id ?? c.name}`,
-        type: "other",
-      };
+const personId = (c: Contributor, dmpId: string) => {
+  if (c.orcid) return { identifier: c.orcid, type: "orcid" };
+  const id = contributorIdOf(c);
+  if (id === undefined)
+    throw new Error("A contributor without an id can't be identified");
+  return { identifier: contributorUrn(dmpId, id), type: "other" };
+};
 
 const DATASET_TYPE_LABEL: Record<Dataset["type"], string> = {
   raw: "dataset",
@@ -335,13 +336,12 @@ export function mapFormToRda(form: DmpForm, context: RdaContext): RdaExport {
       contact: {
         name: contributorFullName(contact),
         mbox: contact.email ?? "",
-        contact_id: personId(contact),
+        contact_id: personId(contact, context.dmpId),
       },
       contributor: form.contributor.map((c) => ({
         name: contributorFullName(c),
-        mbox: blank(c.email),
         role: [c.role],
-        contributor_id: personId(c),
+        contributor_id: personId(c, context.dmpId),
       })),
       project: [
         {

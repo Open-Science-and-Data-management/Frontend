@@ -53,7 +53,7 @@ export const ExportPanel: React.FC = () => {
     if (!result.ok) {
       toast({
         title: { key: "export.notYet" },
-        description: { key: result.reason },
+        description: { key: result.reason, vars: result.vars },
         variant: "destructive",
       });
       return;

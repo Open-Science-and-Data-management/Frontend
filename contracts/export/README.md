@@ -23,16 +23,17 @@ its standard (`src/schemas/rda/vendor/`, `src/schemas/madmp/vendor/`).
 
 ## Cases
 
-| Case                        | Covers                                                              |
-| --------------------------- | ------------------------------------------------------------------- |
-| `orcid-contact`             | The contact has an ORCID iD; another contributor has only an email. |
-| `no-orcid`                  | Nobody has an ORCID iD; one contributor has no email either.        |
-| `no-contact`                | Nobody is the contact: refused.                                     |
-| `independent`               | Finalized by its author; no committee approval applies.             |
-| `closed-output`             | A closed output with personal and sensitive data.                   |
-| `thai-text`                 | Thai title, description, names and keywords.                        |
-| `contributor-without-id`    | A contributor with no `contributor_id`.                             |
-| `approved-without-approver` | Approved before approvers were recorded.                            |
+| Case                        | Covers                                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `orcid-contact`             | The contact has an ORCID iD; another contributor has only an email.                             |
+| `no-orcid`                  | Nobody has an ORCID iD; one contributor has no email either.                                    |
+| `no-contact`                | Nobody is the contact: refused.                                                                 |
+| `independent`               | Finalized by its author; no committee approval applies.                                         |
+| `closed-output`             | A closed output with personal and sensitive data.                                               |
+| `thai-text`                 | Thai title, description, names and keywords.                                                    |
+| `contributor-without-id`    | A contributor with no `contributor_id`.                                                         |
+| `approved-without-approver` | Approved before approvers were recorded.                                                        |
+| `special-characters`        | A plan id with `/`, contributor ids with `/`, `:` and Thai letters, percent-encoded in the URN. |
 
 Tasks and their evidence aren't part of these documents; they will have
 fixtures of their own with `tasks.json`.

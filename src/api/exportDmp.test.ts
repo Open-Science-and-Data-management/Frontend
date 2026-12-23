@@ -138,8 +138,8 @@ describe("an approved plan, exported", () => {
       status: "approved",
       by_name: "Prof. Mali Chaiyasit",
       by_position: "Committee chair",
-      by_mbox: "mali@example.edu",
     });
+    expect(doc.dmp.approval).not.toHaveProperty("by_mbox");
     expect(result.filename).toBe("rice-genomics-dmp-madmp-v3.0.json");
   });
 
