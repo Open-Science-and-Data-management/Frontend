@@ -1,0 +1,80 @@
+{
+  "description": "Thai title, description, names and keywords.",
+  "dmp_id": "0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40",
+  "plan_mode": "institutional",
+  "status": "approved",
+  "project_name": "Rice Genomics",
+  "record": {
+    "created_at": "2026-01-05T00:00:00.000Z",
+    "updated_at": "2026-01-08T00:00:00.000Z",
+    "active_version": 1,
+    "versions": [
+      {
+        "number": 1,
+        "status": "approved",
+        "created_at": "2026-01-07T00:00:00.000Z",
+        "decided_at": "2026-01-08T00:00:00.000Z",
+        "approver": {
+          "user_id": "user-2",
+          "name": "Prof. Kittipong Wong",
+          "position": "Committee chair",
+          "mbox": "kittipong@example.edu"
+        }
+      }
+    ]
+  },
+  "snapshot": {
+    "project_id": "proj-1",
+    "title": "แผนจัดการข้อมูลจีโนมข้าว",
+    "description": "ศึกษาลำดับเบสของข้าวพันธุ์พื้นเมือง",
+    "language": "tha",
+    "begin_date": "2026-01-01T00:00:00.000Z",
+    "end_date": "2026-12-31T00:00:00.000Z",
+    "ethical_issues_exist": false,
+    "contributor": [
+      {
+        "contributor_id": "6f1c2a4e-8b3d-4c1a-9e2f-1a2b3c4d5e6f",
+        "title": "Dr.",
+        "name": "อรัญ",
+        "surname": "สุวรรณโชติ",
+        "role": "Principal Investigator",
+        "email": "aran@example.edu",
+        "orcid": "0000-0002-1825-0097",
+        "is_contact": true
+      },
+      {
+        "contributor_id": "0b9d7c6e-5f4a-4b3c-8d2e-7f6a5b4c3d2e",
+        "name": "Mali",
+        "surname": "Chaiyasit",
+        "role": "Data steward",
+        "email": "mali@example.edu",
+        "is_contact": false
+      }
+    ],
+    "cost": [],
+    "dataset": [
+      {
+        "dataset_id": "ds-1",
+        "type": "raw",
+        "title": "ข้อมูลลำดับเบส",
+        "status": "planned",
+        "access": "shared",
+        "personal_data": "no",
+        "sensitive_data": "no",
+        "protection_level": "Protected A",
+        "security_classification_level": "restricted",
+        "keyword": ["ข้าว", "จีโนม"],
+        "domain": "life_sciences",
+        "domain_metadata": {
+          "organism": "Oryza sativa"
+        },
+        "preservation": {
+          "doi_requested": false
+        },
+        "distribution": [],
+        "schema_fields": []
+      }
+    ],
+    "schema_version": "v3.0"
+  }
+}

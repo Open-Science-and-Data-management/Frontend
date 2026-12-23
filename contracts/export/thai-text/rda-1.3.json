@@ -1,0 +1,76 @@
+{
+  "dmp": {
+    "title": "แผนจัดการข้อมูลจีโนมข้าว",
+    "description": "ศึกษาลำดับเบสของข้าวพันธุ์พื้นเมือง",
+    "language": "tha",
+    "created": "2026-01-05T00:00:00.000Z",
+    "modified": "2026-01-08T00:00:00.000Z",
+    "dmp_id": {
+      "identifier": "0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40",
+      "type": "other"
+    },
+    "ethical_issues_exist": "no",
+    "contact": {
+      "name": "Dr. อรัญ สุวรรณโชติ",
+      "mbox": "aran@example.edu",
+      "contact_id": {
+        "identifier": "0000-0002-1825-0097",
+        "type": "orcid"
+      }
+    },
+    "contributor": [
+      {
+        "name": "Dr. อรัญ สุวรรณโชติ",
+        "mbox": "aran@example.edu",
+        "role": ["Principal Investigator"],
+        "contributor_id": {
+          "identifier": "0000-0002-1825-0097",
+          "type": "orcid"
+        }
+      },
+      {
+        "name": "Mali Chaiyasit",
+        "mbox": "mali@example.edu",
+        "role": ["Data steward"],
+        "contributor_id": {
+          "identifier": "mali@example.edu",
+          "type": "other"
+        }
+      }
+    ],
+    "project": [
+      {
+        "title": "Rice Genomics",
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "dataset": [
+      {
+        "title": "ข้อมูลลำดับเบส",
+        "dataset_id": {
+          "identifier": "ds-1",
+          "type": "other"
+        },
+        "type": "dataset",
+        "keyword": ["ข้าว", "จีโนม"],
+        "personal_data": "no",
+        "sensitive_data": "no",
+        "security_and_privacy": [
+          {
+            "title": "Protection level",
+            "description": "Protected A"
+          },
+          {
+            "title": "Security classification",
+            "description": "restricted"
+          }
+        ],
+        "domain": "life_sciences",
+        "domain_metadata": {
+          "organism": "Oryza sativa"
+        }
+      }
+    ]
+  }
+}

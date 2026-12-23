@@ -1,0 +1,90 @@
+{
+  "dmp": {
+    "general_info": {
+      "title": "แผนจัดการข้อมูลจีโนมข้าว",
+      "description": "ศึกษาลำดับเบสของข้าวพันธุ์พื้นเมือง",
+      "dmp_id": {
+        "identifier": "0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40",
+        "type": "other",
+        "registry_name": "DMP-Researcher"
+      },
+      "created": "2026-01-05T00:00:00.000Z",
+      "modified": "2026-01-08T00:00:00.000Z",
+      "language": "tha",
+      "protection_level": "Protected A",
+      "security_classification_level": "restricted",
+      "schema_version": "v3.0",
+      "schema_version_uri": "https://github.com/FAIRERdata/maDMP-Standard/blob/Master/examples/JSON/PublishedSchemas/GCWG-RDA-maDMP-schema_v3.0.json",
+      "ethical_issues_exist": "no"
+    },
+    "contact": {
+      "name": "Dr. อรัญ สุวรรณโชติ",
+      "mbox": "aran@example.edu",
+      "contact_id": {
+        "identifier": "0000-0002-1825-0097",
+        "type": "orcid"
+      },
+      "role": "principalInvestigator"
+    },
+    "contributor": [
+      {
+        "name": "Dr. อรัญ สุวรรณโชติ",
+        "role": ["Principal Investigator"],
+        "mbox": "aran@example.edu",
+        "contributor_id": {
+          "identifier": "0000-0002-1825-0097",
+          "type": "orcid"
+        }
+      },
+      {
+        "name": "Mali Chaiyasit",
+        "role": ["Data steward"],
+        "mbox": "mali@example.edu",
+        "contributor_id": {
+          "identifier": "mali@example.edu",
+          "type": "other",
+          "registry_name": "DMP-Researcher"
+        }
+      }
+    ],
+    "approval": {
+      "status": "approved",
+      "by_name": "Prof. Kittipong Wong",
+      "by_position": "Committee chair",
+      "by_mbox": "kittipong@example.edu",
+      "date": "2026-01-08"
+    },
+    "project": [
+      {
+        "title": "Rice Genomics",
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "dataset": [
+      {
+        "title": "ข้อมูลลำดับเบส",
+        "dataset_id": {
+          "identifier": "ds-1",
+          "type": "other",
+          "registry_name": "DMP-Researcher"
+        },
+        "type": "raw data",
+        "subject": [
+          {
+            "heading_name": "ข้าว"
+          },
+          {
+            "heading_name": "จีโนม"
+          }
+        ],
+        "personal_data": "no",
+        "sensitive_data": "no",
+        "domain": "life_sciences",
+        "domain_metadata": {
+          "organism": "Oryza sativa"
+        }
+      }
+    ]
+  }
+}

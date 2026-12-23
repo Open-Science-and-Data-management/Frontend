@@ -1,0 +1,87 @@
+{
+  "dmp": {
+    "general_info": {
+      "title": "Rice Genomics DMP",
+      "description": "Sequencing of local cultivars.",
+      "dmp_id": {
+        "identifier": "0193b6f2-7c1e-7a4d-9b2f-3e5d8c1a2b40",
+        "type": "other",
+        "registry_name": "DMP-Researcher"
+      },
+      "created": "2026-01-05T00:00:00.000Z",
+      "modified": "2026-01-08T00:00:00.000Z",
+      "language": "eng",
+      "protection_level": "Protected A",
+      "security_classification_level": "restricted",
+      "schema_version": "v3.0",
+      "schema_version_uri": "https://github.com/FAIRERdata/maDMP-Standard/blob/Master/examples/JSON/PublishedSchemas/GCWG-RDA-maDMP-schema_v3.0.json",
+      "ethical_issues_exist": "no"
+    },
+    "contact": {
+      "name": "Dr. Aran Suwannachot",
+      "mbox": "aran@example.edu",
+      "contact_id": {
+        "identifier": "0000-0002-1825-0097",
+        "type": "orcid"
+      },
+      "role": "principalInvestigator"
+    },
+    "contributor": [
+      {
+        "name": "Dr. Aran Suwannachot",
+        "role": ["Principal Investigator"],
+        "mbox": "aran@example.edu",
+        "contributor_id": {
+          "identifier": "0000-0002-1825-0097",
+          "type": "orcid"
+        }
+      },
+      {
+        "name": "Mali Chaiyasit",
+        "role": ["Data steward"],
+        "mbox": "mali@example.edu",
+        "contributor_id": {
+          "identifier": "mali@example.edu",
+          "type": "other",
+          "registry_name": "DMP-Researcher"
+        }
+      }
+    ],
+    "approval": {
+      "status": "approved",
+      "description": "Approved by the committee; the individual approver was not recorded.",
+      "by_name": "Data management committee",
+      "by_position": "Committee",
+      "date": "2026-01-08"
+    },
+    "project": [
+      {
+        "title": "Rice Genomics",
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "dataset": [
+      {
+        "title": "Sequence reads",
+        "dataset_id": {
+          "identifier": "ds-1",
+          "type": "other",
+          "registry_name": "DMP-Researcher"
+        },
+        "type": "raw data",
+        "subject": [
+          {
+            "heading_name": "rice"
+          }
+        ],
+        "personal_data": "no",
+        "sensitive_data": "no",
+        "domain": "life_sciences",
+        "domain_metadata": {
+          "organism": "Oryza sativa"
+        }
+      }
+    ]
+  }
+}
