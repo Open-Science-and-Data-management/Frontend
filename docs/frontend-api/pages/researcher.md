@@ -30,7 +30,7 @@ What a researcher fills in on each page, and which endpoints the page calls.
 | Plan editor: leaving | Cancel in the editor | **0** | [Discard draft edits](../dmps.md#discard-draft-edits), [Archive a plan](../dmps.md#archive-a-plan) |
 | AI assistant panel | in the editor | Chat: **1** message. Improve: **3** (source, fields, direction). Regenerate: **1** optional instruction | Every endpoint in [AI](../ai.md) |
 | Review & submit | `/dmp/review` | **0** | [Retrieve the checklist answers](../dcc.md#retrieve-the-checklist-answers) (answered count), [Submit for approval](../dmps.md#submit-for-approval) (institutional), [Finalize a plan](../dmps.md#finalize-a-plan) (independent) |
-| Status | `/dmp/status` | **0**; generating again asks **2** (direction, only outputs without tasks) | [Retrieve a plan](../dmps.md#retrieve-a-plan) (`include=versions`), [Restore a version](../dmps.md#restore-a-version) (version history), [Generate tasks](../ai.md#generate-tasks), [Create generated tasks](../tasks.md#create-generated-tasks), [List reopen offers](../tasks.md#list-reopen-offers), [Accept a reopen offer](../tasks.md#accept-a-reopen-offer), [Dismiss a reopen offer](../tasks.md#dismiss-a-reopen-offer) |
+| Status | `/dmp/status` | **0**; generating again asks **2** (direction, only outputs without tasks) | [Retrieve a plan](../dmps.md#retrieve-a-plan) (`include=versions`), [Restore a version](../dmps.md#restore-a-version) (version history), [Generate tasks](../ai.md#generate-tasks), [Create generated tasks](../tasks.md#create-generated-tasks), [List reopen offers](../tasks.md#list-reopen-offers), [Accept a reopen offer](../tasks.md#accept-a-reopen-offer), [Dismiss a reopen offer](../tasks.md#dismiss-a-reopen-offer), [Retrieve the sync status](../rdm.md#retrieve-the-sync-status) (GakuNin RDM panel, checked again while the plan is on its way), [Send a plan again](../rdm.md#send-a-plan-again) (after it failed) |
 | Tasks | `/tasks` | Task form **7**; checklist **1 per step**; evidence **1** (a file, or a link or DOI); redraft **1** (direction) | [List tasks](../tasks.md#list-tasks), [Create a task](../tasks.md#create-a-task), [Update a task](../tasks.md#update-a-task), [Complete a task](../tasks.md#complete-a-task), [Reopen a task](../tasks.md#reopen-a-task), [Cancel a task](../tasks.md#cancel-a-task), [Delete a task](../tasks.md#delete-a-task), checklist ([add](../tasks.md#add-a-checklist-step), [update](../tasks.md#update-a-checklist-step), [delete](../tasks.md#delete-a-checklist-step), [replace](../tasks.md#replace-the-checklist)), evidence ([set](../tasks.md#set-evidence), [clear](../tasks.md#clear-evidence)), [Upload a file](../files.md#upload-a-file), [Draft a task checklist](../ai.md#draft-a-task-checklist) |
 | My DMPs | `/dmps` | **0** (search, status, project and sort are query parameters) | [List plans](../dmps.md#list-plans), [Archive a plan](../dmps.md#archive-a-plan), [Unarchive a plan](../dmps.md#unarchive-a-plan) |
 | Projects | `/projects` | **2** to create one: name, description | [List projects](../projects.md#list-projects), [Create a project](../projects.md#create-a-project) |
@@ -44,6 +44,11 @@ What a researcher fills in on each page, and which endpoints the page calls.
 
 Settings also has a theme choice and an email-notification switch; both are
 device preferences stored in the browser and call no endpoint.
+
+The Status page shows whether the plan in force has reached GakuNin RDM, and
+offers **Send again** when the backend has given up. A failure also comes as
+an `rdm_sync_failed` notification that opens this page. See
+[GakuNin RDM sync](../rdm.md).
 
 ### Inputs in detail
 

@@ -46,6 +46,7 @@ What each role fills in on each page, and which endpoints the page calls.
 | Files | [files.md](./files.md) | File | List files, Download a file, Upload a file, Archive a file, Delete a file |
 | AI | [ai.md](./ai.md) | Thread entry | Retrieve the AI quota, Analyze a proposal, Regenerate a field, Send a chat message, Suggest changes, Generate tasks, Draft a task checklist, Suggest DCC options, thread (list, update, clear, adopt) |
 | DCC checklist | [dcc.md](./dcc.md) | DCC record | Retrieve the checklist answers, Save an answer, Clear an answer |
+| GakuNin RDM sync | [rdm.md](./rdm.md) | Sync status | Retrieve the sync status, Send a plan again |
 | Notifications | [notifications.md](./notifications.md) | Notification | List notifications, Mark a notification read, Mark all notifications read, Delete a notification, Delete all notifications |
 
 ---

@@ -14,7 +14,7 @@ calls. Everything else on the committee side is read-only.
 | Sign in | `/login` | **2**: username, password | [Sign in](../auth.md#sign-in) |
 | Dashboard | `/` | **0** | [List reviews](../reviews.md#list-reviews) (pending, and decided by me), [List projects](../projects.md#list-projects) |
 | Review queue | `/review` | **0** | [List reviews](../reviews.md#list-reviews) (pending, and recently decided) |
-| Review | `/review/:dmpId` | **2**: position, comments | [Retrieve a plan](../dmps.md#retrieve-a-plan), [Approve a version](../dmps.md#approve-a-version), [Reject a version](../dmps.md#reject-a-version), [Retrieve the checklist answers](../dcc.md#retrieve-the-checklist-answers) (read-only DCC summary) |
+| Review | `/review/:dmpId` | **2**: position, comments | [Retrieve a plan](../dmps.md#retrieve-a-plan), [Approve a version](../dmps.md#approve-a-version), [Reject a version](../dmps.md#reject-a-version), [Retrieve the checklist answers](../dcc.md#retrieve-the-checklist-answers) (read-only DCC summary), [Retrieve the sync status](../rdm.md#retrieve-the-sync-status) (GakuNin RDM panel), [Send a plan again](../rdm.md#send-a-plan-again) (after it failed) |
 | Projects | `/projects` | **0** | [List projects](../projects.md#list-projects) |
 | Project | `/projects/:projectId` | **0** | [Retrieve a project](../projects.md#retrieve-a-project), [List project members](../projects.md#list-project-members), [List plans](../dmps.md#list-plans) (with `include=versions`), [List tasks](../tasks.md#list-tasks), [List files](../files.md#list-files), [Download a file](../files.md#download-a-file) |
 | Notifications | `/notifications` | **0** | [List](../notifications.md#list-notifications), [mark read](../notifications.md#mark-a-notification-read), [mark all read](../notifications.md#mark-all-notifications-read), [delete](../notifications.md#delete-a-notification), [delete all](../notifications.md#delete-all-notifications) |
@@ -22,6 +22,10 @@ calls. Everything else on the committee side is read-only.
 | Help & Guide | `/help` | **0** | none |
 | Sidebar | every page | **0** | [List reviews](../reviews.md#list-reviews) (`status=pending`, Review queue badge), [List notifications](../notifications.md#list-notifications) (`unread_count`, Notifications badge) |
 | User menu | every page | **0** | [Sign out](../auth.md#sign-out) |
+
+The Review page also shows whether the plan in force has reached GakuNin RDM,
+and lets the committee send it again when the backend has given up; that
+button asks for no input. See [GakuNin RDM sync](../rdm.md).
 
 **8 inputs in total**, on three pages. Settings also has a theme choice and an
 email-notification switch; both are device preferences stored in the browser
