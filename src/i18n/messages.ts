@@ -22,6 +22,7 @@ import { taskMessages } from "./messages/task";
 import { notificationMessages } from "./messages/notifications";
 import { projectMessages } from "./messages/project";
 import { quotaMessages } from "./messages/quota";
+import { rdmMessages } from "./messages/rdm";
 
 export const messageGroups = {
   shell: shellMessages,
@@ -40,6 +41,7 @@ export const messageGroups = {
   project: projectMessages,
   chat: chatMessages,
   notifications: notificationMessages,
+  rdm: rdmMessages,
 } as const;
 
 export const messages = {
@@ -59,6 +61,7 @@ export const messages = {
   ...projectMessages,
   ...chatMessages,
   ...notificationMessages,
+  ...rdmMessages,
 };
 
 export type MessageKey = keyof typeof messages;

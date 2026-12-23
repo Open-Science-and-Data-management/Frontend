@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ExportPanel } from "@/components/dmp/ExportPanel";
+import { RdmSyncPanel } from "@/components/dmp/RdmSyncPanel";
 import { EditApprovedPlan } from "@/components/dmp/EditApprovedPlan";
 import { VersionHistory } from "@/components/dmp/VersionHistory";
 import { ReopenTasksPrompt } from "@/components/task/ReopenTasksPrompt";
@@ -467,6 +468,8 @@ export const Status: React.FC = () => {
         <VersionHistory />
 
         <ExportPanel />
+
+        {dmpId && <RdmSyncPanel dmpId={dmpId} />}
 
         <div className="text-center">
           <Button variant="outline" asChild>

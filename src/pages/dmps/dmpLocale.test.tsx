@@ -42,6 +42,7 @@ import { englishDates, gregorianYears, thaiDates } from "@/test/dateWords";
  * indicator and the new-project dialog.
  */
 vi.mock("@/components/dmp/ExportPanel", () => ({ ExportPanel: () => null }));
+vi.mock("@/components/dmp/RdmSyncPanel", () => ({ RdmSyncPanel: () => null }));
 vi.mock("@/components/dmp/VersionHistory", () => ({
   VersionHistory: () => null,
 }));

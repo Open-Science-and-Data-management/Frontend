@@ -36,6 +36,7 @@ import { englishDates, gregorianYears, thaiDates } from "@/test/dateWords";
  */
 vi.mock("@/components/dmp/DmpReview", () => ({ DmpReview: () => null }));
 vi.mock("@/components/dcc/DccSummary", () => ({ DccSummary: () => null }));
+vi.mock("@/components/dmp/RdmSyncPanel", () => ({ RdmSyncPanel: () => null }));
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

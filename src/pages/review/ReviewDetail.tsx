@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DmpReview } from "@/components/dmp/DmpReview";
 import { DccSummary } from "@/components/dcc/DccSummary";
+import { RdmSyncPanel } from "@/components/dmp/RdmSyncPanel";
 import { ChangeList } from "@/components/review/ChangeList";
 import { VersionHistory } from "@/components/review/VersionHistory";
 import { reviewedSnapshot, useDmpLibrary } from "@/hooks/useDmpLibrary";
@@ -321,6 +322,8 @@ export const ReviewDetail: React.FC = () => {
             {content === "ready" && dmpId && (
               <DccSummary dmpId={dmpId} variant="committee" />
             )}
+
+            {content === "ready" && dmpId && <RdmSyncPanel dmpId={dmpId} />}
 
             {content === "ready" && (
               <section className="space-y-2 rounded-lg border bg-card p-4">

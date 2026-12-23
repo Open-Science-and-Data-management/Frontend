@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // What the reviewer reads, not the decision under test.
 vi.mock("@/components/dmp/DmpReview", () => ({ DmpReview: () => null }));
 vi.mock("@/components/dcc/DccSummary", () => ({ DccSummary: () => null }));
+vi.mock("@/components/dmp/RdmSyncPanel", () => ({ RdmSyncPanel: () => null }));
 vi.mock("@/components/review/ChangeList", () => ({ ChangeList: () => null }));
 vi.mock("@/components/review/VersionHistory", () => ({
   VersionHistory: () => null,
