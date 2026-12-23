@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { z } from "zod";
 import { getLocale, translateIn, type Locale } from "@/i18n";
 import type { AiQuota } from "@/api/aiContract";
 import { http } from "@/api/http";
@@ -8,13 +9,15 @@ import {
   onSessionChange,
 } from "@/config/current-user";
 
+const quotaAnswerSchema = z.object({
+  limit: z.number().int().nonnegative(),
+  used: z.number().int().nonnegative(),
+  resets_at: z.string().datetime({ offset: true }).nullable().optional(),
+});
+
 /** `GET /ai/quota`. A limit of 0 means no limit. */
 const fetchQuota = async (): Promise<AiQuota> => {
-  const q = await http.get<{
-    limit: number;
-    used: number;
-    resets_at: string | null;
-  }>("/ai/quota");
+  const q = quotaAnswerSchema.parse(await http.get<unknown>("/ai/quota"));
   return {
     limit: q.limit,
     used: q.used,
