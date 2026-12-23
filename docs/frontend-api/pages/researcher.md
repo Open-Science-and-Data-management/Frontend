@@ -30,8 +30,8 @@ What a researcher fills in on each page, and which endpoints the page calls.
 | Plan editor: leaving | Cancel in the editor | **0** | [Discard draft edits](../dmps.md#discard-draft-edits), [Archive a plan](../dmps.md#archive-a-plan) |
 | AI assistant panel | in the editor | Chat: **1** message. Improve: **3** (source, fields, direction). Regenerate: **1** optional instruction | Every endpoint in [AI](../ai.md) |
 | Review & submit | `/dmp/review` | **0** | [Retrieve the checklist answers](../dcc.md#retrieve-the-checklist-answers) (answered count), [Submit for approval](../dmps.md#submit-for-approval) (institutional), [Finalize a plan](../dmps.md#finalize-a-plan) (independent) |
-| Status | `/dmp/status` | **0**; generating again asks **2** (direction, only outputs without tasks) | [Retrieve a plan](../dmps.md#retrieve-a-plan) (`include=versions`), [Restore a version](../dmps.md#restore-a-version) (version history), [Generate tasks](../ai.md#generate-tasks), [Create generated tasks](../tasks.md#create-generated-tasks), [List reopen offers](../tasks.md#list-reopen-offers), [Accept a reopen offer](../tasks.md#accept-a-reopen-offer), [Dismiss a reopen offer](../tasks.md#dismiss-a-reopen-offer), [Retrieve the sync status](../rdm.md#retrieve-the-sync-status) (GakuNin RDM panel, checked again while the plan is on its way), [Send a plan again](../rdm.md#send-a-plan-again) (after it failed) |
-| Tasks | `/tasks` | Task form **7**; checklist **1 per step**; evidence **1** (a file, or a link or DOI); redraft **1** (direction) | [List tasks](../tasks.md#list-tasks), [Create a task](../tasks.md#create-a-task), [Update a task](../tasks.md#update-a-task), [Complete a task](../tasks.md#complete-a-task), [Reopen a task](../tasks.md#reopen-a-task), [Cancel a task](../tasks.md#cancel-a-task), [Delete a task](../tasks.md#delete-a-task), checklist ([add](../tasks.md#add-a-checklist-step), [update](../tasks.md#update-a-checklist-step), [delete](../tasks.md#delete-a-checklist-step), [replace](../tasks.md#replace-the-checklist)), evidence ([set](../tasks.md#set-evidence), [clear](../tasks.md#clear-evidence)), [Upload a file](../files.md#upload-a-file), [Draft a task checklist](../ai.md#draft-a-task-checklist) |
+| Status | `/dmp/status` | **0** | [Retrieve a plan](../dmps.md#retrieve-a-plan) (`include=versions`), [Restore a version](../dmps.md#restore-a-version) (version history), [List tasks](../tasks.md#list-tasks) (whether the plan has tasks), [Generate tasks](../ai.md#generate-tasks) and [Create generated tasks](../tasks.md#create-generated-tasks) (only for a plan with no tasks; see [Tasks after approval](#tasks-after-approval)), [List reopen offers](../tasks.md#list-reopen-offers), [Accept a reopen offer](../tasks.md#accept-a-reopen-offer), [Dismiss a reopen offer](../tasks.md#dismiss-a-reopen-offer), [Retrieve the sync status](../rdm.md#retrieve-the-sync-status) (GakuNin RDM panel, checked again while the plan is on its way), [Send a plan again](../rdm.md#send-a-plan-again) (after it failed) |
+| Tasks | `/tasks` | Task form **7**; checklist **1 per step**; evidence **1** (a file, or a link or DOI); redraft steps **1** (direction); Regenerate from plan **2** (direction, only outputs without tasks) | [List tasks](../tasks.md#list-tasks), [Generate tasks](../ai.md#generate-tasks) and [Create generated tasks](../tasks.md#create-generated-tasks) (Regenerate from plan), [Create a task](../tasks.md#create-a-task), [Update a task](../tasks.md#update-a-task), [Complete a task](../tasks.md#complete-a-task), [Reopen a task](../tasks.md#reopen-a-task), [Cancel a task](../tasks.md#cancel-a-task), [Delete a task](../tasks.md#delete-a-task), checklist ([add](../tasks.md#add-a-checklist-step), [update](../tasks.md#update-a-checklist-step), [delete](../tasks.md#delete-a-checklist-step), [replace](../tasks.md#replace-the-checklist)), evidence ([set](../tasks.md#set-evidence), [clear](../tasks.md#clear-evidence)), [Upload a file](../files.md#upload-a-file), [Draft a task checklist](../ai.md#draft-a-task-checklist) |
 | My DMPs | `/dmps` | **0** (search, status, project and sort are query parameters) | [List plans](../dmps.md#list-plans), [Archive a plan](../dmps.md#archive-a-plan), [Unarchive a plan](../dmps.md#unarchive-a-plan) |
 | Projects | `/projects` | **2** to create one: name, description | [List projects](../projects.md#list-projects), [Create a project](../projects.md#create-a-project) |
 | Project | `/projects/:projectId` | **1** file per upload | [Retrieve a project](../projects.md#retrieve-a-project), [List project members](../projects.md#list-project-members), [List plans](../dmps.md#list-plans), [List tasks](../tasks.md#list-tasks), [List files](../files.md#list-files), [Upload a file](../files.md#upload-a-file), [Download a file](../files.md#download-a-file), [Archive a file](../files.md#archive-a-file), [Delete a file](../files.md#delete-a-file) |
@@ -49,6 +49,25 @@ The Status page shows whether the plan in force has reached GakuNin RDM, and
 offers **Send again** when the backend has given up. A failure also comes as
 an `rdm_sync_failed` notification that opens this page. See
 [GakuNin RDM sync](../rdm.md).
+
+### Tasks after approval
+
+A plan's first tasks come with its first version in force, created by the
+backend by rules, not by AI (see
+[Where tasks come from](../tasks.md#where-tasks-come-from)). So on the Status
+page of an approved plan:
+
+- The page loads the plan's tasks. Once it finds any, the plan counts as
+  having its tasks (`tasksGenerated` in `dmpStore`, `tasks_generated` on a plan
+  in My DMPs), and the page shows **Tasks created** with **View tasks**, which
+  opens the Tasks page. **Generate tasks** isn't shown again.
+- **Generate tasks** (AI, after a confirmation that shows the token cost)
+  shows only while the page finds no tasks for the plan. It can't be pressed
+  when the version in force has no research outputs.
+- More tasks later are AI drafts: **Regenerate from plan** on the Tasks page.
+
+The frontend works this out from the tasks it loads: the plan API doesn't
+return the backend's own `tasks_generated` flag.
 
 ### Inputs in detail
 

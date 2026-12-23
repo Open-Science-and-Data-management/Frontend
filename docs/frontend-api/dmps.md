@@ -659,6 +659,12 @@ Approves the pending version. It comes into force (`active_version` becomes
 - tasks of any research output the new version removes are cancelled, and the
   researcher is notified (`tasks_cancelled`).
 
+The first time a version of the plan is approved, the backend also creates the
+plan's first tasks in the same step: a fixed set per research output in the
+version, made by rules, not by AI (see
+[Where tasks come from](./tasks.md#where-tasks-come-from)). A later approval
+creates none; it only cancels the tasks of removed outputs, as above.
+
 **Who can call:** `committee`, `chief`
 
 **Frontend today:** `useDmpStore.approveDmp(dmp_id, approver, note)`, which runs
@@ -1070,9 +1076,12 @@ an independent plan has no committee, so its author signs off.
 
 - Same completeness check and `draft_revision` rule as
   [Submit for approval](#submit-for-approval).
-- Lands where an approval lands: the version is in force, tasks can be
-  generated, and the export names the author as approver. The plan's mode is
-  frozen as `independent`.
+- Lands where an approval lands: the version is in force, and the export names
+  the author as approver. The plan's mode is frozen as `independent`.
+- Creates the first version's tasks in the same step, by the same rules as
+  [Approve a version](#approve-a-version), not by AI (see
+  [Where tasks come from](./tasks.md#where-tasks-come-from)). Whether a later
+  finalize also creates a set is still to be confirmed with the backend's owner.
 - Notifies the author (`dmp_finalized`).
 
 **Who can call:** `researcher`, the plan's author, on an independent plan

@@ -379,6 +379,12 @@ Drafts the plan's tasks, optionally steered by a direction. The drafts are
 saved with [Create generated tasks](./tasks.md#create-generated-tasks) once the
 researcher confirms them.
 
+This is not how a plan gets its first tasks. The backend creates those by
+rules, without AI, when the plan's first version comes into force (see
+[Where tasks come from](./tasks.md#where-tasks-come-from)). AI drafting is
+what the researcher asks for afterwards, with **Regenerate from plan** on the
+Tasks page.
+
 - **Drafted from the version in force**, its outputs and dates, never from
   the working draft. Tasks execute the approved plan: edits made after
   approval, or an output in a revision still waiting on a decision, don't leak
@@ -390,9 +396,12 @@ researcher confirms them.
 **Who can call:** `researcher`, the plan's author
 
 **Frontend today:** `generateTasks({ outputs, beginDate, endDate, direction })`
-from [`aiApi.ts`](../../src/api/aiApi.ts), called by the Status page and
-`RegenerateTasksDialog` with `outputsInForce(record)` and the version in
-force's dates.
+from [`aiApi.ts`](../../src/api/aiApi.ts), called by `RegenerateTasksDialog`
+(**Regenerate from plan** on the Tasks page) with `outputsInForce(record)` and
+the version in force's dates. The Status page's **Generate tasks** calls it
+too, but only for an approved plan that has no tasks; since the first set is
+created on approval, that button rarely shows (see
+[Researcher pages](./pages/researcher.md#tasks-after-approval)).
 
 **Request**
 

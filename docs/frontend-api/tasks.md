@@ -10,6 +10,42 @@ rules hold throughout: a task with recorded work is never deleted, a finished
 task is never cancelled or stripped of its evidence, and nothing is reopened
 without the researcher choosing it.
 
+## Where tasks come from
+
+- **The first set: made by rules.** When a plan's first version comes into
+  force ([Approve a version](./dmps.md#approve-a-version) or
+  [Finalize a plan](./dmps.md#finalize-a-plan)), the backend creates its tasks
+  in the same step, from the outputs in that version. No AI is involved, and no
+  tokens are used. The same outputs always give the same tasks.
+- **Later sets: drafted by AI, on request.** The researcher can ask for more
+  with **Regenerate from plan** on the Tasks page:
+  [Generate tasks](./ai.md#generate-tasks) drafts them and
+  [Create generated tasks](#create-generated-tasks) saves them.
+- **Any time: by hand.** [Create a task](#create-a-task).
+
+The first set has up to five tasks per research output, one per lifecycle
+stage. Each is titled `<Task>: <output title>`:
+
+| Task | `lifecycle_stage` | `priority` |
+| --- | --- | --- |
+| Collect | `collect` | `high` |
+| Process and clean | `process` | `medium` |
+| Analyse | `analyse` | `medium` |
+| Deposit and preserve | `preserve` | `high` |
+| Publish and share | `share` | `low` |
+
+- A **closed** output (`access: closed`) gets no Publish and share task, so
+  four.
+- Each task is for its output (`dataset_id`) and records the version it came
+  from (`source_version_id`). It has no dates and no checklist.
+
+**Open question for the backend's owner.** In the code today the first set is
+saved without `generated_by`, so it takes the column's default, `user`. If so,
+[Create generated tasks](#create-generated-tasks) with `mode: replace`, which
+replaces only `generated_by: ai` tasks, leaves the first set in place, and
+`RegenerateTasksDialog` counts those tasks as kept. This is read from the code,
+not tested, and whether it's intended isn't confirmed.
+
 ## Endpoints
 
 | | |
@@ -227,7 +263,9 @@ The new [Task](#the-task-object).
 `POST /v1/dmps/:dmp_id/tasks/generated`
 
 Saves the tasks [Generate tasks](./ai.md#generate-tasks) drafted, once the
-researcher has confirmed them.
+researcher has confirmed them. These are AI tasks. A plan's first set is made
+by rules instead, when its first version comes into force (see
+[Where tasks come from](#where-tasks-come-from)).
 
 - Every task must be for an output of the **version in force**. Tasks execute
   the approved plan; an output added in the working copy or in a revision
