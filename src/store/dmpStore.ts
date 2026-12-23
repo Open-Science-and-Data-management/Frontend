@@ -37,6 +37,8 @@ import {
 import { ApiError } from "@/api/http";
 import { errorText } from "@/api/errorText";
 import { analyzeProposalStream, runAiAction } from "@/api/aiStream";
+import { readProposalAnalysis } from "@/api/proposalAnalysis";
+import { useProposalAnalysisStore } from "@/store/proposalAnalysisStore";
 import { useToastStore } from "@/store/toastStore";
 import { useAiThread } from "@/store/aiThread";
 import { reportAiError, syncQuota } from "@/store/aiErrors";
@@ -1152,7 +1154,11 @@ export const useDmpStore = create<DmpDraftState>()(
         update: (state: DmpDraftState) => Partial<DmpDraftState>,
       ) => {
         if (!owns(dmpId)) return false;
+        const before = get().draft;
         set(update);
+        useProposalAnalysisStore
+          .getState()
+          .retireChanged(dmpId, before, get().draft);
         touch(dmpId);
         return true;
       };
@@ -1658,11 +1664,14 @@ export const useDmpStore = create<DmpDraftState>()(
             ),
           })),
 
-        setField: (dmpId, key, value) =>
-          edit(dmpId, (state) => ({
+        setField: (dmpId, key, value) => {
+          const edited = edit(dmpId, (state) => ({
             draft: { ...state.draft, [key]: value },
             provenance: withoutProvenance(state.provenance, [String(key)]),
-          })),
+          }));
+          if (edited && dmpId)
+            useProposalAnalysisStore.getState().retire(dmpId, [String(key)]);
+        },
 
         addContributor: (dmpId) =>
           edit(dmpId, (state) => {
@@ -1772,24 +1781,25 @@ export const useDmpStore = create<DmpDraftState>()(
           return (list ?? []).some((d) => d.dataset_id === datasetId);
         },
 
-        updateDataset: (dmpId, id, patch) =>
-          edit(dmpId, (state) => {
-            const index = (state.draft.dataset ?? []).findIndex(
-              (d) => d.dataset_id === id,
-            );
-            return {
-              draft: {
-                ...state.draft,
-                dataset: (state.draft.dataset ?? []).map((d) =>
-                  d.dataset_id === id ? ({ ...d, ...patch } as Dataset) : d,
-                ),
-              },
-              provenance: withoutProvenance(
-                state.provenance,
-                Object.keys(patch).map((k) => `dataset[${index}].${k}`),
+        updateDataset: (dmpId, id, patch) => {
+          const index = (get().draft.dataset ?? []).findIndex(
+            (d) => d.dataset_id === id,
+          );
+          const touched = Object.keys(patch).map(
+            (k) => `dataset[${index}].${k}`,
+          );
+          const edited = edit(dmpId, (state) => ({
+            draft: {
+              ...state.draft,
+              dataset: (state.draft.dataset ?? []).map((d) =>
+                d.dataset_id === id ? ({ ...d, ...patch } as Dataset) : d,
               ),
-            };
-          }),
+            },
+            provenance: withoutProvenance(state.provenance, touched),
+          }));
+          if (edited && dmpId)
+            useProposalAnalysisStore.getState().retire(dmpId, touched);
+        },
 
         removeDataset: (dmpId, id) =>
           edit(dmpId, (state) => ({
@@ -1905,6 +1915,9 @@ export const useDmpStore = create<DmpDraftState>()(
             // the server; nothing of it is fetched or opened here (F-2).
             if (!isCurrentSession(signedIn))
               return { coverage: "ok" as Coverage, dmpId, opened: false };
+            useProposalAnalysisStore
+              .getState()
+              .take(dmpId, readProposalAnalysis(result));
             // Still where they started (nothing opened since)? Then take
             // them to the plan.
             const opened =

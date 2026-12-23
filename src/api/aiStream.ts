@@ -21,6 +21,8 @@ export interface StreamResult {
   entryId?: string;
   /** The plan the run created or worked on (analyze-proposal). */
   dmpId?: string;
+  dcc?: unknown;
+  provenance?: unknown;
   usage: AiUsage;
 }
 
@@ -188,6 +190,8 @@ export const streamAiAction = async (
         result.dmpId =
           typeof event.dmp_id === "string" ? event.dmp_id : undefined;
         result.usage = usageOf(event.usage);
+        if ("dcc" in event) result.dcc = event.dcc;
+        if ("provenance" in event) result.provenance = event.provenance;
         finished = true;
         return;
       case "error":
