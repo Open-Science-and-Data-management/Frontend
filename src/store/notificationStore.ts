@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import type { CreateNotification, Notification } from "@/types/notification";
 import { jsonStorage, storageKey } from "@/store/persist";
 import { CURRENT_USER_ID } from "@/config/current-user";
+import { backendEnabled } from "@/config/backend";
 
 const makeId = () => Math.random().toString(36).substring(2, 10);
 
@@ -60,7 +61,7 @@ interface NotificationState {
 export const useNotificationStore = create<NotificationState>()(
   persist(
     (set, get) => ({
-      notifications: seedNotifications(),
+      notifications: backendEnabled ? [] : seedNotifications(),
 
       notify: (input) => {
         const notification: Notification = {

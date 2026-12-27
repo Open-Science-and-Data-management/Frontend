@@ -25,6 +25,12 @@ import {
   UNSCOPED,
 } from "@/store/aiThread";
 import { useQuotaStore, formatTokensLeft } from "@/store/quotaStore";
+import {
+  analyzeUploadedProposal,
+  regenerateRemoteField,
+} from "@/api/backend/ai";
+import { coverageOf, draftFromAnalysis } from "@/api/backend/analysis";
+import { backendEnabled } from "@/config/backend";
 import { reportAiError, syncQuota } from "@/store/aiErrors";
 import { flagDrift, runToolCall } from "@/store/chatTools";
 import { notify } from "@/store/notificationStore";
@@ -175,7 +181,21 @@ export interface DmpRecord {
   plan_mode?: PlanMode;
 }
 
-const summarise = (draft: DmpDraft) => ({
+/**
+ * Submitting would only move the plan in this browser, telling the researcher
+ * their committee has something it never received. Refused until it's real.
+ */
+const refuseUnconnected = () => {
+  if (backendEnabled)
+    useToastStore.getState().toast({
+      title: "Not connected yet",
+      description:
+        "Your plan is saved. Sending it for approval isn't connected to the server yet.",
+    });
+  return backendEnabled;
+};
+
+export const summariseDraft = (draft: DmpDraft) => ({
   title: draft.title?.trim() || "Untitled DMP",
   description: draft.description?.trim() || "",
   language: draft.language,
@@ -350,7 +370,7 @@ const seedDmps = (): DmpRecord[] => {
       draft: seed.draft,
       versions,
       active_version: versions.length > 0 ? 1 : undefined,
-      ...summarise(seed.draft),
+      ...summariseDraft(seed.draft),
     };
   });
   // Seeded plans past draft were "submitted" before the app ran; freeze them.
@@ -390,7 +410,7 @@ export const buildDmpList = (state: {
     live && record.dmp_id === currentDmpId
       ? {
           ...record,
-          ...summarise(draft),
+          ...summariseDraft(draft),
           status,
           tasks_generated: state.tasksGenerated,
           updated_at: state.draftUpdatedAt,
@@ -409,7 +429,7 @@ export const buildDmpList = (state: {
       draft,
       // Not yet submitted, so it has no versions behind it.
       versions: [],
-      ...summarise(draft),
+      ...summariseDraft(draft),
     });
   }
 
@@ -469,6 +489,44 @@ const createEmptyCost = (): Cost => ({
   value: 0,
   currency_code: "THB",
 });
+
+/** The project's uploaded proposal, read by the backend, as a draft. */
+const analyzeOnServer = async (
+  projectId: string | undefined,
+  direction: string | undefined,
+  redraft: string | undefined,
+  opts: { signal?: AbortSignal; onWriting?: () => void },
+) => {
+  const project = useProjectStore
+    .getState()
+    .projects.find((p) => p.project_id === projectId);
+  if (!project?.project_id || !project.proposal_file_id)
+    throw new AiError({
+      code: "invalid_input",
+      retryable: false,
+      userMessage: "Upload the proposal to a project first.",
+    });
+  const run = await analyzeUploadedProposal({
+    projectId: project.project_id,
+    fileId: project.proposal_file_id,
+    dmpId: redraft,
+    direction,
+    signal: opts.signal,
+    onWriting: opts.onWriting,
+  });
+  // Loaded on demand: planSync watches this store, so it can't be imported by it.
+  const { adoptServerPlan } = await import("@/store/planSync");
+  await adoptServerPlan(run.dmpId);
+  const draft = draftFromAnalysis(run.analysis, createEmptyDataset);
+  return {
+    draft,
+    coverage: coverageOf(draft),
+    provenance: undefined,
+    usage: run.usage,
+    token_count: totalTokens(run.usage),
+    serverId: run.dmpId,
+  };
+};
 
 interface DmpDraftState {
   draft: DmpDraft;
@@ -592,6 +650,8 @@ interface DmpDraftState {
       signal?: AbortSignal;
       /** Draft this plan again in place, if it's still the open one. */
       replace?: string;
+      /** The proposal has been read and the answer is coming in. */
+      onWriting?: () => void;
     },
   ) => Promise<{
     coverage: Coverage;
@@ -728,7 +788,7 @@ const commitDraft = (state: {
     active_version: existing?.active_version,
     plan_mode: existing?.plan_mode,
     archived_at: existing?.archived_at,
-    ...summarise(state.draft),
+    ...summariseDraft(state.draft),
   };
 
   return state.dmps.some((d) => d.dmp_id === record.dmp_id)
@@ -923,7 +983,7 @@ export const useDmpStore = create<DmpDraftState>()(
         status: "draft",
         tasksGenerated: false,
 
-        dmps: seedDmps(),
+        dmps: backendEnabled ? [] : seedDmps(),
         currentDmpId: null,
         draftCreatedAt: new Date(),
         draftUpdatedAt: new Date(),
@@ -1045,7 +1105,7 @@ export const useDmpStore = create<DmpDraftState>()(
                 ? {
                     ...d,
                     draft: state.draft,
-                    ...summarise(state.draft),
+                    ...summariseDraft(state.draft),
                     updated_at: new Date(),
                     versions: d.versions.map((v) =>
                       v.number === active.number
@@ -1096,7 +1156,7 @@ export const useDmpStore = create<DmpDraftState>()(
               return {
                 ...d,
                 draft: state.draft,
-                ...summarise(state.draft),
+                ...summariseDraft(state.draft),
                 updated_at: new Date(),
                 versions: [
                   ...d.versions,
@@ -1191,6 +1251,7 @@ export const useDmpStore = create<DmpDraftState>()(
         },
 
         submitForApproval: () => {
+          if (refuseUnconnected()) return;
           fileOpenPlan();
           // After the plan is active, submitting means raising a revision —
           // the first submission is the only one that isn't one.
@@ -1303,6 +1364,7 @@ export const useDmpStore = create<DmpDraftState>()(
           }) ?? false,
 
         finalize: () => {
+          if (refuseUnconnected()) return;
           // Same destination as approve(), reached by the researcher. Nothing
           // downstream can tell the two apart, which is the point.
           activate(actingUserId());
@@ -1579,7 +1641,10 @@ export const useDmpStore = create<DmpDraftState>()(
         },
 
         analyzeProposal: async (file, projectId, direction, opts = {}) => {
-          const estimated = estimateCost.analyzeProposal(file);
+          // Only the server knows what reading a real document costs.
+          const estimated = backendEnabled
+            ? 1
+            : estimateCost.analyzeProposal(file);
           const quota = useQuotaStore.getState();
           if (!quota.hasTokensFor(estimated)) {
             const err = new AiError({
@@ -1601,10 +1666,26 @@ export const useDmpStore = create<DmpDraftState>()(
           const ticket = useAiThread.getState().ticket(openAtRequest);
 
           try {
-            const { draft, coverage, provenance, usage, token_count } =
-              await aiApi.analyzeProposal(file, direction, {
-                signal: opts.signal,
-              });
+            const {
+              draft,
+              coverage,
+              provenance,
+              usage,
+              token_count,
+              serverId,
+            } = backendEnabled
+              ? await analyzeOnServer(
+                  projectId,
+                  direction,
+                  opts.replace === openAtRequest ? opts.replace : undefined,
+                  opts,
+                )
+              : {
+                  ...(await aiApi.analyzeProposal(file, direction, {
+                    signal: opts.signal,
+                  })),
+                  serverId: undefined,
+                };
             const now = new Date();
             const stillHere = get().currentDmpId === openAtRequest;
             // A second pass over the same thin draft replaces it rather than
@@ -1613,7 +1694,8 @@ export const useDmpStore = create<DmpDraftState>()(
               stillHere &&
               opts.replace !== undefined &&
               opts.replace === openAtRequest;
-            const dmpId = replacing ? (opts.replace as string) : makeId();
+            const dmpId =
+              serverId ?? (replacing ? (opts.replace as string) : makeId());
             const opened = {
               dmps: [] as DmpRecord[],
               draft: { ...draft, project_id: projectId },
@@ -1723,7 +1805,10 @@ export const useDmpStore = create<DmpDraftState>()(
           }));
 
           try {
-            const { text, usage, token_count } = await aiApi.regenerateField(
+            const regenerate = backendEnabled
+              ? regenerateRemoteField
+              : aiApi.regenerateField;
+            const { text, usage, token_count } = await regenerate(
               label,
               currentText,
               direction,

@@ -20,6 +20,7 @@ import { ReopenTasksPrompt } from "@/components/task/ReopenTasksPrompt";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { AiProgress } from "@/components/ui/ai-progress";
 import { estimateCost, generateTasks } from "@/api/aiApi";
+import { backendEnabled } from "@/config/backend";
 import { outputsInForce, useDmpStore } from "@/store/dmpStore";
 import { recordAiEvent } from "@/store/aiThread";
 import { useTaskStore } from "@/store/taskStore";
@@ -375,6 +376,11 @@ export const Status: React.FC = () => {
               </>
             )}
           </div>
+        ) : backendEnabled ? (
+          <p className="rounded-lg border p-4 text-center text-xs text-muted-foreground">
+            This draft is saved on the server. Sending it for approval
+            isn&apos;t connected yet.
+          </p>
         ) : route.by === "self" ? (
           // Nobody else to wait for: the researcher signs their own plan off.
           <div className="rounded-lg border p-4 text-center">

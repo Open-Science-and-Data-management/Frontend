@@ -36,6 +36,8 @@ export interface AiQuota {
    * UI says nothing about resetting rather than inventing a date.
    */
   resets_at: Date | null;
+  /** No limit on this account; `limit` means nothing then. */
+  unlimited?: boolean;
 }
 
 /**
@@ -43,8 +45,7 @@ export interface AiQuota {
  * nothing on it, so the value is the model's guess and should be checked.
  */
 export type Provenance =
-  | { source: "proposal"; section?: string; quote?: string }
-  | { source: "none" };
+  { source: "proposal"; section?: string; quote?: string } | { source: "none" };
 
 /** Keyed by field path, e.g. "title" or "dataset[0].access". */
 export type ProvenanceMap = Record<string, Provenance>;
@@ -96,7 +97,8 @@ export const asAiError = (err: unknown): AiError =>
     : new AiError({
         code: "network",
         retryable: true,
-        userMessage: "Couldn't reach the AI service. Check your connection and try again.",
+        userMessage:
+          "Couldn't reach the AI service. Check your connection and try again.",
       });
 
 export const isAborted = (err: unknown) =>

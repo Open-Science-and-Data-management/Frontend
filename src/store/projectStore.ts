@@ -9,6 +9,7 @@ import { fileApi } from "@/api/fileApi";
 import { useToastStore } from "@/store/toastStore";
 import { notify } from "@/store/notificationStore";
 import { actingUserId, CURRENT_USER_ID } from "@/config/current-user";
+import { backendEnabled } from "@/config/backend";
 
 export { CURRENT_USER_ID } from "@/config/current-user";
 
@@ -170,6 +171,8 @@ interface ProjectState {
     description?: string;
     plan_mode?: Project["plan_mode"];
   }) => Project;
+  /** Lists a project the server has made, with its creator as researcher. */
+  addProject: (project: Project) => void;
   updateProject: (id: string, patch: Partial<Project>) => void;
   /**
    * Low-level: removes the project with its files and members, unconditionally.
@@ -197,6 +200,7 @@ interface ProjectState {
     file: File;
     projectId: string;
     purpose: FileRecord["purpose"];
+    signal?: AbortSignal;
   }) => Promise<FileRecord>;
   removeFile: (fileId: string) => Promise<void>;
 }
@@ -204,10 +208,10 @@ interface ProjectState {
 export const useProjectStore = create<ProjectState>()(
   persist(
     (set, get) => ({
-      projects: seedProjects,
-      files: seedFiles,
-      members: seedMembers,
-      users: seedUsers,
+      projects: backendEnabled ? [] : seedProjects,
+      files: backendEnabled ? [] : seedFiles,
+      members: backendEnabled ? [] : seedMembers,
+      users: backendEnabled ? [] : seedUsers,
       currentProjectId: null,
       uploadingFor: null,
 
@@ -249,6 +253,11 @@ export const useProjectStore = create<ProjectState>()(
           created_at: new Date(),
           updated_at: new Date(),
         };
+        get().addProject(project);
+        return project;
+      },
+
+      addProject: (project) => {
         set((state) => ({ projects: [...state.projects, project] }));
         // Whoever creates the project is its researcher.
         get().addMember(
@@ -256,7 +265,6 @@ export const useProjectStore = create<ProjectState>()(
           actingUserId(),
           "researcher",
         );
-        return project;
       },
 
       addMember: (projectId, userId, role) => {
@@ -301,7 +309,7 @@ export const useProjectStore = create<ProjectState>()(
       getProposalFile: (project) =>
         get().files.find((f) => f.file_id === project.proposal_file_id),
 
-      uploadFile: async ({ file, projectId, purpose }) => {
+      uploadFile: async ({ file, projectId, purpose, signal }) => {
         set({ uploadingFor: projectId });
         try {
           const record = await fileApi.upload({
@@ -309,6 +317,7 @@ export const useProjectStore = create<ProjectState>()(
             projectId,
             uploadedBy: actingUserId(),
             purpose,
+            signal,
           });
 
           // A project has exactly one *active* proposal. Earlier ones are kept
@@ -368,10 +377,13 @@ export const useProjectStore = create<ProjectState>()(
         } catch (err) {
           set({ uploadingFor: null });
           useToastStore.getState().toast({
-            title: "Upload failed",
-            description:
-              err instanceof Error ? err.message : "Please try again.",
-            variant: "destructive",
+            title: signal?.aborted ? "Upload stopped" : "Upload failed",
+            description: signal?.aborted
+              ? "The file wasn't kept."
+              : err instanceof Error
+                ? err.message
+                : "Please try again.",
+            variant: signal?.aborted ? "default" : "destructive",
           });
           throw err;
         }

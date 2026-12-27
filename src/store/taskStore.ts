@@ -12,6 +12,7 @@ import { useDmpStore } from "@/store/dmpStore";
 import { useProjectStore } from "@/store/projectStore";
 import { planModeOf } from "@/config/plan-mode";
 import type { Task, TaskChecklistItem, TaskEvidence } from "@/types/task";
+import { backendEnabled } from "@/config/backend";
 
 // The seeded tasks belong to the approved seeded plan, since tasks only exist
 // once a committee has approved the DMP they came from.
@@ -209,65 +210,68 @@ const updateChecklist = (
 export const useTaskStore = create<TaskState>()(
   persist(
     (set, get) => ({
-      tasks: [
-        {
-          task_id: "1",
-          dmp_id: SEED_DMP_ID,
-          dataset_id: "ds-pollinator-reads",
-          title: "Deposit the sequence reads",
-          details: "Upload the raw reads to the repository and record the DOI.",
-          status: "done",
-          priority: "high",
-          lifecycle_stage: "preserve",
-          progress_percent: 100,
-          checklist: [
-            step("Package the reads for deposit", true),
-            step("Upload to the repository", true),
-            step("Record the DOI", true),
+      tasks: backendEnabled
+        ? []
+        : [
+            {
+              task_id: "1",
+              dmp_id: SEED_DMP_ID,
+              dataset_id: "ds-pollinator-reads",
+              title: "Deposit the sequence reads",
+              details:
+                "Upload the raw reads to the repository and record the DOI.",
+              status: "done",
+              priority: "high",
+              lifecycle_stage: "preserve",
+              progress_percent: 100,
+              checklist: [
+                step("Package the reads for deposit", true),
+                step("Upload to the repository", true),
+                step("Record the DOI", true),
+              ],
+              evidence: {
+                type: "rdm_deposit",
+                ref: "https://doi.org/10.5281/zenodo.1234567",
+                label: "10.5281/zenodo.1234567",
+                attached_at: new Date("2026-09-18T09:00:00"),
+              },
+              completed_at: new Date("2026-09-18T09:05:00"),
+              completed_by: actingUserId(),
+              generated_by: "ai",
+            },
+            {
+              task_id: "2",
+              dmp_id: SEED_DMP_ID,
+              dataset_id: "ds-pollinator-reads",
+              title: "Run QC on the sequencing batch",
+              details: "Check read quality and record the failures.",
+              status: "in_progress",
+              priority: "medium",
+              lifecycle_stage: "process",
+              progress_percent: 50,
+              checklist: [
+                step("Run the QC pipeline", true),
+                step("Write up the failures", false),
+              ],
+              evidence: { type: "none" },
+              end_date: new Date("2026-10-09T23:59:59"),
+              generated_by: "ai",
+            },
+            {
+              task_id: "3",
+              dmp_id: SEED_DMP_ID,
+              title: "Agree the weekly data review slot",
+              details: "General coordination, not tied to an output.",
+              status: "todo",
+              priority: "low",
+              lifecycle_stage: "collect",
+              progress_percent: 0,
+              checklist: [step("Ask the team for a slot")],
+              evidence: { type: "none" },
+              end_date: new Date("2026-10-15T23:59:59"),
+              generated_by: "user",
+            },
           ],
-          evidence: {
-            type: "rdm_deposit",
-            ref: "https://doi.org/10.5281/zenodo.1234567",
-            label: "10.5281/zenodo.1234567",
-            attached_at: new Date("2026-09-18T09:00:00"),
-          },
-          completed_at: new Date("2026-09-18T09:05:00"),
-          completed_by: actingUserId(),
-          generated_by: "ai",
-        },
-        {
-          task_id: "2",
-          dmp_id: SEED_DMP_ID,
-          dataset_id: "ds-pollinator-reads",
-          title: "Run QC on the sequencing batch",
-          details: "Check read quality and record the failures.",
-          status: "in_progress",
-          priority: "medium",
-          lifecycle_stage: "process",
-          progress_percent: 50,
-          checklist: [
-            step("Run the QC pipeline", true),
-            step("Write up the failures", false),
-          ],
-          evidence: { type: "none" },
-          end_date: new Date("2026-10-09T23:59:59"),
-          generated_by: "ai",
-        },
-        {
-          task_id: "3",
-          dmp_id: SEED_DMP_ID,
-          title: "Agree the weekly data review slot",
-          details: "General coordination, not tied to an output.",
-          status: "todo",
-          priority: "low",
-          lifecycle_stage: "collect",
-          progress_percent: 0,
-          checklist: [step("Ask the team for a slot")],
-          evidence: { type: "none" },
-          end_date: new Date("2026-10-15T23:59:59"),
-          generated_by: "user",
-        },
-      ],
 
       addTask: (task) => {
         const created: Task = {

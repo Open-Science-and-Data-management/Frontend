@@ -15,6 +15,7 @@ import {
   ROLE_LABELS,
   useAuthStore,
 } from "@/store/authStore";
+import { backendEnabled } from "@/config/backend";
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -126,7 +127,10 @@ export const Login: React.FC = () => {
         </p>
 
         {/* Prototype only: lets a reviewer try both sides without signing up. */}
-        <div className="rounded-lg border border-dashed p-4">
+        <div
+          className="rounded-lg border border-dashed p-4"
+          hidden={backendEnabled}
+        >
           <p className="text-xs font-medium text-muted-foreground">
             Demo accounts · password “{DEMO_PASSWORD}”
           </p>

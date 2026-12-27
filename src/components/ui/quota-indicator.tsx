@@ -32,6 +32,23 @@ const Pending: React.FC<{ status: string; className?: string }> = ({
   </div>
 );
 
+/** An account without a limit has a spend to show, but nothing to run out of. */
+const Unlimited: React.FC<{ used: number; className?: string }> = ({
+  used,
+  className,
+}) => (
+  <div
+    className={cn(
+      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground",
+      className,
+    )}
+    data-testid="quota-left"
+  >
+    <Sparkles className="h-3.5 w-3.5 text-ai" />
+    {used.toLocaleString()} tokens used
+  </div>
+);
+
 const quotaState = (used: number, limit: number) => {
   const left = Math.max(0, limit - used);
   return {
@@ -52,6 +69,8 @@ export const QuotaIndicator: React.FC<QuotaIndicatorProps> = ({
 }) => {
   const { quota, status } = useQuota();
   if (!quota) return <Pending status={status} className={className} />;
+  if (quota.unlimited)
+    return <Unlimited used={quota.used} className={className} />;
   const { used, limit, resets_at } = quota;
   const { left, isEmpty, isLow } = quotaState(used, limit);
 
@@ -100,6 +119,7 @@ export const QuotaBar: React.FC<{ className?: string }> = ({ className }) => {
   }, [quota, used]);
 
   if (!quota) return <Pending status={status} className={className} />;
+  if (quota.unlimited) return <Unlimited used={used} className={className} />;
 
   const tone = isEmpty
     ? "text-destructive"

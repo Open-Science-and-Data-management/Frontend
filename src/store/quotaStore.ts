@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import type { AiQuota } from "@/api/aiContract";
+import { fetchRemoteQuota } from "@/api/backend/ai";
 import { fetchQuota } from "@/api/mock/aiServer";
+import { backendEnabled } from "@/config/backend";
 
 /**
  * The AI budget as the server last reported it. The server is the source of
@@ -32,7 +34,10 @@ export const useQuotaStore = create<QuotaState>()((set, get) => ({
     inFlight ??= (async () => {
       set((s) => ({ status: s.quota ? s.status : "loading" }));
       try {
-        set({ quota: await fetchQuota(), status: "ready" });
+        set({
+          quota: await (backendEnabled ? fetchRemoteQuota() : fetchQuota()),
+          status: "ready",
+        });
       } catch {
         set({ status: "error" });
       } finally {
@@ -44,6 +49,7 @@ export const useQuotaStore = create<QuotaState>()((set, get) => ({
 
   tokensLeft: () => {
     const q = get().quota;
+    if (q?.unlimited) return Infinity;
     return q ? Math.max(0, q.limit - q.used) : null;
   },
 
@@ -55,4 +61,4 @@ export const useQuotaStore = create<QuotaState>()((set, get) => ({
 
 /** "1,200 left" while known; nothing to claim while it isn't. */
 export const formatTokensLeft = (left: number | null) =>
-  left === null ? "…" : left.toLocaleString();
+  left === null ? "…" : left === Infinity ? "unlimited" : left.toLocaleString();

@@ -7,6 +7,8 @@ import { useTheme } from "@/components/ui/ThemeProvider";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import { clearPersistedState } from "@/store/persist";
+import { sessionApi } from "@/api/backend/resources";
+import { backendEnabled } from "@/config/backend";
 import { useProjectStore } from "@/store/projectStore";
 import { useCurrentUser } from "@/store/authStore";
 import { useToastStore } from "@/store/toastStore";
@@ -51,7 +53,7 @@ const ProfileSection: React.FC = () => {
     setEditing(false);
   };
 
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const result = userProfileSchema.safeParse(values);
     if (!result.success) {
@@ -69,6 +71,15 @@ const ProfileSection: React.FC = () => {
     ) {
       setErrors({ email: "Another account already uses this email." });
       return;
+    }
+    if (backendEnabled) {
+      try {
+        await sessionApi.updateProfile(result.data);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Couldn't save.";
+        setErrors({ email: message });
+        return;
+      }
     }
     updateUser(user.user_id, {
       ...result.data,
@@ -215,7 +226,10 @@ export const Settings: React.FC = () => {
             />
           </label>
         </section>
-        <section className="space-y-4 rounded-lg border bg-card p-5">
+        <section
+          className="space-y-4 rounded-lg border bg-card p-5"
+          hidden={backendEnabled}
+        >
           <h2 className="font-semibold">Local data</h2>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>

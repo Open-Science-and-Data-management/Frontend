@@ -11,6 +11,17 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  server: {
+    // Same origin in the browser, so the sign-in cookie works without CORS.
+    // The backend scopes that cookie to /auth, which is /api/auth from here.
+    proxy: {
+      "/api": {
+        target: process.env.BACKEND_URL ?? "http://localhost:3000",
+        rewrite: (url) => url.replace(/^\/api/, ""),
+        cookiePathRewrite: { "/auth": "/api/auth" },
+      },
+    },
+  },
   test: {
     // The stores persist through localStorage, which only exists in a DOM.
     environment: "jsdom",

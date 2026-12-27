@@ -1,4 +1,5 @@
 import { createJSONStorage } from "zustand/middleware";
+import { backendEnabled } from "@/config/backend";
 
 /**
  * Only what `Date.prototype.toJSON` produces — a plain "2025-05-20" stays a
@@ -12,14 +13,17 @@ const ISO_TIMESTAMP =
  * (`uploaded_at`, `end_date`, `updated_at`…) and code calls `.getTime()` on
  * them, so handing back strings after a reload would break at the first sort.
  */
+export const reviveTimestamps = (_key: string, value: unknown) =>
+  typeof value === "string" && ISO_TIMESTAMP.test(value)
+    ? new Date(value)
+    : value;
+
 export const jsonStorage = createJSONStorage(() => localStorage, {
-  reviver: (_key, value) =>
-    typeof value === "string" && ISO_TIMESTAMP.test(value)
-      ? new Date(value)
-      : value,
+  reviver: reviveTimestamps,
 });
 
-const PREFIX = "dmp-researcher";
+// Demo data and a real account's work never share a key.
+const PREFIX = backendEnabled ? "dmp-researcher-server" : "dmp-researcher";
 
 export const storageKey = (name: string) => `${PREFIX}/${name}`;
 

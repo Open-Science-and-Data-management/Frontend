@@ -12,6 +12,7 @@ import { useDmpStore } from "@/store/dmpStore";
 import { useToastStore } from "@/store/toastStore";
 import { activation } from "@/config/plan-mode";
 import { useOpenPlanMode } from "@/hooks/usePlanMode";
+import { backendEnabled } from "@/config/backend";
 
 const STEPPER_STEPS = [
   { label: "Upload" },
@@ -101,7 +102,12 @@ export const ReviewSubmit: React.FC = () => {
           <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
             <ReadyChecklist items={checklistItems} onNavigate={goToSection} />
 
-            {canSubmit ? (
+            {canSubmit && backendEnabled ? (
+              <p className="rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
+                This plan is complete and saved on the server. Sending it for
+                approval isn&apos;t connected yet.
+              </p>
+            ) : canSubmit ? (
               <>
                 <Button className="w-full" onClick={() => setConfirmOpen(true)}>
                   <Send className="mr-2 h-4 w-4" />

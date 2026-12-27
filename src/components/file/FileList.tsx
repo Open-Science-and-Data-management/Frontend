@@ -77,8 +77,18 @@ export const FileList: React.FC<FileListProps> = ({ projectId, readOnly }) => {
     if (inputRef.current) inputRef.current.value = "";
   };
 
-  const handleDownload = (record: FileRecord) => {
-    const url = fileApi.getDownloadUrl(record.file_id as string);
+  const handleDownload = async (record: FileRecord) => {
+    let url: string | null;
+    try {
+      url = await fileApi.getDownloadUrl(record.file_id as string);
+    } catch (err) {
+      toast({
+        title: `Couldn't download ${record.filename}`,
+        description: err instanceof Error ? err.message : undefined,
+        variant: "destructive",
+      });
+      return;
+    }
     if (!url) {
       toast({
         title: "No local copy available",

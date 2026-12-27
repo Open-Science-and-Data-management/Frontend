@@ -5,6 +5,8 @@ import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
 import { AutosaveIndicator } from "@/components/ui/autosave-indicator";
+import { ServerSaveIndicator } from "@/components/dmp/ServerSaveIndicator";
+import { backendEnabled } from "@/config/backend";
 import { SectionNav } from "@/components/ui/section-nav";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PlanEditorLayout } from "@/layouts/PlanEditorLayout";
@@ -119,7 +121,11 @@ export const CreateDmp: React.FC = () => {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Stepper steps={STEPPER_STEPS} activeIndex={2} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <AutosaveIndicator value={draft} />
+            {backendEnabled ? (
+              <ServerSaveIndicator />
+            ) : (
+              <AutosaveIndicator value={draft} />
+            )}
             <Button
               variant="ghost"
               size="sm"

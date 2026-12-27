@@ -5,6 +5,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useProjectStore } from "@/store/projectStore";
 import { useCurrentUser } from "@/store/authStore";
 import type { Project } from "@/types/project";
+import { projectApi } from "@/api/backend/resources";
+import { useToastStore } from "@/store/toastStore";
+import { backendEnabled } from "@/config/backend";
 
 interface CreateProjectDialogProps {
   open: boolean;
@@ -23,6 +26,25 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
   const citizen = useCurrentUser()?.account_type === "citizen";
   const [name, setName] = React.useState("");
   const [description, setDescription] = React.useState("");
+  const [creating, setCreating] = React.useState(false);
+  const addProject = useProjectStore((s) => s.addProject);
+
+  const create = async (): Promise<Project> => {
+    const details = {
+      project_name: name.trim(),
+      description: description.trim() || undefined,
+    };
+    // The server decides who approves the plans, from the account type.
+    if (backendEnabled) {
+      const project = await projectApi.create(details);
+      addProject(project);
+      return project;
+    }
+    return createProject({
+      ...details,
+      plan_mode: citizen ? "independent" : "institutional",
+    });
+  };
 
   const reset = () => {
     setName("");
@@ -39,16 +61,24 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
       title="New project"
       description="A project holds your proposal, its DMP, files, and team."
       confirmLabel="Create project"
-      onConfirm={() => {
-        if (!name.trim()) return;
-        const project = createProject({
-          project_name: name.trim(),
-          description: description.trim() || undefined,
-          plan_mode: citizen ? "independent" : "institutional",
-        });
-        reset();
-        onOpenChange(false);
-        onCreated?.(project);
+      isConfirming={creating}
+      onConfirm={async () => {
+        if (!name.trim() || creating) return;
+        setCreating(true);
+        try {
+          const project = await create();
+          reset();
+          onOpenChange(false);
+          onCreated?.(project);
+        } catch (err) {
+          useToastStore.getState().toast({
+            title: "Couldn't create the project",
+            description: err instanceof Error ? err.message : undefined,
+            variant: "destructive",
+          });
+        } finally {
+          setCreating(false);
+        }
       }}
     >
       <div className="space-y-3">

@@ -1,5 +1,6 @@
 import { actingUserId } from "@/config/current-user";
 import { useProjectStore } from "@/store/projectStore";
+import { backendEnabled } from "@/config/backend";
 import {
   AiError,
   type AiQuota,
@@ -26,6 +27,7 @@ const account = () =>
   useProjectStore.getState().users.find((u) => u.user_id === actingUserId());
 
 const charge = (usage: AiUsage) => {
+  if (backendEnabled) return;
   const user = account();
   if (!user?.user_id) return;
   useProjectStore.getState().updateUser(user.user_id, {
@@ -86,7 +88,11 @@ export const serve = async (call: {
   signal?: AbortSignal;
 }): Promise<AiUsage> => {
   const user = account();
-  if (user && (user.ai_token_used ?? 0) >= user.ai_token_limit)
+  if (
+    !backendEnabled &&
+    user &&
+    (user.ai_token_used ?? 0) >= user.ai_token_limit
+  )
     throw new AiError({
       code: "quota_exceeded",
       retryable: false,

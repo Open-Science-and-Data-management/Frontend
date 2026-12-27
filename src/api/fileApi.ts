@@ -1,4 +1,6 @@
 import type { FileRecord } from "@/types/file";
+import { remoteFiles } from "@/api/backend/resources";
+import { backendEnabled } from "@/config/backend";
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -20,6 +22,7 @@ export interface UploadFileInput {
   projectId: string;
   uploadedBy: string;
   purpose: FileRecord["purpose"];
+  signal?: AbortSignal;
 }
 
 export const fileApi = {
@@ -28,7 +31,10 @@ export const fileApi = {
     projectId,
     uploadedBy,
     purpose,
+    signal,
   }: UploadFileInput): Promise<FileRecord> => {
+    if (backendEnabled)
+      return remoteFiles.upload({ file, projectId, purpose, signal });
     await delay(700);
 
     const file_id = makeId();
@@ -47,14 +53,19 @@ export const fileApi = {
   },
 
   remove: async (fileId: string): Promise<void> => {
+    if (backendEnabled) {
+      await remoteFiles.remove(fileId);
+      return;
+    }
     await delay(300);
     blobStore.delete(fileId);
   },
 
-  // Returns a blob URL for files uploaded in this session, or null for
-  // seeded/server-side records that have no local blob.
-  getDownloadUrl: (fileId: string): string | null => {
-    const blob = blobStore.get(fileId);
+  // Returns a blob URL, or null for demo records with no contents behind them.
+  getDownloadUrl: async (fileId: string): Promise<string | null> => {
+    const blob = backendEnabled
+      ? await remoteFiles.content(fileId)
+      : blobStore.get(fileId);
     return blob ? URL.createObjectURL(blob) : null;
   },
 };

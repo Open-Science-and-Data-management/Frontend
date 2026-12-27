@@ -24,9 +24,9 @@ export const UserMenu: React.FC = () => {
 
   if (!user) return null;
 
-  const signOut = () => {
+  const signOut = async () => {
     setOpen(false);
-    logout();
+    await logout();
     // Back to the front door, which is the landing page when signed out.
     navigate("/", { replace: true });
   };

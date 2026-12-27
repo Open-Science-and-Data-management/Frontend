@@ -17,13 +17,21 @@ import { coverageGaps, estimateCost } from "@/api/aiApi";
 import { useDmpStore } from "@/store/dmpStore";
 import { formatTokensLeft, useQuotaStore } from "@/store/quotaStore";
 import { useProjectStore } from "@/store/projectStore";
+import { backendEnabled } from "@/config/backend";
 
-const PROGRESS_STEPS = [
-  "Reading proposal",
-  "Extracting datasets",
-  "Filling fields",
-  "Suggesting task outline",
-];
+// Real work moves these on as it happens; the demo only runs a timer.
+const PROGRESS_STEPS = backendEnabled
+  ? [
+      "Uploading and reading the file",
+      "AI is studying the proposal",
+      "Writing the draft plan",
+    ]
+  : [
+      "Reading proposal",
+      "Extracting datasets",
+      "Filling fields",
+      "Suggesting task outline",
+    ];
 
 type Stage = "idle" | "confirming" | "analyzing" | "low-coverage";
 
@@ -65,20 +73,31 @@ export const Upload: React.FC = () => {
     setStage("analyzing");
     setProgressStep(0);
 
-    const stepTimer = setInterval(() => {
-      setProgressStep((s) => Math.min(s + 1, PROGRESS_STEPS.length - 1));
-    }, 350);
+    const stepTimer = backendEnabled
+      ? undefined
+      : setInterval(() => {
+          setProgressStep((s) => Math.min(s + 1, PROGRESS_STEPS.length - 1));
+        }, 350);
 
     const controller = new AbortController();
     abortRef.current = controller;
     try {
       // The proposal is stored against the project before AI reads it.
-      await uploadFile({ file, projectId, purpose: "proposal" });
+      await uploadFile({
+        file,
+        projectId,
+        purpose: "proposal",
+        signal: controller.signal,
+      });
+      if (backendEnabled) setProgressStep(1);
       const { coverage, opened } = await analyzeProposal(
         file,
         projectId,
         undefined,
-        { signal: controller.signal },
+        {
+          signal: controller.signal,
+          onWriting: backendEnabled ? () => setProgressStep(2) : undefined,
+        },
       );
       updateProject(projectId, { status: "active" });
 
@@ -100,13 +119,21 @@ export const Upload: React.FC = () => {
   const handleSkipAi = async () => {
     if (!projectId) return;
     if (file) {
-      await uploadFile({ file, projectId, purpose: "proposal" });
+      try {
+        await uploadFile({ file, projectId, purpose: "proposal" });
+      } catch {
+        return; // Already reported by the store.
+      }
     }
     startManual(projectId);
     navigate("/dmp/create");
   };
 
-  const analyzeCost = file ? estimateCost.analyzeProposal(file) : 0;
+  const analyzeCost = !file
+    ? 0
+    : backendEnabled
+      ? 1
+      : estimateCost.analyzeProposal(file);
   const canAffordAnalyze = file
     ? hasTokensFor(analyzeCost)
     : tokensLeft === null || tokensLeft > 0;
@@ -234,7 +261,7 @@ export const Upload: React.FC = () => {
               <div>
                 <p className="text-sm font-medium">AI tokens</p>
                 <p className="text-xs text-muted-foreground">
-                  {file
+                  {file && !backendEnabled
                     ? `Analyzing this file costs about ${analyzeCost.toLocaleString()} tokens`
                     : "Spent on analyzing and regenerating"}
                 </p>
@@ -275,7 +302,7 @@ export const Upload: React.FC = () => {
         open={stage === "confirming"}
         onOpenChange={(open) => setStage(open ? "confirming" : "idle")}
         title="Analyze this proposal?"
-        description={`This will use about ${analyzeCost.toLocaleString()} of your ${formatTokensLeft(tokensLeft)} remaining tokens. AI drafts a DMP for you to review, and nothing is submitted automatically.`}
+        description={`${backendEnabled ? "Your proposal is sent to the server's AI service, which can take a minute or two." : `This will use about ${analyzeCost.toLocaleString()} of your ${formatTokensLeft(tokensLeft)} remaining tokens.`} AI drafts a DMP for you to review, and nothing is submitted automatically.`}
         confirmLabel="Analyze & generate"
         confirmVariant="ai"
         onConfirm={runAnalysis}

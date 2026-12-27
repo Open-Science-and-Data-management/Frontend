@@ -7,6 +7,7 @@ import { hashPassword, makeSalt, sameHash } from "@/config/password";
 import type { Registration } from "@/schemas/user";
 import { MOCK_ACCOUNT_TOKEN_LIMIT } from "@/api/mock/accounts";
 import type { User } from "@/types/user";
+import { backendEnabled } from "@/config/backend";
 
 /**
  * Accounts and sign-in, held in this browser. There is no server yet, so this
@@ -31,18 +32,20 @@ export const DEMO_ACCOUNTS = [
 ];
 export const DEMO_PASSWORD = "demo1234";
 
-const SEED_CREDENTIALS: Record<string, Credential> = {
-  aran: {
-    user_id: CURRENT_USER_ID,
-    salt: "seed-salt-aran-7f3c",
-    hash: "f54abd2d5fae415556ed5ac2050ccddca05a0cc0047e2e27264bcac084bc62c7",
-  },
-  mali: {
-    user_id: "user-2",
-    salt: "seed-salt-mali-2b9e",
-    hash: "4c6a6fe4602fad71d9a2713a93f56bb575df0c593f412314fed9b7f00e9996ed",
-  },
-};
+const SEED_CREDENTIALS: Record<string, Credential> = backendEnabled
+  ? {}
+  : {
+      aran: {
+        user_id: CURRENT_USER_ID,
+        salt: "seed-salt-aran-7f3c",
+        hash: "f54abd2d5fae415556ed5ac2050ccddca05a0cc0047e2e27264bcac084bc62c7",
+      },
+      mali: {
+        user_id: "user-2",
+        salt: "seed-salt-mali-2b9e",
+        hash: "4c6a6fe4602fad71d9a2713a93f56bb575df0c593f412314fed9b7f00e9996ed",
+      },
+    };
 
 /** Deliberately the same message either way: don't reveal which usernames exist. */
 const BAD_SIGN_IN: AuthResult = {
@@ -62,7 +65,8 @@ interface AuthState {
   /** Creates a researcher account and signs it in. */
   register: (form: Registration) => Promise<AuthResult>;
   isUsernameTaken: (username: string) => boolean;
-  logout: () => void;
+  /** Asks the server, and may stay signed in, when there is one. */
+  logout: () => void | Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -164,6 +168,11 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 );
+
+/** Swaps the browser-held accounts for ones the backend keeps. */
+export const installAuthBackend = (
+  actions: Pick<AuthState, "signIn" | "register" | "logout">,
+) => useAuthStore.setState({ ...actions, isUsernameTaken: () => false });
 
 // Records written anywhere in the app are attributed to whoever is signed in.
 setSessionUserId(useAuthStore.getState().userId);
