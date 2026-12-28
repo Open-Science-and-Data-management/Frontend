@@ -53,3 +53,16 @@ describe("readDraft gives every list item an id", () => {
     expect(raw).toEqual(copy);
   });
 });
+
+describe("readDraft of a plan that isn't finished yet", () => {
+  it("still reads its dates while an output has no protection level", () => {
+    const draft = readDraft({
+      begin_date: "2025-10-01T00:00:00.000Z",
+      end_date: "not a date",
+      dataset: [{ type: "publication", title: "Paper", protection_level: "" }],
+    });
+    expect(draft.begin_date).toEqual(new Date("2025-10-01T00:00:00.000Z"));
+    expect(draft.end_date).toBe("not a date");
+    expect(draft.dataset?.[0].title).toBe("Paper");
+  });
+});
