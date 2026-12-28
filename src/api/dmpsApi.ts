@@ -120,6 +120,16 @@ const withListIds = (raw: Item): Item => {
   };
 };
 
+const DATE_FIELDS = ["begin_date", "end_date"] as const;
+
+const withReadableDates = (raw: Item): Item => {
+  const dates = DATE_FIELDS.flatMap((field) => {
+    const date = dmpDraftSchema.shape[field].safeParse(raw[field]);
+    return raw[field] != null && date.success ? [[field, date.data]] : [];
+  });
+  return { ...raw, ...Object.fromEntries(dates) };
+};
+
 export const readDraft = (
   raw: Record<string, unknown> | undefined,
 ): DmpDraft => {
@@ -132,7 +142,7 @@ export const readDraft = (
   );
   const input = language ? { ...raw, language } : raw;
   const parsed = dmpDraftSchema.safeParse(input);
-  return (parsed.success ? parsed.data : input) as DmpDraft;
+  return (parsed.success ? parsed.data : withReadableDates(input)) as DmpDraft;
 };
 
 /** Error details the backend attaches to `409 draft_conflict`. */
